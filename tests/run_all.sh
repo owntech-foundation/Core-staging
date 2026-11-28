@@ -62,7 +62,7 @@ object_code() {
         target_smoke) echo TGT-00 ;;
         spoc_cal) echo CAL-01 ;;
         target_critical_task) echo CTK-00 ;;
-        target_dac) echo DAC-00 ;;
+        target_io) echo IOM-00 ;;
         target_data_dispatch) echo ADD-00 ;;
         target_timing) echo TIM-00 ;;
         target_data_pins) echo PAD-00 ;;
@@ -70,6 +70,7 @@ object_code() {
         target_hrtim_reinit) echo HRI-00 ;;
         target_pwm) echo PWM-00 ;;
         target_metadata_nvs) echo NVS-00 ;;
+        target_task_data) echo TKD-00 ;;
         l1) echo INT-00 ;;
         *) echo "$1" | tr '[:lower:]' '[:upper:]' ;;
     esac

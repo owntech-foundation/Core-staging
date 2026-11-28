@@ -3,11 +3,12 @@
 ## Copyright (c) 2026 OWNTECH TECHNOLOGIES
 ##
 ## @file run.sh
-## @brief L0-DAC: the analog communication bus's DAC at commanded levels, on-chip and on the SPOC scope.
+## @brief L0-TKD: the TASK + DATA module of the API regression suite (Core-staging#39): every task (TaskAPI) and
+##        spin.data (DataAPI) call at effect depth on the chip, over SWD.
 ##
 ## On target only with tests/run_all.sh --l0 --target (CORE_TARGET=1), or `run.sh --run`: REFLASHES the CUT on the
-## ST-Link with env DAC, and needs the SPOC bench (MUX routes PA6 to the scope). Otherwise every criterion reports
-## BLOCKED.
+## ST-Link with env TKD (DAC2 on PA6, PWMA started in one profile: a bare Spin only). Otherwise every criterion
+## reports BLOCKED.
 ## @flashes-cut
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
