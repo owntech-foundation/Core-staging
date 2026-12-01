@@ -259,8 +259,7 @@ void adc_stop()
 	for (uint8_t adc_num = 1 ; adc_num <= NUMBER_OF_ADCS ; adc_num++)
 	{
 		uint8_t adc_index = adc_num-1;
-		if ( (enabled_channels_count[adc_index] > 0) &&
-			 (adc_trigger_sources[adc_index] != software) )
+		if (enabled_channels_count[adc_index] > 0)
 		{
 			adc_core_stop(adc_num);
 		}

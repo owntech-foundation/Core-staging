@@ -207,6 +207,12 @@ public:
 	/**
 	 * @brief Stops the module if it is started.
 	 *
+	 * @note  The module can be started again with start(). Buffers obtained
+	 *        from data.get*() before the stop must not be used any more.
+	 *
+	 * @note  A critical task may still be running: its data.get*() and
+	 *        data.peek*() calls then return no value.
+	 *
 	 * @return `0` if everything went well, `-1` if there was an error.
 	 *         
 	 * 		   Error is triggered when trying to stop Data API while it was not 
