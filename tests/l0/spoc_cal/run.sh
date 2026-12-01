@@ -22,7 +22,7 @@ for arg in "$@"; do
     esac
 done
 blocked() {
-    for n in 01 02 03 04 05 06 07 08; do
+    for n in 01 02 03 04 05 06 07 08 09 10 11; do
         printf '@@\tL0-CAL-%s\tBLOCKED\tSPOC bench calibration\ton the SPOC bench\t%s\n' "$n" "$1"
     done
 }

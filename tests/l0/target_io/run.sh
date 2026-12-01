@@ -9,7 +9,7 @@
 ##
 ## On target only with tests/run_all.sh --l0 --target (CORE_TARGET=1), or `run.sh --run`: REFLASHES the CUT on the
 ## ST-Link with env IO (drives GPIO outputs on most pins, the DACs and USART1: a bare Spin only). Otherwise every
-## criterion reports BLOCKED. The loopback rows (hand-held wires until #16) also need --supervised and a terminal.
+## criterion reports BLOCKED. The loopback rows (L0-IOM-20..23) are nightly: --nightly (CORE_NIGHTLY=1), or `run.sh --run`.
 ## @flashes-cut
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)

@@ -12,6 +12,9 @@
 ## criterion added, so it cannot go unnoticed. tests/common/make_record.py then
 ## writes record.md, then report.html (the review page).
 ##
+## On target, the campaign stops after the bench calibration (spoc_cal) when it
+## fails or is blocked: nothing measured after it could be trusted.
+##
 ## Record folder: tests/out/<YYYY-MM-DD>_<sha7>[-dirty]/ (git-ignored).
 ## @return 0 when the campaign passes; 1 on any FAIL or when no criterion was
 ## reported; 2 on a bad option.
@@ -92,7 +95,16 @@ run_script() {
     fi
 }
 
+# A failed or blocked bench calibration makes every bench result untrustworthy: the campaign stops there, and
+# not_run.txt (shown in the record) lists what was left out.
+stopped=0
+bench_calibration_failed() {
+    [ "${CORE_TARGET:-0}" = 1 ] && [ "$(basename "$(dirname "$1")")" = spoc_cal ] &&
+        ! python3 "$repo/tests/common/make_record.py" --check-bench "$out/l0_spoc_cal.log"
+}
+
 for level in "${levels[@]}"; do
+    if [ $stopped = 1 ]; then echo "$level" >>"$out/not_run.txt"; continue; fi
     dir="$repo/tests/${level,,}"
     if [ "$level" = L1 ] && [ -x "$dir/run.sh" ]; then
         run_script L1 "$dir/run.sh"
@@ -111,7 +123,14 @@ for level in "${levels[@]}"; do
     for script in "${scripts[@]}"; do
         if grep -q '^## @flashes-cut' "$script"; then flashing+=("$script"); else rest+=("$script"); fi
     done
-    for script in "${rest[@]}" "${flashing[@]}"; do run_script "$level" "$script"; done
+    for script in "${rest[@]}" "${flashing[@]}"; do
+        if [ $stopped = 1 ]; then basename "$(dirname "$script")" >>"$out/not_run.txt"; continue; fi
+        run_script "$level" "$script"
+        if bench_calibration_failed "$script"; then
+            stopped=1
+            echo "== campaign stopped: bench calibration (L0-CAL) failed or blocked, bench data not trustworthy"
+        fi
+    done
 done
 
 shopt -s nullglob

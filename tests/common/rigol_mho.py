@@ -180,8 +180,17 @@ class RigolScope:
     def idn(self):
         return self.query("*IDN?")
 
+    def acquiring(self):
+        """Acquisition settings must be changed while the scope runs: on a
+        stopped MHO984 a new timebase or channel set keeps a coarse record
+        (4 ns points at 20 ns/div instead of 0.2 ns) through the next runs
+        (SPOC bench, 2026-12-01)."""
+        self.write(":RUN")
+        time.sleep(0.2)
+
     def setup_channel(self, channel, *, scale, offset, probe=10,
                       coupling="DC", bandwidth="OFF"):
+        self.acquiring()
         c = f":CHANnel{channel}"
         self.write(f"{c}:DISPlay ON")
         self.write(f"{c}:PROBe {probe}")
@@ -213,6 +222,7 @@ class RigolScope:
             raise ScopeError(f":ACQuire:TYPE {kind} not applied (scope reads {got})")
 
     def set_timebase(self, scale_s, offset_s=0.0):
+        self.acquiring()
         self._timebase = scale_s
         self.write(":TIMebase:MAIN:SCALe " + f"{scale_s:.3e}")
         self.write(":TIMebase:MAIN:OFFSet " + f"{offset_s:.3e}")
@@ -229,21 +239,54 @@ class RigolScope:
     def run(self):
         self.write(":RUN")
 
-    def single(self, tries=3):
+    MIN_RUN_S = 0.9  # shorter runs returned the previous record (SPOC bench, 2026-12-01)
+
+    def single(self, tries=4):
         """One fresh acquisition, then the scope is stopped on it.
 
         On the MHO984 (fw 00.01.00) :SINGle ends with an empty record about
-        half the time when the auto-trigger fires. Instead: run, wait for at
-        least two full screens, stop, and check the record is complete."""
+        half the time when the auto-trigger fires, and after a short :RUN the
+        scope still shows the previous record. Instead: stop, read what the
+        screen holds now (with the present settings, so that a timebase or
+        scale change does not pass for a new record), run for at least
+        MIN_RUN_S and two full screens, stop, and accept only a complete
+        record different from that one on some displayed channel (two
+        acquisitions of even a flat signal differ by their noise)."""
         window = 10.0 * getattr(self, "_timebase", 1e-3)
+        self.write(":STOP")
+        time.sleep(0.15)
+        channels = self.displayed()
+        before = self.fingerprint(channels)
         for _ in range(tries):
             self.write(":RUN")
-            time.sleep(0.15 + 1.2 * window)
+            time.sleep(max(self.MIN_RUN_S, 0.15 + 2.2 * window))
             self.write(":STOP")
-            time.sleep(0.05)
-            if self.record_points() > 1:
+            time.sleep(0.15)
+            after = self.fingerprint(channels)
+            if after is not None and after != before:
                 return
-        raise ScopeError(f"no complete acquisition after {tries} tries")
+        raise ScopeError("no complete acquisition" if after is None else "stale record: the screen did not change "
+                         "in " + f"{tries} runs (no trigger?)")
+
+    def displayed(self):
+        """Channels shown on the screen."""
+        return [c for c in self.CHANNELS if self.query(f":CHANnel{c}:DISPlay?").upper() in ("1", "ON")]
+
+    def display_only(self, *channels):
+        """Shows these channels and no other (one channel alone samples at 4 GSa/s, two at 2 GSa/s)."""
+        self.acquiring()
+        for c in self.CHANNELS:
+            self.write(f":CHANnel{c}:DISPlay " + ("ON" if c in channels else "OFF"))
+
+    def fingerprint(self, channels):
+        """The records on screen, for comparison with a later one; None when a record is empty."""
+        out = []
+        for c in channels:
+            try:
+                out.append(tuple(self.waveform(c)[1]))
+            except (ScopeError, ValueError, IndexError):
+                return None
+        return out or None
 
     def record_points(self):
         try:

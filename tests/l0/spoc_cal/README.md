@@ -1,10 +1,10 @@
 # L0-CAL · SPOC bench calibration
 
-Checks the SPOC bench before any L0 case is judged on it, and records the four channels' gain and skew for the campaign (`calibration.json` in the test-case folder).
+Checks the SPOC bench (wires, probes, ground springs, then each channel) before any L0 case is judged on it, and records the channels' gain and the CH1 → CH4 skew for the campaign (`calibration.json` in the test-case folder).
 
 ```bash
 bash tests/common/spoc_preflight.sh                       # CUT, MUX and scope answer
-.venv/bin/python tests/l0/spoc_cal/trim.py                # compensation of each channel, routed alone
+.venv/bin/python tests/l0/spoc_cal/trim.py                # compensation of each channel, alone
 .venv/bin/python tests/l0/spoc_cal/trim.py --live --ch 3  # live reading while turning CH3's trimmer
 bash tests/l0/spoc_cal/run.sh --run                       # the calibration, as a campaign of its own
 ```
@@ -13,7 +13,7 @@ bash tests/l0/spoc_cal/run.sh --run                       # the calibration, as 
 
 | Item | Setting |
 |---|---|
-| CUT Spin | Core-CUT (SPOC_Software `Core-CUT`, `3a5df78`), USB 2fe3:0100; drives PA8 (Spin pin 12) at 1 kHz, 0.5 over `/Cut/PwmOut`. The ST-Link is on this Spin. |
+| CUT Spin | Core-CUT (SPOC_Software `Core-CUT`, `3a5df78`), USB 2fe3:0100; drives PA8, PA9 and PB12 (Spin pins 12, 14, 2) at 1 kHz, 0.5 over `/Cut/PwmOut`. The ST-Link is on this Spin. |
 | MUX Spin | Core-MUX with the injector (SPOC_Software `mux-injector`, `fe04fe3`), USB 2fe3:0100. L0-CAL routes only: `Core-MUX` `295a3f6` is enough. |
 | Scope | Rigol MHO984 on USB, ×10 on all four channels. Since 2026-12-01: CH1 = BNC1, CH2 and CH3 = direct probes, CH4 = BNC4 ([below](#direct-probes-since-2026-12-01)) |
 | Cables | **30 cm BNC.** With 1 m cables the scope's own FREQuency and PDUTy missed edges |
@@ -68,7 +68,23 @@ Rules:
 - The dead times above are read across two legs: they are the rise dead time of PWMC and the fall dead time of PWMA, and they hold with the legs in phase. Half their difference is the skew of legs and probes together, if the dead times set are equal.
 - **Wire check**: route PA8 (1 kHz) to MUX ch2 alone and it must show on CH1 (TP1–TP3 in); to MUX ch3 alone, injector off, and it must show on CH4 (TP5–TP7 in). Both were in.
 
-L0-CAL below still reads CH2 and CH3 through BNC2 and BNC3: **it cannot pass on this wiring until [#74](https://github.com/owntech-foundation/Core-staging/issues/74) adapts it.**
+**Bench state check** ([#74](https://github.com/owntech-foundation/Core-staging/issues/74)): L0-CAL checks the wires (09), the probe pins (10) and the ground springs (11) before judging anything. A mismatch is BLOCKED with its reason, and nothing else is judged. A failed or blocked L0-CAL fails the campaign and stops it there: its bench data is not trustworthy.
+
+Ground-spring limit, per probe, between the seated and the lifted case (tip on the pin, spring lifted by hand, 2026-12-01, medians of 8):
+
+| Probe | Spring | Peak beyond settled, rising / falling | 10–90 %, rising / falling |
+|---|---|---|---|
+| CH2 PA9 | seated | 0.18 / 0.24 V | 2.78 / 2.68 ns |
+| CH2 PA9 | lifted | 1.25 / 1.28 V | 6.3 / 6.5 ns |
+| CH3 PB12 | seated | 0.29 / 0.31 V | 2.88 / 2.85 ns |
+| CH3 PB12 | lifted | 1.02 / 0.89 V | 6.5 / 10.6 ns |
+| **Limit** | | **0.60 V (CH2), 0.55 V (CH3)** | **4.0 ns** |
+
+A lifted spring also moves the cross-leg 100 ns dead times by about 2 ns (CH2: 98.1 and 102.3 ns; CH3: 101.8 and 98.8 ns). A tip off its pin is caught by 10.
+
+Same-leg check, once, with a hand-held probe on PA8 (CH1) and the CH2 probe on PA9, Core-CUT at 200 kHz: 101.06 / 99.99 ns at 100/100 ns, 201.05 / 49.96 ns at 200/50 ns (7 captures each, spread ≤ 0.12 ns; probes not deskewed).
+
+**Scope rules** (MHO984 fw 00.01.00): change the timebase and the channels shown only while the scope runs: on a stopped scope the next records stay coarse (4 ns between points at 20 ns/div instead of 0.2 ns), which reads as slow edges and wrong dead times. `rigol_mho` does this. `single()` runs at least 0.9 s and refuses a record identical to the one on screen before.
 
 ## Routing rules
 
@@ -76,19 +92,22 @@ While TP1 and TP3 are wired, SPOC CH1 and CH2 share one node (CH3 and CH4 likewi
 
 Keep both Spins powered together: a CUT output routed to CH3 while the MUX Spin is off could back-feed its injector pins through TP5.
 
-`MuxController.route()` disables every other route first; use `route_pair()` for two channels at once.
+`MuxController.route()` disables every other route first; use `route_pair()` for two channels at once, `route_many()` for up to four.
 
 ## Criteria
 
 | ID | What | Limit |
 |---|---|---|
 | L0-CAL-01 | CUT, MUX and scope answer | — |
-| L0-CAL-02.a–d | divider compensation per channel, routed alone (Core4 `compensation_pct`, from the waveform) | 95–105 % |
+| L0-CAL-09.a, b | TP1–TP3 / TP5–TP7 wire in (PA8 on MUX ch2 → CH1, ch3 → CH4) | shown, and not with the MUX off; else BLOCKED |
+| L0-CAL-10.a, b | CH2 probe on PA9, CH3 probe on PB12 (one pin at a time) | on that channel only; else BLOCKED |
+| L0-CAL-11.a–d | edges on each probe, ground spring seated | peak ≤ 0.60 V (CH2) / 0.55 V (CH3), 10–90 % ≤ 4.0 ns; else BLOCKED |
+| L0-CAL-02.a–d | compensation per channel (Core4 `compensation_pct`, from the waveform) | 95–105 % |
 | L0-CAL-03.a–d | scope FREQuency, median and spread of 5 | 1000 Hz ±0.1 %, spread ≤ 0.1 % |
 | L0-CAL-04.a–d | scope PDUTy, median and spread of 5 | 0.5 ±0.005, spread ≤ 0.005 |
 | L0-CAL-05.a–d | VTOP − VBASe, level spreads | 3.3 V ±5 %, ≤ 50 mV |
 | L0-CAL-06.a–d | gain against CH1 | INFO, recorded |
-| L0-CAL-07/08.b–d | skew CH1 → CHn, rising / falling: 50 % crossings from 5 single captures at 20 ns/div | INFO, recorded |
+| L0-CAL-07/08.d | skew CH1 → CH4, rising / falling: 50 % crossings from 5 single captures at 20 ns/div | INFO, recorded |
 
 The skew comes from the waveforms because the scope's RRDelay read invalid and FFDelay a constant −0.2 ns on this bench. Samples are 1 ns apart (1 GSa/s): sub-nanosecond skews are interpolated. Absolute gain against a reference instrument is not covered.
 

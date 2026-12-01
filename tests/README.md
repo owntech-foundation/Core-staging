@@ -25,7 +25,7 @@ bash tests/common/spoc_preflight.sh     # what the SPOC bench needs (CUT, MUX, M
 bash tests/l0/spoc_cal/run.sh --run     # one SPOC test as a campaign of its own
 ```
 
-Each campaign writes `tests/out/<date>_<sha>_<time>_<id>/` with one log per test script, `record.md` (verdicts), `report.html` (the review page) and updates `tests/out/control-center.html`. The runner exits 1 on any FAIL, or when no criterion was reported.
+Each campaign writes `tests/out/<date>_<sha>_<time>_<id>/` with one log per test script, `record.md` (verdicts), `report.html` (the review page) and updates `tests/out/control-center.html`. The runner exits 1 on any FAIL, or when no criterion was reported. A failed or blocked L0-CAL (bench calibration) also fails a campaign that asked for the bench, and stops it there: its data is not trustworthy. The record lists what was not run.
 
 **On-target tests** build a test firmware from `tests/firmware/` and flash it through an ST-Link into the MCUboot slot of the Spin on the probe. They run after the other L0 tests. On the SPOC bench, put the CUT back on Core-CUT afterwards: `SPOC_CUT_DIR=<Core-CUT checkout> bash tests/common/bench_restore.sh`.
 
