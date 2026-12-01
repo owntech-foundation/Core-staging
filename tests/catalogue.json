@@ -1915,10 +1915,9 @@
     "issue": "#39",
     "url": "https://github.com/owntech-foundation/Core-staging/issues/39",
     "criteria": [
-     "L0-TKD-21.c",
-     "L0-TKD-21.e"
+     "L0-TKD-21.c"
     ],
-    "note": "21.c: -5000 (DataAPI.h, pin not found) cannot fit the int8_t return: -2 comes back. 21.e: retrieveConversionParametersFromMemory on an NTC entry returns -4 after a reset: retrieve sizes its buffer for 2 parameters (max_parameters_count), so a 4-parameter thermistor entry is never read back. (21.a/b/d failed earlier with -EIO from the CUT's NVS flash state, 0xFF-programmed free slots, not Core; repaired by #42's sparse write-back, they pass since.)"
+    "note": "-5000 (DataAPI.h, pin not found) cannot fit the int8_t return: -2 comes back"
    }
   },
   {

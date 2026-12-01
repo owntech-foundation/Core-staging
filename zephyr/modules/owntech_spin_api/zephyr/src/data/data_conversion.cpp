@@ -29,6 +29,9 @@
  *  Includes
  */
 
+/* Stdlib */
+#include <string.h>
+
 /* OwnTech API */
 #include "../DataAPI.h"
 
@@ -41,7 +44,8 @@
  *  Local Variables
  */
 
-static const uint8_t max_parameters_count = 2;
+/* Largest conversion type: conversion_therm (r0, b, rdiv, t0) */
+static const uint8_t max_parameters_count = 4;
 
 static conversion_type_t conversion_types[ADC_COUNT][CHANNELS_PER_ADC];
 static float32_t* conversion_parameters[ADC_COUNT][CHANNELS_PER_ADC];
@@ -310,8 +314,10 @@ int8_t data_conversion_store_channel_parameters_in_nvs(uint8_t adc_num,
 	buffer[string_len + 3] = conversion_types[adc_index][channel_index];
 	for (int i = 0 ; i < parameters_count ; i++)
 	{
-		*((float32_t*)&buffer[string_len + 4 + 4*i]) =
-							conversion_parameters[adc_index][channel_index][i];
+		/* Not necessarily aligned: depends on the length of the name */
+		memcpy(&buffer[string_len + 4 + 4*i],
+			   &conversion_parameters[adc_index][channel_index][i],
+			   sizeof(float32_t));
 	}
 
 	uint16_t channel_ID = ADC_CALIBRATION | (adc_num&0x0F) << 4 | (channel_num&0x0F);
@@ -391,8 +397,10 @@ int8_t data_conversion_retrieve_channel_parameters_from_nvs(uint8_t adc_num,
 
 			for (int i = 0 ; i < parameters_count ; i++)
 			{
-				conversion_parameters[adc_index][channel_index][i] =
-								*((float32_t*)&buffer[string_len + 4 + 4*i]);
+				/* Not necessarily aligned: depends on the name length */
+				memcpy(&conversion_parameters[adc_index][channel_index][i],
+					   &buffer[string_len + 4 + 4*i],
+					   sizeof(float32_t));
 			}
 		}
 	}
