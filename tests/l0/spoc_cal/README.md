@@ -15,9 +15,9 @@ bash tests/l0/spoc_cal/run.sh --run                       # the calibration, as 
 |---|---|
 | CUT Spin | Core-CUT (SPOC_Software `Core-CUT`, `3a5df78`), USB 2fe3:0100; drives PA8 (Spin pin 12) at 1 kHz, 0.5 over `/Cut/PwmOut`. The ST-Link is on this Spin. |
 | MUX Spin | Core-MUX with the injector (SPOC_Software `mux-injector`, `fe04fe3`), USB 2fe3:0100. L0-CAL routes only: `Core-MUX` `295a3f6` is enough. |
-| Scope | Rigol MHO984 on USB, ×10 probe setting on all four channels (9 MΩ divider into 1 MΩ) |
+| Scope | Rigol MHO984 on USB, ×10 on all four channels. Since 2026-12-01: CH1 = BNC1, CH2 and CH3 = direct probes, CH4 = BNC4 ([below](#direct-probes-since-2026-12-01)) |
 | Cables | **30 cm BNC.** With 1 m cables the scope's own FREQuency and PDUTy missed edges |
-| Injection wiring | TP1–TP3 (self-injection); MUX Spin pins 2 and 4 to TP5 through their resistors |
+| Injection wiring | TP1–TP3 (self-injection) and TP5–TP7, both soldered; MUX Spin pins 2 and 4 to TP5 through their resistors |
 
 ![SPOC board as wired for L0](images/spoc_board.jpg)
 
@@ -25,9 +25,54 @@ bash tests/l0/spoc_cal/run.sh --run                       # the calibration, as 
 
 ![SPOC bench with the MHO984](images/spoc_bench.jpg)
 
-*The bench.* MHO984 CH1–CH4 to SPOC BNC1–BNC4. Use 30 cm BNC cables (CH2 here is longer and still passes L0-CAL).
+*The bench (2026-11-19, before the direct probes).* MHO984 CH1–CH4 to SPOC BNC1–BNC4. Use 30 cm BNC cables (CH2 here is longer and still passes L0-CAL).
 
-While TP1 and TP3 are wired, SPOC CH1 and CH2 share one node: routing either shows the signal on both scope channels. **Never route two different CUT outputs to CH1 and CH2 while the wire is in** (it would short them), except the intended self-injection source and target.
+## Direct probes (since 2026-12-01)
+
+Two permanent probes on the CUT ([#16](https://github.com/owntech-foundation/Core-staging/issues/16)):
+
+| Scope | Connection | What it shows |
+|---|---|---|
+| CH1 | SPOC BNC1 | any pin, through the MUX |
+| CH2 | ×10 passive probe on CUT PA9 (Spin pin 14; GND on pin 13) | PWMA low side |
+| CH3 | ×10 passive probe on CUT PB12 (Spin pin 2; GND on pin 3) | PWMC high side |
+| CH4 | SPOC BNC4 | any pin, through the MUX |
+
+Probes: Rigol RP3500A (500 MHz, 10:1; about 13 pF at the tip, per distributor listings). BNC2 and BNC3 are not connected to the scope. With the TP wires in, they show the same nodes as BNC1 and BNC4. PWMB is not probed: PA11 is USB.
+
+![SPOC board with the two direct probes](images/spoc_board_probes.jpg)
+
+*The board (2026-12-01).* Blue ring: CH2 on PA9. Magenta ring: CH3 on PB12. BNC2 and BNC3 are empty. The TP5–TP7 wire does not show in this view; the check below found it in.
+
+![Probe tips and ground springs on the CUT](images/spoc_probe_contacts.jpg)
+
+*Probe contacts (2026-12-01).* Left: CH2, tip on pin 14, ground spring on pin 13 (GND). Right: CH3, tip on pin 2, ground spring on pin 3 (GND). Tips and springs press on the pads; they are not soldered, so check them after the bench is moved.
+
+![SPOC bench with the two direct probes](images/spoc_bench_probes.jpg)
+
+*The bench (2026-12-01).* Flexible arms hold the probes; the ST-Link is on the CUT.
+
+Measured on 2026-12-01 (Core-CUT `3a5df78`):
+
+| Check | Result |
+|---|---|
+| Each probe shows only its own pin (1 kHz on one output at a time) | yes; 0.04–3.30 V (CH2), 0.02–3.28 V (CH3) |
+| Compensation | CH2 98.5 %, CH3 99.0 % |
+| Edge on a probe, MUX off | 10–90 % in 2.7–2.9 ns |
+| Same edge, the pin also routed by the MUX | 9–16 ns |
+| Dead time 100 ns on both legs: PA9 fall → PB12 rise, PB12 fall → PA9 rise | 100.11 ns, 100.34 ns |
+| Dead time 200 ns on both legs, same edges | 200.19 ns, 200.36 ns |
+
+Rules:
+- **Do not route a probed pin through the MUX while timing it**: the MUX path slows the pin's own edge. PA8 and PB13, the other pins of the two legs, can be watched on CH1 and CH4.
+- The dead times above are read across two legs: they are the rise dead time of PWMC and the fall dead time of PWMA, and they hold with the legs in phase. Half their difference is the skew of legs and probes together, if the dead times set are equal.
+- **Wire check**: route PA8 (1 kHz) to MUX ch2 alone and it must show on CH1 (TP1–TP3 in); to MUX ch3 alone, injector off, and it must show on CH4 (TP5–TP7 in). Both were in.
+
+L0-CAL below still reads CH2 and CH3 through BNC2 and BNC3: **it cannot pass on this wiring until [#74](https://github.com/owntech-foundation/Core-staging/issues/74) adapts it.**
+
+## Routing rules
+
+While TP1 and TP3 are wired, SPOC CH1 and CH2 share one node (CH3 and CH4 likewise, TP5–TP7). **Never route two different CUT outputs to CH1 and CH2 while the wire is in** (it would short them), except the intended self-injection source and target.
 
 Keep both Spins powered together: a CUT output routed to CH3 while the MUX Spin is off could back-feed its injector pins through TP5.
 
