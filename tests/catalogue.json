@@ -117,6 +117,17 @@
    "harness": "tests/run_all.sh --l0"
   },
   {
+   "id": "L0-FWK-04",
+   "tab": "framework",
+   "level": "L0",
+   "title": "A failed or blocked bench calibration fails the campaign",
+   "criterion": "make_record.py on synthetic logs: exit 0 for L0-CAL PASS or BLOCKED \"not requested\", 1 for FAIL or BLOCKED for any other reason",
+   "conditions": "Host only",
+   "source": "`tests/l0/framework_selftest/run.sh`, `tests/common/make_record.py`; Core-staging#74",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0"
+  },
+  {
    "id": "L0-TGT-00",
    "tab": "target",
    "level": "L0",

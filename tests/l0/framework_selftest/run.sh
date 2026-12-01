@@ -32,4 +32,25 @@ if [ -x "$repo/.venv/bin/python" ] && "$repo/.venv/bin/python" -c 'import numpy,
 else
     line L0-FWK-03 BLOCKED "review page dependencies" "numpy and matplotlib in .venv" "no .venv: python3 -m venv .venv && .venv/bin/pip install -r tests/requirements.txt"
 fi
+# L0-FWK-04: a campaign whose bench calibration failed or was blocked fails; one that did not ask for the bench does not.
+work=$(mktemp -d)
+bad=
+cal() {  # <expected exit code> <L0-CAL verdict> <measured>
+    printf '@@\tL0-CAL-09.a\t%s\twire\tin\t%s\n@@\tL0-FWK-02\tPASS\tx\t-\t-\n' "$2" "$3" >"$work/cal.log"
+    python3 "$repo/tests/common/make_record.py" --out "$work/out" --levels L0 "$work/cal.log" >/dev/null 2>&1
+    got=$?
+    [ "$got" = "$1" ] || bad="$bad $2 ($3): exit $got;"
+}
+cal 0 PASS ok
+cal 1 BLOCKED "wire missing"
+cal 1 FAIL "out of limits"
+cal 1 BLOCKED "preflight failed"
+cal 0 BLOCKED "not requested: needs the SPOC bench"
+rm -rf "$work"
+if [ -z "$bad" ]; then
+    line L0-FWK-04 PASS "a failed or blocked L0-CAL fails the campaign" "exit 0, 1, 1, 1, 0" "as expected"
+else
+    line L0-FWK-04 FAIL "a failed or blocked L0-CAL fails the campaign" "exit 0, 1, 1, 1, 0" "$bad"
+    rc=1
+fi
 exit $rc

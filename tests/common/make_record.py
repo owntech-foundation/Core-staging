@@ -13,7 +13,8 @@ Each LOG is the captured output of one test binary or script. Lines that start
 with "@@<TAB>" are criteria (see tests/common/check.h); everything else is
 ignored here and stays available in the log file.
 
-Exit code: 1 if any criterion is a new FAIL (not covered by an open finding or a\ncatalogue "known_failure"), 0 otherwise. Standard library only.
+Exit code: 1 if any criterion is a new FAIL (not covered by an open finding or a\ncatalogue "known_failure"), or if L0-CAL failed or was blocked on a campaign that
+asked for the bench (its data is not trustworthy); 0 otherwise. Standard library only.
 """
 
 from __future__ import annotations
@@ -161,6 +162,14 @@ def sort_key(row: dict) -> tuple:
     return (ORDER.get(row["verdict"], 3), row["id"])
 
 
+def bench_untrusted(rows: list[dict]) -> list[str]:
+    """L0-CAL criteria that keep the campaign's data from being trusted: FAIL (known or not), or BLOCKED on a campaign
+    that asked for the bench (a run without it reports "not requested" and measures nothing)."""
+    return sorted(r["id"] for r in rows if r["id"].startswith("L0-CAL-") and
+                  (r["verdict"] == "FAIL" or
+                   r["verdict"] == "BLOCKED" and not r["measured"].startswith("not requested")))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", required=True, type=Path)
@@ -183,6 +192,8 @@ def main() -> int:
             fixed.append(f)
     # A campaign that reports nothing must not look green. Known failures (open findings) do not fail it (#35).
     failed = bool(new) or not rows
+    untrusted = bench_untrusted(rows)
+    failed = failed or bool(untrusted)
     now = dt.datetime.now().astimezone()
     core = git_state(REPO)
     library = git_state(LIBRARY) if LIBRARY.exists() else "not fetched"
@@ -213,6 +224,7 @@ def main() -> int:
             f'pulsim: "{pulsim_version()}" }}',
             f"levels: [{', '.join(levels)}]",
             f"verdict: {'FAIL' if failed else 'PASS'}",
+            f"bench_untrusted: [{', '.join(untrusted)}]",
             f"new_failures: {len(new)}",
             f"known_failures: {len(known)}",
             "known_findings: [" + ", ".join(sorted({r['finding']['issue'] for r in known})) + "]",
@@ -223,8 +235,12 @@ def main() -> int:
 
     out += [f"# Test record {args.out.name}", "",
             f"**Campaign verdict: {'FAIL' if failed else 'PASS'}**: "
+            + ("bench calibration (L0-CAL) did not pass, the bench data is not trustworthy; " if untrusted else "") +
             f"{counts['PASS']} pass, {counts['FAIL']} fail, {counts['INFO']} info, "
             f"{counts['BLOCKED']} blocked, over {len(cases)} test cases.", ""]
+    if untrusted:
+        out += [f"> **Bench data not trustworthy:** {', '.join(untrusted)} failed or blocked. Fix the bench and run the "
+                "campaign again; no bench result below, pass or fail, counts.", ""]
     if counts["FAIL"]:
         out += [f"> **Failures:** {len(new)} new, {len(known)} known "
                 f"(open findings: procedure §11 or catalogue known_failure). Only new failures need an issue; "
@@ -318,6 +334,8 @@ def main() -> int:
     print(f"\n{'FAIL' if failed else 'PASS'}: {counts['PASS']} pass, {counts['FAIL']} fail "
           f"({len(new)} new, {len(known)} known), {counts['INFO']} info, "
           f"{counts['BLOCKED']} blocked")
+    if untrusted:
+        print(f"Bench calibration did not pass ({', '.join(untrusted)}): the bench data is not trustworthy.")
     for f in fixed:
         print(f"Finding {f['issue']}: all its criteria pass. Ready to close.")
     print(f"Record: {record.relative_to(REPO) if record.is_relative_to(REPO) else record}")
