@@ -1884,15 +1884,7 @@
    ],
    "depth": "effect",
    "tier": "per-PR",
-   "target_tier": "per-PR",
-   "known_failure": {
-    "issue": "#39",
-    "url": "https://github.com/owntech-foundation/Core-staging/issues/39",
-    "criteria": [
-     "L0-TKD-20.b"
-    ],
-    "note": "getConversionParameterValue indexes the stored parameters with parameter_t - 1 (gain 1, offset 2, r0 3, ...), so for an NTC r0 returns rdiv, b returns t0, rdiv and t0 return 0 (data_conversion_get_parameter)"
-   }
+   "target_tier": "per-PR"
   },
   {
    "id": "L0-TKD-21",
