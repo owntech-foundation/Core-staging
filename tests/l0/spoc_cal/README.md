@@ -44,6 +44,10 @@ Probes: Rigol RP3500A (500 MHz, 10:1; about 13 pF at the tip, per distributor li
 
 *The board (2026-12-01).* Blue ring: CH2 on PA9. Magenta ring: CH3 on PB12. BNC2 and BNC3 are empty. The TP5–TP7 wire does not show in this view; the check below found it in.
 
+![Probe tips and ground springs on the CUT](images/spoc_probe_contacts.jpg)
+
+*Probe contacts (2026-12-01).* Left: CH2, tip on pin 14, ground spring on pin 13 (GND). Right: CH3, tip on pin 2, ground spring on pin 3 (GND). Tips and springs press on the pads; they are not soldered, so check them after the bench is moved.
+
 ![SPOC bench with the two direct probes](images/spoc_bench_probes.jpg)
 
 *The bench (2026-12-01).* Flexible arms hold the probes; the ST-Link is on the CUT.
