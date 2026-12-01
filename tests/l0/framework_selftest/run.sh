@@ -53,4 +53,36 @@ else
     line L0-FWK-04 FAIL "a failed or blocked L0-CAL fails the campaign" "exit 0, 1, 1, 1, 0" "$bad"
     rc=1
 fi
+# L0-FWK-05: an on-target campaign stops after a failed or blocked L0-CAL. Stub tests in a scratch tree; no hardware
+# (the bench lock is marked as held, so the stub never waits for it or takes it).
+work=$(mktemp -d)
+mkdir -p "$work/tests/l0/a_host" "$work/tests/l0/spoc_cal" "$work/tests/l0/target_x"
+cp -r "$repo/tests/common" "$repo/tests/run_all.sh" "$repo/tests/catalogue.json" "$work/tests/"
+stub() {  # <test> <header> <id> <verdict> <measured>
+    printf '#!/bin/bash\n%s\nprintf "@@\\t%s\\t%s\\tstub\\t-\\t%s\\n"\ntouch "%s/ran_%s"\n' "$2" "$3" "$4" "$5" "$work" "$1" \
+        >"$work/tests/l0/$1/run.sh"
+}
+bad=
+campaign() {  # <expected exit> <target 0/1> <target_x runs 0/1> <L0-CAL verdict> <measured>
+    rm -f "$work"/ran_*
+    stub a_host "" L0-FWK-02 PASS ok
+    stub spoc_cal "" L0-CAL-01 "$4" "$5"
+    stub target_x "## @flashes-cut" L0-TGT-01 PASS ok
+    CORE_TARGET=$2 CORE_NIGHTLY=0 SPOC_BENCH_LOCKED=1 bash "$work/tests/run_all.sh" --l0 >"$work/log" 2>&1
+    got=$?
+    [ -e "$work/ran_target_x" ] && ran=1 || ran=0
+    [ "$got $ran" = "$1 $3" ] || bad="$bad $4 ($5), target $2: exit $got, target_x ran $ran;"
+}
+campaign 0 1 1 PASS ok
+campaign 1 1 0 BLOCKED "wire missing"
+grep -qs "Not run: target_x" "$work"/tests/out/*/record.md || bad="$bad record does not list target_x;"
+campaign 1 1 0 FAIL "out of limits"
+campaign 0 0 1 BLOCKED "not requested: needs the SPOC bench"
+rm -rf "$work"
+if [ -z "$bad" ]; then
+    line L0-FWK-05 PASS "a campaign stops after a failed or blocked L0-CAL" "later tests not run and listed in the record" "as expected"
+else
+    line L0-FWK-05 FAIL "a campaign stops after a failed or blocked L0-CAL" "later tests not run and listed in the record" "$bad"
+    rc=1
+fi
 exit $rc

@@ -68,7 +68,7 @@ Rules:
 - The dead times above are read across two legs: they are the rise dead time of PWMC and the fall dead time of PWMA, and they hold with the legs in phase. Half their difference is the skew of legs and probes together, if the dead times set are equal.
 - **Wire check**: route PA8 (1 kHz) to MUX ch2 alone and it must show on CH1 (TP1–TP3 in); to MUX ch3 alone, injector off, and it must show on CH4 (TP5–TP7 in). Both were in.
 
-**Bench state check** ([#74](https://github.com/owntech-foundation/Core-staging/issues/74)): L0-CAL checks the wires (09), the probe pins (10) and the ground springs (11) before judging anything. A mismatch is BLOCKED with its reason, and nothing else is judged. A failed or blocked L0-CAL fails the campaign: its bench data is not trustworthy.
+**Bench state check** ([#74](https://github.com/owntech-foundation/Core-staging/issues/74)): L0-CAL checks the wires (09), the probe pins (10) and the ground springs (11) before judging anything. A mismatch is BLOCKED with its reason, and nothing else is judged. A failed or blocked L0-CAL fails the campaign and stops it there: its bench data is not trustworthy.
 
 Ground-spring limit, per probe, between the seated and the lifted case (tip on the pin, spring lifted by hand, 2026-12-01, medians of 8):
 

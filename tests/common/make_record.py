@@ -8,6 +8,7 @@
 """Build the test record (record.md) of a campaign from the criterion lines.
 
 Usage: make_record.py --out DIR --levels L0,L1 LOG [LOG ...]
+       make_record.py --check-bench LOG
 
 Each LOG is the captured output of one test binary or script. Lines that start
 with "@@<TAB>" are criteria (see tests/common/check.h); everything else is
@@ -172,12 +173,20 @@ def bench_untrusted(rows: list[dict]) -> list[str]:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument("--out", type=Path)
+    parser.add_argument("--check-bench", action="store_true",
+                        help="only check L0-CAL in the logs: exit 1 when it failed, was blocked or reported nothing")
     parser.add_argument("--levels", default="L0,L1")
     parser.add_argument("logs", nargs="*", type=Path)
     args = parser.parse_args()
 
     rows = parse(args.logs)
+    if args.check_bench:
+        return 1 if bench_untrusted(rows) or not any(r["id"].startswith("L0-CAL-") for r in rows) else 0
+    if args.out is None:
+        parser.error("--out is required")
+    stopped = args.out / "not_run.txt"
+    not_run = stopped.read_text(encoding="utf-8").split() if stopped.exists() else []
     findings = findings_register()
     for r in rows:
         r["finding"] = finding_for(r["id"], findings) if r["verdict"] == "FAIL" else None
@@ -193,7 +202,7 @@ def main() -> int:
     # A campaign that reports nothing must not look green. Known failures (open findings) do not fail it (#35).
     failed = bool(new) or not rows
     untrusted = bench_untrusted(rows)
-    failed = failed or bool(untrusted)
+    failed = failed or bool(untrusted) or bool(not_run)
     now = dt.datetime.now().astimezone()
     core = git_state(REPO)
     library = git_state(LIBRARY) if LIBRARY.exists() else "not fetched"
@@ -241,6 +250,8 @@ def main() -> int:
     if untrusted:
         out += [f"> **Bench data not trustworthy:** {', '.join(untrusted)} failed or blocked. Fix the bench and run the "
                 "campaign again; no bench result below, pass or fail, counts.", ""]
+    if not_run:
+        out += [f"> **Campaign stopped after L0-CAL.** Not run: {', '.join(not_run)}.", ""]
     if counts["FAIL"]:
         out += [f"> **Failures:** {len(new)} new, {len(known)} known "
                 f"(open findings: procedure §11 or catalogue known_failure). Only new failures need an issue; "
@@ -336,6 +347,8 @@ def main() -> int:
           f"{counts['BLOCKED']} blocked")
     if untrusted:
         print(f"Bench calibration did not pass ({', '.join(untrusted)}): the bench data is not trustworthy.")
+    if not_run:
+        print(f"Campaign stopped after L0-CAL; not run: {', '.join(not_run)}.")
     for f in fixed:
         print(f"Finding {f['issue']}: all its criteria pass. Ready to close.")
     print(f"Record: {record.relative_to(REPO) if record.is_relative_to(REPO) else record}")

@@ -128,6 +128,17 @@
    "harness": "tests/run_all.sh --l0"
   },
   {
+   "id": "L0-FWK-05",
+   "tab": "framework",
+   "level": "L0",
+   "title": "An on-target campaign stops after a failed or blocked bench calibration",
+   "criterion": "run_all.sh on stub tests: L0-CAL FAIL or BLOCKED on target: exit 1, later tests not run and listed in the record; L0-CAL PASS, or a run without the bench: they run",
+   "conditions": "Host only",
+   "source": "`tests/l0/framework_selftest/run.sh`, `tests/run_all.sh`; Core-staging#74",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0"
+  },
+  {
    "id": "L0-TGT-00",
    "tab": "target",
    "level": "L0",
