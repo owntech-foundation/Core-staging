@@ -340,7 +340,10 @@ void hrtim_dt_set(hrtim_tu_number_t tu_number,
  * Nonzero compares below the prescaler-dependent hardware minimum produce
  * CMP1 = 0. Zero uses the original compare path in both alignments, with normal
  * preload/update timing. Near-full duty retains the existing zero-compare plus
- * output-swap policy. Zero takes precedence over that policy at small periods.
+ * output-swap policy. In center-aligned mode, a compare between the period minus
+ * the hardware minimum and the full-duty threshold (period - 3) is held at the
+ * period minus the hardware minimum. Zero takes precedence over that policy at
+ * small periods.
  *
  * @param[in] tu_number        Timing unit number:
  *                  `MSTR`, `TIMA`, `TIMB`, `TIMC`, `TIMD`, `TIME`, `TIMF`

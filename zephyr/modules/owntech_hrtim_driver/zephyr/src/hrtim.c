@@ -1131,7 +1131,15 @@ void hrtim_duty_cycle_set(hrtim_tu_number_t tu_number, uint16_t value)
     if (value != 0 && value < minimum) {
         value = 0;
     }
-    bool full = value != 0 && value >= tu->pwm_conf.period - 3U;
+    uint16_t period = tu->pwm_conf.period;
+    bool full = value != 0 && value >= period - 3U;
+    /* Center-aligned: a nonzero compare closer to the period than the hardware
+     * minimum also reverses the outputs (measured: PER - 40 fine, PER - 20
+     * reversed at CKPSC 0). Hold it at the last supported compare. */
+    if (!full && tu->pwm_conf.modulation == UpDwn &&
+        period > 2U * minimum && value > period - minimum) {
+        value = period - minimum;
+    }
     uint16_t applied = full ? 0 : value;
 
     /* Zero and ordinary PWM share the original compare/preload path. */
