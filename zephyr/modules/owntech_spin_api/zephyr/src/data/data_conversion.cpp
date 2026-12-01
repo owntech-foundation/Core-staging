@@ -133,6 +133,13 @@ float32_t data_conversion_convert_raw_value(uint8_t adc_num,
 	uint8_t adc_index     = adc_num - 1;
 	uint8_t channel_index = channel_num - 1;
 
+	/* No parameters yet: neither set nor retrieved, and the Data API (which
+	 * gives every channel its default ones) was not started. */
+	if (conversion_parameters[adc_index][channel_index] == nullptr)
+	{
+		return NO_VALUE;
+	}
+
 	switch(conversion_types[adc_index][channel_index])
 	{
 		case conversion_linear:
@@ -288,6 +295,12 @@ int8_t data_conversion_store_channel_parameters_in_nvs(uint8_t adc_num,
 	 * - Array of conversion parameters, each using 4 bytes.
 	 */
 
+
+	/* Nothing to store: see data_conversion_convert_raw_value() */
+	if (conversion_parameters[adc_index][channel_index] == nullptr)
+	{
+		return -1;
+	}
 
 	uint8_t parameters_count =
 				_data_conversion_get_parameters_count(

@@ -1818,7 +1818,7 @@
    "tab": "task_data",
    "level": "L0",
    "title": "convertValue: linear and NTC, errors",
-   "criterion": "convertValue(35, 1000) = 510 exactly (0.5 / 10); NTC within 0.05 °C of the Beta model; -5000 (DataAPI.h) on a pin with no ADC or not enabled; before start with no parameters set: 1000 or -5000, never a null read",
+   "criterion": "convertValue(35, 1000) = 510 exactly (0.5 / 10); NTC within 0.05 °C of the Beta model; -5000 (DataAPI.h) on a pin with no ADC or not enabled; before start with no parameters set: NO_VALUE, never a null read",
    "source": "`tests/l0/target_task_data/run.py`, `tests/firmware/task_data/main.cpp`",
    "status": "implemented",
    "conditions": "SPOC bench, bare CUT flashed with env TKD (tests/firmware/task_data, a step executor over task and spin.data); returns, run and loop counters, ADC1/ADC2 and NVIC registers read over SWD; DAC2 drives PA6 (pin 34)",
@@ -1834,10 +1834,9 @@
     "url": "https://github.com/owntech-foundation/Core-staging/issues/39",
     "criteria": [
      "L0-TKD-18.c",
-     "L0-TKD-18.d",
-     "L0-TKD-18.e"
+     "L0-TKD-18.d"
     ],
-    "note": "convertValue returns -2 (ERROR_CHANNEL_NOT_FOUND) where DataAPI.h says -5000 (.c, .d). Before start() with no parameters set it reads the conversion parameters through a null pointer (data_conversion.cpp: allocated only in start() or by setConversionParameters*) and returns garbage, 1.09e-16 (.e; open question, pending a decision)"
+    "note": "convertValue returns -2 (ERROR_CHANNEL_NOT_FOUND) where DataAPI.h says -5000 (.c, .d)"
    }
   },
   {
