@@ -8,7 +8,7 @@
 ##
 ## On target only with tests/run_all.sh --l0 --target (CORE_TARGET=1), or `run.sh --run`: REFLASHES the CUT on the
 ## ST-Link with env PWM (starts outputs of PWMA-PWMD: a bare Spin only). Otherwise every criterion reports BLOCKED.
-## The supervised rows (hand-held probes) also need --supervised (CORE_SUPERVISED=1) and a terminal.
+## L0-PWM-20/21 (direct probes) are nightly: --nightly (CORE_NIGHTLY=1), or `run.sh --run`.
 ## @flashes-cut
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)

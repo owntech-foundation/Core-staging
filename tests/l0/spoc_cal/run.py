@@ -5,9 +5,11 @@
 ## @file run.py
 ## @brief L0-CAL: SPOC bench calibration at the start of a campaign (first written for luizvilla/Core#26).
 ##
-## The CUT (Core-CUT) drives PA8 at 1 kHz, 0.5; the MUX (Core-MUX, branch mux-injector) routes it to the scope
-## channels. Per channel, routed alone: compensation (from the waveform, the trim check), then the scope's own
-## FREQuency, PDUTy, VTOP and VBASe (median of 5, with spread: the cable check). Per channel pair CH1 + CHn:
+## The CUT (Core-CUT) drives PA8, PA9 and PB12 at 1 kHz, 0.5. CH1 and CH4 read PA8 through the MUX (Core-MUX, branch
+## mux-injector), CH2 and CH3 are direct probes on PA9 and PB12 (Core-staging#16, #74). First the bench state: both TP
+## wires in, each probe on its pin, each probe's edge clean (ground spring seated); anything wrong is BLOCKED and
+## nothing else is judged. Then per channel: compensation (from the waveform, the trim check), then the scope's own
+## FREQuency, PDUTy, VTOP and VBASe (median of 5, with spread: the cable check). CH1 -> CH4:
 ## the delay between 50 % crossings on stopped single captures at 20 ns/div (skew, information only: the scope's
 ## RRDelay/FFDelay were not usable on this bench). Gain and skew are recorded in
 ## calibration.json for the campaign. Prints one result line per criterion (@@ format) and writes the test-case
@@ -27,7 +29,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
 sys.path.insert(0, HERE)
 import trim  # noqa: E402
-from trim import rigol_mho, boards, waveform, MuxController  # noqa: E402
+from trim import rigol_mho, boards, probes, waveform, MuxController  # noqa: E402
 from spoc import CUT_FW, MUX_FW  # noqa: E402
 CHANNELS = trim.CHANNELS
 F_NOM, D_NOM, V_HIGH = 1000.0, 0.5, 3.3
@@ -36,7 +38,11 @@ AMP_TOL, LEVEL_SPREAD = 0.05, 0.05   # amplitude ±5 % of 3.3 V; VTOP/VBASe spre
 N = 5
 
 
+REPORTED = set()  # criteria reported so far (L0-CAL-nn)
+
+
 def line(cid, verdict, what, expected, measured):
+    REPORTED.add(cid.split('.')[0])
     print(f'@@\t{cid}\t{verdict}\t{what}\t{expected}\t{measured}', flush=True)
 
 
@@ -44,31 +50,88 @@ def judge(ok):
     return 'PASS' if ok else 'FAIL'
 
 
-def series_single(scope, item, ch, ch2=None, n=N, tries=2 * N):
-    """Scope measurement on stopped single captures until n are valid (at most `tries` captures; some captures at
-    20 ns/div hold no edge): (median, min, max, valid, tries used), or None with fewer than 3 valid."""
-    vals, used = [], 0
-    while len(vals) < n and used < tries:
-        used += 1
-        scope.single()
-        v = scope.measure(item, ch, ch2)
-        if v is not None:
-            vals.append(v)
-    if len(vals) < 3:
-        return None
-    return statistics.median(vals), min(vals), max(vals), len(vals), used
+class BenchState(Exception):
+    """The bench is not wired as L0-CAL needs it: (criterion, what is wrong)."""
+
+
+def sees(scope, ch):
+    """True when the channel shows a switching signal of at least 2.5 V (fresh capture, auto trigger)."""
+    scope.set_edge_trigger(ch, 1.65, sweep='AUTO')
+    scope.single()
+    return waveform.is_switching(scope.waveform(ch)[1], 2.5)
+
+
+def bench_state(scope, mux, cut):
+    """L0-CAL-09..11 (Core-staging#74). @return {wires, probes, ringing}; raises BenchState on the first mismatch."""
+    out = {'wires': {}, 'probes': {}, 'ringing': {}}
+    scope.display_only(*CHANNELS)
+    scope.set_timebase(200e-6)
+    trim.cut_pwm_on(cut, ('PA8',))
+    for sub, (wire, route, ch) in zip('ab', (('TP1-TP3', 'ch2', 1), ('TP5-TP7', 'ch3', 4))):
+        what = f'{wire} wire in: PA8 routed to MUX {route} alone shows on scope CH{ch}, and not with the MUX off'
+        mux.route(route, 'PA8')
+        time.sleep(1.0)
+        on = sees(scope, ch)
+        mux.disable_all()
+        time.sleep(0.5)
+        off = sees(scope, ch)
+        out['wires'][wire] = on and not off
+        got = f'MUX {route}: {"1 kHz" if on else "nothing"}; MUX off: {"1 kHz" if off else "nothing"} on CH{ch}'
+        if not (on and not off):
+            raise BenchState(f'L0-CAL-09.{sub}', what, 'shown, then not',
+                             f'{got}: check the {wire} wire and the CH{ch} BNC{ch} cable' if not on
+                             else f'{got}: CH{ch} is not on BNC{ch}')
+        line(f'L0-CAL-09.{sub}', 'PASS', what, 'shown, then not', got)
+    for sub, (ch, pin) in zip('ab', probes.PROBES.items()):
+        what = f'CH{ch} probe on {pin}: {pin} alone at 1 kHz, MUX off, shows on CH{ch} only'
+        trim.cut_pwm_on(cut, (pin,))
+        time.sleep(0.5)
+        seen = [c for c in CHANNELS if sees(scope, c)]
+        out['probes'][pin] = seen == [ch]
+        got = f'{pin} shows on ' + (', '.join(f'CH{c}' for c in seen) or 'no channel')
+        if seen != [ch]:
+            raise BenchState(f'L0-CAL-10.{sub}', what, f'CH{ch} only', f'{got}: check the CH{ch} probe tip')
+        line(f'L0-CAL-10.{sub}', 'PASS', what, f'CH{ch} only', got)
+    trim.cut_pwm_on(cut)
+    time.sleep(0.5)
+    bad = []
+    for sub, ch in zip(('ab', 'cd'), probes.PROBES):
+        out['ringing'][f'ch{ch}'] = rings = probes.ringing(scope, ch)
+        for L, edge in zip(sub, ('rising', 'falling')):
+            m = rings[edge]
+            ok = probes.ringing_ok(ch, m)
+            args = (f'L0-CAL-11.{L}', f'CH{ch} probe ({probes.PROBES[ch]}) edge, {edge}: ground spring seated (20 ns/div, '
+                    'CH alone, MUX off, median of 8)', probes.ringing_limits(ch), probes.ringing_text(m))
+            if ok:
+                line(args[0], 'PASS', *args[1:])
+            else:
+                line(args[0], 'BLOCKED', args[1], args[2], args[3] + ': check the ground spring')
+                bad.append(f'CH{ch} {edge}')
+    for ch in CHANNELS:
+        scope.setup_channel(ch, scale=1.0, offset=-1.65, probe=10)
+    if bad:
+        raise BenchState(None, None, None, f'probe edge out of limits ({", ".join(bad)}): check the ground spring')
+    return out
+
+
+def blocked_rest(reason):
+    """BLOCKED for every criterion the bench state check kept from being judged."""
+    for n in range(2, 12):
+        cid = f'L0-CAL-{n:02d}'
+        if cid not in REPORTED:
+            line(cid, 'BLOCKED', 'SPOC bench calibration', 'bench wired as L0-CAL needs it', f'bench state: {reason}')
 
 
 def channel_case(scope, mux, ch):
     trim.route_alone(mux, ch)
     scope.set_timebase(200e-6)
     scope.set_edge_trigger(ch, 1.65, sweep='AUTO')
-    scope.run()
-    time.sleep(1.0)
+    scope.single()
     t, v = scope.waveform(ch)
+    scope.run()
     comp = waveform.compensation_pct(t, v)
     meas = {item: scope.measure_series(item, ch, n=N) for item in ('FREQuency', 'PDUTy', 'VTOP', 'VBASe')}
-    return {'channel': ch, 'compensation_pct': comp, 'measure': meas, 'wave': {'t': t, 'v': v}}
+    return {'channel': ch, 'pin': probes.PROBES.get(ch, trim.CUT_PIN), 'compensation_pct': comp, 'measure': meas, 'wave': {'t': t, 'v': v}}
 
 
 def mid_crossing(t, v, rising):
@@ -92,8 +155,6 @@ def skew_case(scope, mux, ch, n=N):
     out = {'channel': ch}
     for slope, key in (('POSitive', 'rising'), ('NEGative', 'falling')):
         scope.set_edge_trigger(1, 1.65, slope=slope, sweep='NORMal')
-        scope.run()
-        time.sleep(0.5)
         vals, used = [], 0
         while len(vals) < n and used < 2 * n:
             used += 1
@@ -113,7 +174,8 @@ def target_snapshot(idn):
     sha = subprocess.run(['git', 'rev-parse', '--short=7', 'HEAD'], cwd=REPO, capture_output=True, text=True).stdout.strip()
     dirty = subprocess.run(['git', 'status', '--porcelain', '--untracked-files=no'], cwd=REPO, capture_output=True,
                            text=True).stdout.strip()
-    return [['Bench', 'SPOC: CUT Spin + MUX Spin soldered on the board, 9 MΩ dividers trimmed, BNC to the scope'],
+    return [['Bench', 'SPOC: CUT Spin + MUX Spin soldered on the board; CH1 and CH4 on BNC1 and BNC4 (9 MΩ dividers, trimmed), CH2 and CH3 '
+             'direct ×10 probes on CUT PA9 and PB12'],
             ['CUT', f'Spin 1.2.0, USB 2fe3:0100, Core-CUT ({CUT_FW}), port {boards.find("cut")}'],
             ['MUX', f'Spin 1.2.0, USB 2fe3:0100, Core-MUX ({MUX_FW}), port {boards.find("mux")}'],
             ['Scope', idn],
@@ -143,16 +205,28 @@ def main():
 
     scope = rigol_mho.RigolScope(rigol_mho.open_transport())
     idn = scope.idn()
+    cut = boards.find('cut')
     mux = MuxController(boards.find('mux'))
     mux.connect()
     try:
-        trim.setup(scope, mux, boards.find('cut'))
+        trim.setup(scope, mux, cut)
         line('L0-CAL-01', 'PASS', 'Bench answers: CUT, MUX and scope', 'all three', f'{idn}; CUT and MUX over ThingSet')
+        try:
+            state = bench_state(scope, mux, cut)
+        except BenchState as e:
+            cid, what, expected, why = e.args
+            if cid:
+                line(cid, 'BLOCKED', what, expected, why)
+            blocked_rest(why)
+            return 0
         chans = [channel_case(scope, mux, ch) for ch in CHANNELS]
-        skews = [skew_case(scope, mux, ch) for ch in CHANNELS[1:]]
+        scope.display_only(1, 4)
+        skews = [skew_case(scope, mux, 4)]
     finally:
         mux.disable_all()
         mux.close()
+        trim.cut_pwm_on(cut, ('PA8',))
+        scope.display_only(*CHANNELS)
         scope.set_edge_trigger(1, 1.65, sweep='AUTO')
         scope.set_timebase(200e-6)
         scope.run()
@@ -164,7 +238,7 @@ def main():
         ch, m, L = c['channel'], c['measure'], letters[i]
         comp = c['compensation_pct']
         line(f'L0-CAL-02.{L}', judge(comp is not None and trim.TRIMMED[0] <= comp <= trim.TRIMMED[1]),
-             f'CH{ch} divider compensation (trim)', '95-105 %', 'invalid' if comp is None else f'{comp:.1f} %')
+             f'CH{ch} ({c["pin"]}) compensation (trim)', '95-105 %', 'invalid' if comp is None else f'{comp:.1f} %')
         f = m['FREQuency']
         ok = f is not None and abs(f['median'] - F_NOM) <= F_TOL * F_NOM and f['max'] - f['min'] <= F_TOL * F_NOM
         line(f'L0-CAL-03.{L}', judge(ok), f'CH{ch} scope FREQuency, median and spread of {N}',
@@ -189,8 +263,9 @@ def main():
         c['gain_vs_ch1'] = None if amp is None or not amp1 else amp / amp1
         line(f'L0-CAL-06.{L}', 'INFO', f'CH{ch} gain against CH1 (recorded for the campaign)', 'recorded',
              'invalid' if c['gain_vs_ch1'] is None else f'{c["gain_vs_ch1"]:.4f}')
-    for i, s in enumerate(skews):
-        ch, L = s['channel'], letters[i + 1]
+    for s in skews:
+        ch = s['channel']
+        L = letters[ch - 1]
         line(f'L0-CAL-07.{L}', 'INFO', f'Skew CH1 → CH{ch}, rising (50 % crossings from the waveforms, 5 single '
              f'captures, 20 ns/div)', 'recorded; 1 GSa/s, crossings interpolated', fmt(s['rising'], 'ns', 1e9, 3))
         line(f'L0-CAL-08.{L}', 'INFO', f'Skew CH1 → CH{ch}, falling (same method)', 'recorded',
@@ -200,24 +275,32 @@ def main():
                                               'compensation_pct': c['compensation_pct']} for c in chans},
            'skew_s': {f'ch1_ch{s["channel"]}': {'rising': s['rising'] and s['rising'][0],
                                                 'falling': s['falling'] and s['falling'][0]} for s in skews},
+           'bench_state': {'wires': state['wires'], 'probes': state['probes'], 'ringing': {
+               ch: {e: m and {k: m[k] for k in ('peak_V', 'rise_s', 'settled_V', 'n')} for e, m in r.items()}
+               for ch, r in state['ringing'].items()}},
            'scope': idn, 'cut_firmware': CUT_FW, 'mux_firmware': MUX_FW}
     with open(os.path.join(args.out, 'calibration.json'), 'w') as fh:
         json.dump(cal, fh, indent=1)
     with open(os.path.join(args.out, 'report.json'), 'w') as fh:
-        json.dump({'channels': chans, 'skews': skews}, fh)
+        json.dump({'channels': chans, 'skews': skews, 'ringing': state['ringing']}, fh)
     man = {'title': 'L0-CAL · SPOC bench calibration',
-           'purpose': 'Checks the SPOC bench before any L0 case is judged on it: each scope channel\'s '
-                      'divider is trimmed, the scope\'s own timing and level measurements are steady on a known signal '
-                      '(the cable check), and the gain and skew of the four channels are recorded for the campaign.',
+           'purpose': 'Checks the SPOC bench before any L0 case is judged on it: both injection wires are in, each direct '
+                      'probe is on its pin with its ground spring seated, each scope channel is compensated, the scope\'s '
+                      'own timing and level measurements are steady on a known signal (the cable check), and the gains '
+                      'and the CH1 to CH4 skew are recorded for the campaign.',
            'criteria': ['L0-CAL-'],
-           'conditions': [['Signal', 'CUT PA8, 1 kHz, duty 0.5, 0 to 3.3 V (Core-CUT /Cut/PwmOut, HRTIM unit A)'],
-                          ['Routing', 'PA8 to one channel at a time for 02-06; CH1 + CHn together (route_pair) for the skew'],
-                          ['Injection wiring', 'TP1-TP3 wired (self-injection): SPOC CH1 and CH2 share one node, so routing '
-                                               'either shows the signal on both scope channels, and the CH1 -> CH2 skew '
-                                               'compares only the two dividers and cables (the mux path is shared). Never '
-                                               'route two different CUT outputs to CH1 and CH2 while the wire is in'],
-                          ['Scope', 'MHO984, ×10 probe setting (9 MΩ divider into 1 MΩ), DC, 1 V/div, NORMal; '
-                                    '200 µs/div for 02-06, 20 ns/div and stopped single captures for 07-08'],
+           'conditions': [['Signal', 'CUT PA8, PA9 and PB12, 1 kHz, duty 0.5, 0 to 3.3 V (Core-CUT /Cut/PwmOut, HRTIM)'],
+                          ['Channels', 'CH1 = BNC1 and CH4 = BNC4 (PA8 through the MUX), CH2 = direct probe on PA9, CH3 = '
+                                       'direct probe on PB12 (Core-staging#16)'],
+                          ['Routing', 'PA8 to CH1 or CH4 alone, MUX off for CH2 and CH3; CH1 + CH4 together (route_pair) for '
+                                      'the skew. A probed pin is never routed while it is timed'],
+                          ['Bench state', 'judged first; a mismatch is BLOCKED with its reason and nothing else is judged'],
+                          ['Injection wiring', 'TP1-TP3 and TP5-TP7 soldered in: SPOC CH1 and CH2 share one node, CH3 and CH4 '
+                                               'another. Never route two driven CUT outputs to joined channels'],
+                          ['Edge limits', 'set between springs seated and lifted, measured by hand on 2026-12-01 '
+                                          '(Core-staging#74); tests/common/spoc/probes.py'],
+                          ['Scope', 'MHO984, ×10 probe setting, DC, 1 V/div, NORMal; 200 µs/div for 02-06, 09 and 10, '
+                                    '20 ns/div and stopped single captures for 07, 08 and 11 (one probe alone, 4 GSa/s)'],
                           ['Skew method', '50 % crossing of each channel\'s own swing, interpolated, from the screen '
                                           'waveforms; the scope\'s RRDelay read invalid and FFDelay a constant -0.2 ns'],
                           ['Compensation', 'level 5-25 µs after each edge against the settled level (Core4 '

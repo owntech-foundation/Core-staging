@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 ## SPDX-License-Identifier: LGPL-2.1
 ## @file trim.py
-## @brief SPOC bench: compensation of the four scope channels' dividers, for trimming (L0-CAL).
+## @brief SPOC bench: compensation of the four scope channels, for trimming (L0-CAL).
 ##
-## The CUT drives PA8 at 1 kHz, 0.5; the MUX routes PA8 to one channel at a time (MuxController.route() disables
-## every other route first); each channel's compensation is the level
+## The CUT drives PA8, PA9 and PB12 at 1 kHz, 0.5. CH1 and CH4 (SPOC dividers) read PA8, routed by the MUX to one
+## channel at a time (MuxController.route() disables every other route first); CH2 and CH3 are the direct probes on PA9
+## and PB12, read with the MUX off. Each channel's compensation is the level
 ## 5-25 us after each edge relative to the settled level (Core4 analysis.compensation_pct): 100 % = trimmed,
 ## above = over-compensated (spike that decays, turn the trimmer down), below = rounded corner (turn it up).
 ## Trimmed: 95-105 %. Needs the CUT running Core-CUT and the MUX running Core-MUX (mux-injector), scope on USB.
@@ -21,13 +22,18 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 COMMON = os.path.join(HERE, '..', '..', 'common')
 sys.path[:0] = [COMMON, os.path.join(COMMON, 'spoc')]
 import rigol_mho  # noqa: E402
-from spoc import boards, waveform  # noqa: E402
+from spoc import boards, probes, waveform  # noqa: E402
 from mux_controller import MuxController  # noqa: E402
 from thingset import ThingSetShell  # noqa: E402,F401
 
 CUT_PIN = 'PA8'
 CHANNELS = (1, 2, 3, 4)
 TRIMMED = (95.0, 105.0)
+
+
+OUTPUTS = ('wA1', 'wA2', 'wB1', 'wC1', 'wC2', 'wD1', 'wD2', 'wE1', 'wE2', 'wF1', 'wF2')  # Core-CUT /Cut/PwmOut
+PIN_OUTPUT = {'PA8': 'wA1', 'PA9': 'wA2', 'PB12': 'wC1'}
+ALL_PINS = tuple(PIN_OUTPUT)
 
 
 def setup(scope, mux, cut):
@@ -41,28 +47,30 @@ def setup(scope, mux, cut):
     scope.run()
 
 
-def cut_pwm_on(port):
-    """1 kHz, 0.5 on PA8: Core-CUT's /Cut/PwmOut (HRTIM unit A), or /Cal of the Safety API test firmware (TIM1)."""
+def cut_pwm_on(port, pins=ALL_PINS):
+    """1 kHz, 0.5 on these CUT pins and no other HRTIM output (Core-CUT's /Cut/PwmOut)."""
     import serial
     ser = serial.Serial(port, 115200, timeout=0.2)
     sh = ThingSetShell(ser)
     sh.enter_thingset()
-    root = sh.send_cmd('?', read_timeout=1.0).decode(errors='replace')
-    if '"Cal"' in root:
-        writes = (('Cal/wOn', 'true'), ('Cal/xApply', 'true'))
-    else:
-        writes = tuple((f'Cut/PwmOut/{k}', v) for k, v in (('wFreq_Hz', '1000'), ('wMinFreq_Hz', '1000'), ('wA1', 'true'),
-                                                           ('wADuty', '0.5'), ('wEnable', 'true'), ('xApply', 'true')))
-    for path, value in writes:
-        ok, resp = sh.set_value(path, value)
-        if not ok:
-            raise RuntimeError(f'CUT write failed for {path}: {resp}')
-    ser.close()
+    on = {PIN_OUTPUT[p] for p in pins}
+    writes = [('wFreq_Hz', '1000'), ('wMinFreq_Hz', '1000')]
+    writes += [(o, 'true' if o in on else 'false') for o in OUTPUTS]
+    writes += [('wADuty', '0.5'), ('wCDuty', '0.5'), ('wEnable', 'true'), ('xApply', 'true')]
+    try:
+        for key, value in writes:
+            ok, resp = sh.set_value(f'Cut/PwmOut/{key}', value)
+            if not ok:
+                raise RuntimeError(f'CUT write failed for Cut/PwmOut/{key}: {resp}')
+    finally:
+        ser.close()
 
 
 def route_alone(mux, ch):
+    """Puts the channel's signal alone on it: PA8 through the MUX (CH1, CH4), or nothing routed (the probes)."""
     mux.disable_all()
-    mux.route(f'ch{ch}', CUT_PIN)
+    if ch not in probes.PROBES:
+        mux.route(f'ch{ch}', CUT_PIN)
     time.sleep(1.2)
 
 

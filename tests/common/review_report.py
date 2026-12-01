@@ -1088,11 +1088,11 @@ def spoc_cal_section(folder, rep):
     for i, ch in enumerate(rep['channels']):
         t = np.asarray(ch['wave']['t'], float) * 1e6
         fig.line(main, f'CH{ch["channel"]}', t, np.asarray(ch['wave']['v'], float), SERIES[i % len(SERIES)], 1.5)
-    out.append('<figure><div><b>The four channels, each routed alone (200 µs/div)</b></div>'
-               + fig.html('spoc-cal-channels', 'SPOC channels CH1 to CH4 on the 1 kHz PA8 signal')
-               + '<figcaption>PA8 at 1 kHz routed to one channel at a time; one colour per scope channel. A trimmed '
-                 'divider gives a flat top and bottom: a spike after each edge that decays is over-compensated, a '
-                 'rounded corner under-compensated (L0-CAL-02). The scope\'s own measurements (L0-CAL-03 to 05) were '
+    out.append('<figure><div><b>The four channels, each alone (200 µs/div)</b></div>'
+               + fig.html('spoc-cal-channels', 'SPOC channels CH1 to CH4 on their 1 kHz signals')
+               + '<figcaption>1 kHz on each channel: PA8 through the MUX (CH1, CH4), PA9 and PB12 on the direct probes (CH2, '
+                 'CH3); one colour per scope channel. A trimmed divider or probe gives a flat top and bottom: a '
+                 'spike after each edge that decays is over-compensated, a rounded corner under-compensated (L0-CAL-02). The scope\'s own measurements (L0-CAL-03 to 05) were '
                  'read on these settings.</figcaption></figure>')
     fig = Figure('ns')
     main = fig.chart('V', 300)
@@ -1107,12 +1107,25 @@ def spoc_cal_section(folder, rep):
                      SERIES[k % len(SERIES)], 2 if name == 'ch1' else 1.5)
         drawn = drawn or bool(edge)
     if drawn:
-        out.append('<figure><div><b>Rising edge, CH1 against each channel (20 ns/div)</b></div>'
-                   + fig.html('spoc-cal-edges', 'Rising edge of PA8 on CH1 and on CH2 to CH4')
-                   + '<figcaption>One stopped single capture per pair, CH1 (thick) routed together with the other '
-                     'channel; trigger CH1 rising at 1.65 V. Skew is the delay between 50 % crossings (L0-CAL-07, 08); '
-                     'samples are 1 ns apart, so sub-nanosecond values are interpolated. With TP1-TP3 wired, CH1 and CH2 '
-                     'share one node.</figcaption></figure>')
+        out.append('<figure><div><b>Rising edge, CH1 against CH4 (20 ns/div)</b></div>'
+                   + fig.html('spoc-cal-edges', 'Rising edge of PA8 on CH1 and on CH4')
+                   + '<figcaption>One stopped single capture, PA8 routed to CH1 (thick) and CH4 together; '
+                     ' trigger CH1 rising at 1.65 V. Skew is the delay between 50 % crossings (L0-CAL-07, 08); '
+                     'sub-nanosecond values are interpolated.</figcaption></figure>')
+    fig = Figure('ns')
+    main = fig.chart('V', 300)
+    drawn = False
+    for name, edges in (rep.get('ringing') or {}).items():
+        for j, (edge, m) in enumerate(edges.items()):
+            if m and m.get('wave'):
+                fig.line(main, f'{name.upper()} {edge}', np.asarray(m['wave']['t'], float) * 1e9,
+                         np.asarray(m['wave']['v'], float), SERIES[(2 * (int(name[2:]) - 2) + j) % len(SERIES)], 1.5)
+                drawn = True
+    if drawn:
+        out.append('<figure><div><b>Edges on the direct probes, MUX off (20 ns/div)</b></div>'
+                   + fig.html('spoc-cal-probes', 'Rising and falling edges on the CH2 and CH3 probes')
+                   + '<figcaption>First capture of eight per edge, the probe\'s channel alone on the scope. A lifted ground '
+                     'spring makes the edge two to four times slower and rings by about 1 V (L0-CAL-11).</figcaption></figure>')
     return ''.join(out)
 
 

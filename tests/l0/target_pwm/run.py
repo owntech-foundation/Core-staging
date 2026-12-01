@@ -16,7 +16,8 @@
 ##     trigger, burst mode, period event, then the PWMA phase-shift question (#38) and the period event on TIMA.
 ##  P2 up-down, PWMx2, dead time, ADC edge, current mode, and the low-duty sweep near 0 and 1 (Core#167, #8).
 ##  P3 initFixedFrequency.  P4 initVariableFrequency and setFrequency within and below its range.
-## Supervised rows (L0-PWM-20, -21: hand-held probes until #16) run only with tests/run_all.sh --supervised.
+##  P5 direct probes, CH2 = PA9 and CH3 = PB12 (#16, #74): dead time and the ns low-duty sweep, MUX off. Nightly tier:
+##     only with tests/run_all.sh --nightly (or run.sh --run).
 ## Core#172 (up-down re-init) is L0-HRI (tests/l0/target_hrtim_reinit), part of this module's campaign.
 import os
 import statistics
@@ -30,6 +31,7 @@ COMMON = os.path.join(HERE, '..', '..', 'common')
 sys.path[:0] = [COMMON, os.path.join(COMMON, 'spoc')]
 import target_harness as th  # noqa: E402
 import waveform as wf  # noqa: E402
+import probes  # noqa: E402
 
 ENV = 'PWM'
 MAGIC = 0x50574D31  # "PWM1", tests/firmware/pwm/main.cpp
@@ -91,10 +93,17 @@ CASES = [
     ('L0-PWM-17', 'setMode / setEev: current mode'),
     ('L0-PWM-18', 'initFixedFrequency'),
     ('L0-PWM-19', 'initVariableFrequency, setFrequency within and below its range'),
-    ('L0-PWM-20', 'SUPERVISED: dead time on direct probes'),
-    ('L0-PWM-21', 'SUPERVISED: low-duty sweep on direct probes'),
+    ('L0-PWM-20', 'dead time across PWMA and PWMC on the direct probes'),
+    ('L0-PWM-21', 'ns low-duty sweep on the direct probes'),
 ]
-SUPERVISED = {'L0-PWM-20', 'L0-PWM-21'}
+NIGHTLY = {'L0-PWM-20', 'L0-PWM-21'}
+DEAD_TOL_NS = 1.0    # measured 0.0-0.5 ns off with both ground springs seated, 2 ns with one lifted (#74)
+WIDTH_TOL_NS = 1.5   # pulse width on a probe: measured 0.2-0.8 ns short (#74)
+T_HRCK_NS = 1e3 / (32 * 170)  # RM0440 high-resolution tick at CKPSC 0
+# CMP1 of the up-down sweep: below RM0440's minimum (0x60), around it, and up to the period (13600)
+RAW_LOW = [0, 1, 2, 4, 8, 16, 24, 32, 40, 48, 64, 80, 95, 96, 100, 128]
+RAW_HIGH = [13400, 13500, 13560, 13580, 13590, 13597, 13600]
+RAW_WIDTH = [96, 100, 128, 200, 272, 400]
 
 
 def f32(x):
@@ -206,13 +215,13 @@ def dt_ok(value_ns, target_ns):
 
 
 class Scope:
-    """MHO984 through the SPOC MUX, CH1 and CH4 only: TP1-TP3 ties CH1 to CH2 and TP5 loads CH3, so CH1 and CH4 are
-    the two independent nodes (#5)."""
+    """MHO984 through the SPOC MUX, CH1 and CH4 (CH2 and CH3 are the direct probes, #16)."""
 
     def __init__(self, scope, mux):
         self.s, self.mux, self.route = scope, mux, None
         for ch in (1, 4):
             scope.setup_channel(ch, scale=1.0, offset=-1.65, probe=10)
+        scope.display_only(1, 4)
         scope.set_acquire('NORMal')
 
     def to(self, pin1, pin4=None):
@@ -230,12 +239,7 @@ class Scope:
         self.to(pin1, pin4)
         self.s.set_timebase(periods / f / 10)
         self.s.set_edge_trigger(1, 1.65, sweep='AUTO')
-        # rigol_mho.single() waits ~0.15 s at us timebases: after a step or a route change the scope still shows
-        # the previous record (seen on the bench). Run long enough for a fresh acquisition, then stop.
-        self.s.write(':RUN')
-        time.sleep(0.8)
-        self.s.write(':STOP')
-        time.sleep(0.1)
+        self.s.single()
         out = {1: self.s.waveform(1)}
         if pin4 is not None:
             out[4] = self.s.waveform(4)
@@ -805,65 +809,131 @@ def p4(b, sc):
     return good
 
 
-# ----------------------------------------------------------------------------------------------------------- supervised
+# ----------------------------------------------------------------------------------------------------------- P5
 
 
-def tty_prompt(text):
-    with open('/dev/tty', 'r+') as tty:
-        tty.write('\n' + text + '\n  Press Enter when done (or type s to skip): ')
-        tty.flush()
-        return tty.readline().strip().lower() != 's'
-
-
-def supervised(b, scope):
-    """Hand-held probes on the CUT pins (until #16 makes them switchable): dead time and the ns low-duty sweep."""
-    who = os.environ.get('CORE_SUPERVISOR') or th.subprocess.run(
-        ['git', 'config', 'user.name'], capture_output=True, text=True).stdout.strip() or 'unknown'
-    if not tty_prompt('L0-PWM-20/21 (supervised): unplug the SPOC BNC cables from scope CH2 and CH3. Probe PA8 with '
-                      'CH2 and PA9 with CH3 directly at the CUT pins (x10 probes, ground springs to the Spin GND).'):
-        for cid, what in CASES:
-            if cid in SUPERVISED:
-                th.line(cid, 'BLOCKED', what, '-', f'skipped by the supervisor ({who})')
-        return True
-    line('L0-PWM-20.0', 'INFO', 'supervised by', 'recorded', who)
-    good = True
-    for ch in (2, 3):
-        scope.setup_channel(ch, scale=1.0, offset=-1.65, probe=10)
-    b.reset()
-    b.step('SET_FREQUENCY', 200000)
-    b.step('INIT_UNIT', A)
-    b.step('DUTY', A, f32(0.3))
-    b.step('START_DUAL', A)
-    for k, (rise, fall) in enumerate(((100, 100), (200, 50))):
-        if k:
-            b.step('DEAD_TIME', A, rise, fall)
+def probe_state(b, scope):
+    """Each probe on its pin with its ground spring seated, one output at a time; None, or why not."""
+    for ch, (u, out) in {2: (A, 1), 3: (C, 0)}.items():
+        b.step('START_SINGLE', u, out)
+        scope.display_only(*probes.PROBES)
         scope.set_timebase(1e-6)
-        scope.set_edge_trigger(2, 1.65, sweep='AUTO')
+        scope.set_edge_trigger(ch, 1.65, sweep='AUTO')
         scope.single()
-        t, v2 = scope.waveform(2)
-        _, v3 = scope.waveform(3)
-        dr, df = wf.dead_times(t, v2, v3)
-        ok = dr is not None and df is not None and abs(dr * 1e9 - rise) <= 3 and abs(df * 1e9 - fall) <= 3
-        good &= line(f'L0-PWM-20.{"ab"[k]}', ok, f'dead time {rise}/{fall} ns on PA8/PA9 (direct probes)',
-                     f'{rise} / {fall} ns ±3 ns', 'no edge pair' if dr is None or df is None
-                     else f'{dr * 1e9:.1f} / {df * 1e9:.1f} ns')
-    b.reset()
+        seen = [c for c in probes.PROBES if wf.is_switching(scope.waveform(c)[1], 2.5)]
+        rings = probes.ringing(scope, ch, n=3) if seen == [ch] else None
+        b.step('STOP_SINGLE', u, out)
+        pin = probes.PROBES[ch]
+        if seen != [ch]:
+            return f'{pin} shows on {seen or "no probe"}, expected CH{ch} only: check the probe tips'
+        for edge, m in rings.items():
+            if not probes.ringing_ok(ch, m):
+                return (f'CH{ch} ({pin}) {edge} edge {probes.ringing_text(m)}, limits {probes.ringing_limits(ch)}: check '
+                        'the ground spring')
+    return None
+
+
+def p5(b, scope):
+    """Direct probes, MUX off. @return True when every criterion holds."""
+    for ch in probes.PROBES:
+        scope.setup_channel(ch, scale=1.0, offset=-1.65, probe=10)
+    scope.set_acquire('NORMal')
     b.step('SET_FREQUENCY', 200000)
-    b.step('MODULATION', A, 1)
-    b.step('CONVENTION', A, 2)
-    b.step('INIT_UNIT', A)
-    b.step('START_DUAL', A)
-    scope.set_timebase(1e-6)
-    bad = []
-    for raw in list(range(0, 130, 4)) + [13500, 13560, 13590, 13597, 13600]:
-        b.step('DUTY_RAW', A, raw)
+    for u in (A, C):
+        b.step('INIT_UNIT', u)
+        b.step('DUTY', u, f32(0.3))
+    why = probe_state(b, scope)
+    if why:
+        blocked(f'bench state: {why}', NIGHTLY)
+        return True
+    for u in (A, C):
+        b.step('START_DUAL', u)
+    return dead_time_probes(b, scope) & low_duty_probes(b, scope)
+
+
+def dead_time_probes(b, scope):
+    """PWMA and PWMC in phase at the same duty and dead times: PA9 fall -> PB12 rise is PWMC's rise dead time plus the
+    skew of legs and probes, PB12 fall -> PA9 rise PWMA's fall dead time minus it. Equal dead times (DTAR = DTCR, read
+    over SWD) give the skew as half the difference."""
+    good = True
+    skew = None
+    for k, (rise, fall) in enumerate(((100, 100), (200, 200), (200, 50), (50, 200))):
+        if k:
+            for u in (A, C):
+                b.step('DEAD_TIME', u, rise, fall)
+        _, r = b.step('SAMPLE')
+        dt_a, dt_c = r.t(A, 'DT'), r.t(C, 'DT')
+        reg = r.dead_time_ns(A)
+        same = dt_a & 0x03FF07FF == dt_c & 0x03FF07FF  # values, signs and prescaler
+        up, down = ([x * 1e9 for x in q] for q in probes.dead_times(scope))
+        L = 'abcd'[k]
+        ok = False
+        text = 'no edge pair'
+        if len(up) >= 4 and len(down) >= 4:
+            u, d = statistics.median(up), statistics.median(down)
+            if k == 0:
+                skew = (u - d) / 2
+            ok = same and dt_ok(reg[0], rise) and dt_ok(reg[1], fall) and abs(u - rise) <= DEAD_TOL_NS \
+                and abs(d - fall) <= DEAD_TOL_NS
+            text = (f'{u:.2f} ns ({min(up):.2f}-{max(up):.2f}), {d:.2f} ns ({min(down):.2f}-{max(down):.2f}); DTAR '
+                    f'{dt_a:#010x}, DTCR {dt_c:#010x}')
+        good &= line(f'L0-PWM-20.{L}', ok, f'dead time {rise}/{fall} ns on PWMA and PWMC ({"initUnit" if not k else "setDeadTime"}): '
+                     'PA9 fall -> PB12 rise, PB12 fall -> PA9 rise (direct probes)',
+                     f'{rise} / {fall} ns ±{DEAD_TOL_NS:g} ns, DTAR = DTCR', text)
+    line('L0-PWM-20.e', 'INFO', 'skew of the two legs and probes together: half the difference at 100/100 ns', 'recorded',
+         'no edge pair' if skew is None else f'{skew:+.2f} ns')
+    return good
+
+
+def low_duty_probes(b, scope):
+    """Core#166/#167 on the two duty pins: PWMA up-down PWMx2 (PA9), PWMC up-down PWMx1 (PB12)."""
+    good = True
+
+    def start(dead):
+        b.reset()
+        b.step('SET_FREQUENCY', 200000)
+        for u, conv in ((A, 2), (C, 1)):
+            b.step('MODULATION', u, 1)
+            b.step('CONVENTION', u, conv)
+            b.step('DEAD_TIME', u, dead, dead)
+            b.step('INIT_UNIT', u)
+            b.step('START_DUAL', u)
+        scope.display_only(*probes.PROBES)
+    start(100)
+    means = {2: {}, 3: {}}
+    scope.set_timebase(500e-9)  # one 5 us period on screen
+    scope.set_edge_trigger(2, 1.65, sweep='AUTO')
+    for raw in RAW_LOW + RAW_HIGH:
+        for u in (A, C):
+            b.step('DUTY_RAW', u, raw)
         scope.single()
-        t, v3 = scope.waveform(3)
-        if raw and raw < 0x60 and wf.mean(v3) > 0.3:
-            bad.append(raw)
-    good &= line('L0-PWM-21.a', not bad, 'PA9 (PWMx2 duty pin) never stuck high for CMP1 1..0x5F (direct probe)',
-                 'mean < 0.3 V at each step', f'stuck high at CMP1 {bad}' if bad else 'none stuck')
-    tty_prompt('Put the SPOC BNC cables back on scope CH2 and CH3.')
+        for ch in means:
+            means[ch][raw] = wf.mean(scope.waveform(ch)[1])
+    for j, (ch, pin) in enumerate(probes.PROBES.items()):
+        conv = 'PWMA, up-down PWMx2' if ch == 2 else 'PWMC, up-down PWMx1'
+        for L, raws, what, exp, bad in (
+                ('ac'[j], RAW_LOW, 'low', 'mean < 0.3 V', [r for r in RAW_LOW if means[ch][r] >= 0.3]),
+                ('bd'[j], RAW_HIGH, 'near the period (13600)', 'mean > 3.0 V', [r for r in RAW_HIGH if means[ch][r] <= 3.0])):
+            good &= line(f'L0-PWM-21.{L}', not bad, f'{pin} (duty pin of {conv}), setDutyCycleRaw {what}: not inverted '
+                         f'(direct probe, CMP1 {raws[0]}..{raws[-1]}, dead time 100 ns)', f'{exp} at each step',
+                         'inverted at ' + ', '.join(f'{r} ({means[ch][r]:.2f} V)' for r in bad) if bad else
+                         f'{min(means[ch][r] for r in raws):.2f} to {max(means[ch][r] for r in raws):.2f} V')
+    start(0)
+    for u in (A, C):
+        b.step('DUTY_RAW', u, RAW_WIDTH[0])
+    errs = {2: [], 3: []}
+    for raw in RAW_WIDTH:
+        for u in (A, C):
+            b.step('DUTY_RAW', u, raw)
+        for ch in errs:
+            w = probes.pulse_width(scope, ch)
+            errs[ch].append((raw, None if w is None else w * 1e9, 2 * raw * T_HRCK_NS))
+    for j, (ch, pin) in enumerate(probes.PROBES.items()):
+        ok = all(w is not None and abs(w - e) <= WIDTH_TOL_NS for _, w, e in errs[ch])
+        good &= line(f'L0-PWM-21.{"ef"[j]}', ok, f'{pin}: pulse width at CMP1 {RAW_WIDTH}, dead time 0',
+                     f'2 x CMP1 x 184 ps ±{WIDTH_TOL_NS:g} ns',
+                     ', '.join(f'{raw}: ' + ('none' if w is None else f'{w:.1f}') + f' ({e:.1f})' for raw, w, e in errs[ch])
+                     + ' ns')
     return good
 
 
@@ -928,17 +998,18 @@ def main():
         good &= run_profile('P2 up-down, low duty', p2, b, sc, ['L0-PWM-14'])
         good &= run_profile('P3 fixed frequency', p3, b, sc, ['L0-PWM-18'])
         good &= run_profile('P4 variable frequency', p4, b, sc, ['L0-PWM-19'])
-        if os.environ.get('CORE_SUPERVISED') == '1':
+        if os.environ.get('CORE_NIGHTLY') == '1' or '--run' in sys.argv:
             mux.disable_all()
             sc.route = None
-            good &= supervised(b, scope)
+            good &= run_profile('P5 direct probes', lambda b_, sc_: p5(b_, scope), b, sc, ['L0-PWM-20'])
         else:
-            blocked('supervised (hand-held probes until #16): tests/run_all.sh --l0 --target --supervised', SUPERVISED)
+            blocked('nightly tier: tests/run_all.sh --l0 --target --nightly (or run.sh --run)', NIGHTLY)
         b.reset()  # leave the CUT with no output running
     finally:
         mux.disable_all()
         mux.close()
-    line('L0-PWM-22', 'INFO', 'module duration (flash, four profiles, scope)', 'recorded',
+        scope.display_only(1, 2, 3, 4)
+    line('L0-PWM-22', 'INFO', 'module duration (flash, profiles, scope)', 'recorded',
          f'{time.monotonic() - t_start:.0f} s, {len(b.log)} steps')
     return 0 if good else 1
 

@@ -14,8 +14,8 @@
 ## drivers' own arithmetic. Profiles, each on a fresh boot:
 ##  P0 boot state (VREFBUF, DAC2 at boot).   P1 GPIO.   P2 LED.   P3 spin.dac.   P4 communication.analog (L0-DAC).
 ##  P5 comparator.   P6 encoder timers.   P7 UART.
-## Loopback rows (L0-IOM-20..23: readPin, UART TX->RX, encoder count, comparator) need wires between CUT pins: hand-held
-## until #16's switchable wires exist. They run only with tests/run_all.sh --supervised and BLOCK otherwise.
+##  P8 loopbacks (L0-IOM-20..23: readPin, UART TX->RX, encoder count, comparator): pin to pin through two MUX channels
+##     joined by the TP wires (#74). Nightly tier: only with tests/run_all.sh --nightly (or run.sh --run).
 import os
 import statistics
 import struct
@@ -77,9 +77,9 @@ DAC_LEVELS = [512, 1024, 2048, 3072, 3584]   # L0-DAC
 SPIN_DAC_LEVELS = [1024, 2048, 3072]
 SCOPE_GPIO = ['PA7', 'PB2', 'PC12', 'PD2']  # one pin per GPIO port, all routable by the MUX, free on the bare CUT
 UART_CHAR = 0x55  # 'U': start + 01010101 + stop is a 4800 Hz square wave at 9600 baud, frames back to back
-UART_BURST = 2000
+UART_BURST = 4000  # 4.2 s: a fresh capture (rigol_mho single()) takes about 2 s
 
-# Loopback wiring (README): hand-held wires until #16.
+# Loopbacks (README): two CUT pins on two MUX channels joined by TP1-TP3 (ch1, ch2) or TP5-TP7 (ch3, ch4).
 LOOP_OUT, LOOP_IN = 'PC12', 'PC13'
 ENC_A, ENC_B = 'PB4', 'PA15'
 ENC_CYCLES = 100
@@ -105,13 +105,13 @@ CASES = [
     ('L0-DAC-04', 'Analog bus DAC (Core#168): PA6 voltage at each level'),
     ('L0-DAC-05', 'PA6 voltage at level 0'),
     ('L0-DAC-06', 'DAC full scale and offset'),
-    ('L0-IOM-20', 'SUPERVISED loopback: readPin follows a driven input'),
-    ('L0-IOM-21', 'SUPERVISED loopback: UART TX -> RX, usart1ReadChar'),
-    ('L0-IOM-22', 'SUPERVISED loopback: encoder count follows quadrature edges'),
-    ('L0-IOM-23', 'SUPERVISED loopback: comparator output flips across its DAC threshold'),
+    ('L0-IOM-20', 'loopback: readPin follows a driven input'),
+    ('L0-IOM-21', 'loopback: UART TX -> RX, usart1ReadChar'),
+    ('L0-IOM-22', 'loopback: encoder count follows quadrature edges'),
+    ('L0-IOM-23', 'loopback: comparator output flips across its DAC threshold'),
 ]
-SUPERVISED = {'L0-IOM-20', 'L0-IOM-21', 'L0-IOM-22', 'L0-IOM-23'}
-LOOPBACK_REASON = 'needs the switchable wires of #16 (hand-held until then: tests/run_all.sh --l0 --target --supervised)'
+NIGHTLY = {'L0-IOM-20', 'L0-IOM-21', 'L0-IOM-22', 'L0-IOM-23'}
+LOOPBACK_REASON = 'nightly tier: tests/run_all.sh --l0 --target --nightly (or run.sh --run)'
 
 
 def f32(x):
@@ -244,7 +244,7 @@ class Bench:
 
 
 class Scope:
-    """MHO984 through the SPOC MUX, CH1 only (TP1-TP3 ties CH1 to CH2; the injector loads CH3, #5)."""
+    """MHO984 through the SPOC MUX, CH1 only."""
 
     def __init__(self, scope, mux):
         self.s, self.mux, self.pin = scope, mux, None
@@ -662,62 +662,48 @@ def p7_uart(b, sc):
     swap, lp = r.usart('CR2') >> 15 & 1, r.lpuart('CR2') >> 15 & 1
     s6 = uart_burst(b, sc, 'PB6')
     s7 = uart_burst(b, sc, 'PB7')
-    # PB6 is judged on the scope; PB7 only recorded: on this bench the MUX route to PB7 (mux2 input 7) shows PB6's
-    # signal while RX on PB7 receives nothing (L0-IOM-14.b/.c), so a TX on PB7 cannot be told from one on PB6.
+    # PB6 is judged on the scope; PB7 only recorded. (Until #74 a stale scope record showed PB6's signal as PB7's.)
     good &= line('L0-IOM-15', swap == 1 and not s6[2], "usart1SwapRxTx(), then usart1WriteChar('U'): TX leaves PB6",
                  'USART1 CR2.SWAP 1; PB6 flat during the burst (PB7 recorded)',
                  f'USART1 SWAP {swap} (LPUART1 SWAP {lp}); PB6 {fmt_burst(s6)}; PB7 {fmt_burst(s7)}')
     return good
 
 
-# ----------------------------------------------------------------------------------------------------------- supervised
+# ----------------------------------------------------------------------------------------------------------- P8
 
 
-def tty_prompt(text):
-    with open('/dev/tty', 'r+') as tty:
-        tty.write('\n' + text + '\n  Press Enter when done (or type s to skip): ')
-        tty.flush()
-        return tty.readline().strip().lower() != 's'
+GPIOC_MODER, GPIOD_PUPDR = GPIO_BASE['C'] + 0x00, GPIO_BASE['D'] + 0x0C
 
 
-WIRING = ('L0-IOM-20..23 (supervised loopbacks): with the CUT powered, put six wires between CUT pins (Spin pin numbers '
-          'on the header):\n'
-          '  W1 PC12 (19) - PC13 (22)   readPin\n'
-          '  W2 PB6  (55) - PB7  (56)   UART TX -> RX\n'
-          '  W3 PB4  (20) - PC6  (7)    encoder A (TIM3 CH1)\n'
-          '  W4 PA15 (48) - PC7  (9)    encoder B (TIM3 CH2)\n'
-          '  W5 PA4  (45) - PA1  (30)   DAC1 -> COMP1 plus input\n'
-          '  W6 PA6  (34) - PC1  (25)   DAC2 -> COMP3 plus input')
+def field2(addr, pin, value):
+    """Writes the two-bit field of one pin of a GPIO register over SWD."""
+    w = th.read_words(addr, 1)[0]
+    th.write_words([(addr, w & ~(3 << 2 * pin) & 0xFFFFFFFF | value << 2 * pin)])
 
 
-def supervised(b, sc):
-    who = os.environ.get('CORE_SUPERVISOR') or th.subprocess.run(
-        ['git', 'config', 'user.name'], capture_output=True, text=True).stdout.strip() or 'unknown'
+def p8_loops(b, sc):
+    """Pin-to-pin loopbacks through the MUX and the TP wires, the injector off."""
+    good = True
+    for fn in (loop_gpio, loop_uart, loop_encoder, loop_comp):
+        good &= fn(b, sc.mux)
     sc.mux.disable_all()
     sc.pin = None
-    if not tty_prompt(WIRING):
-        for cid, what in CASES:
-            if cid in SUPERVISED:
-                th.line(cid, 'BLOCKED', what, '-', f'skipped by the supervisor ({who})')
-        return True
-    line('L0-IOM-20.0', 'INFO', 'supervised by', 'recorded', who)
-    good = True
-    try:
-        good &= loop_gpio(b)
-        good &= loop_uart(b)
-        good &= loop_encoder(b)
-        good &= loop_comp(b)
-    finally:
-        b.reset()  # outputs off before the wires come out
-        tty_prompt('Remove the six wires W1-W6 (other firmware drives PC6/PC7, PA4, PA6 as outputs).')
     return good
 
 
-def loop_gpio(b):
+def loop_route(b, mux, routes):
+    """Fresh boot (no output driven), then the routes."""
+    mux.disable_all()
     b.reset()
+    mux.route_many(routes)
+    time.sleep(0.3)
+
+
+def loop_gpio(b, mux):
+    loop_route(b, mux, {'ch1': LOOP_OUT, 'ch2': LOOP_IN})
     o, i = pin_code(LOOP_OUT), pin_code(LOOP_IN)
-    b.step('GPIO_CONFIG', o, OUTPUT)
     b.step('GPIO_CONFIG', i, INPUT)
+    b.step('GPIO_CONFIG', o, OUTPUT)
     got = []
     for name, args in (('GPIO_SET', (o,)), ('GPIO_RESET', (o,)), ('GPIO_WRITE', (o, 1)), ('GPIO_TOGGLE', (o,))):
         b.step(name, *args)
@@ -726,54 +712,76 @@ def loop_gpio(b):
     b.step('GPIO_CONFIG', i, INPUT_PULLUP)
     rep, _ = b.step('GPIO_READ', i)
     got.append(rep['ret0'])
-    return line('L0-IOM-20', got == [1, 0, 1, 0, 0], f'readPin({LOOP_IN}) while {LOOP_OUT} (W1) is set, reset, written 1, '
-                'toggled; then INPUT_PULLUP with the driver low', '1, 0, 1, 0, 0', ', '.join(map(str, got)))
+    return line('L0-IOM-20', got == [1, 0, 1, 0, 0], f'readPin({LOOP_IN}) while {LOOP_OUT} (looped through the MUX) is set, '
+                'reset, written 1, toggled; then INPUT_PULLUP with the driver low', '1, 0, 1, 0, 0',
+                ', '.join(map(str, got)))
 
 
-def loop_uart(b):
-    b.reset()
-    b.step('UART_INIT')
-    got = []
-    for ch in ('A', 'z'):
-        b.step('UART_WRITE', ord(ch), 1)
-        time.sleep(0.05)
-        rep, _ = b.step('UART_READ')
-        got.append(rep['ret0'])
-    rep, _ = b.step('UART_READ')
-    got.append(rep['ret0'])
-    txt = ', '.join(repr(chr(c)) if 32 <= c < 127 else f'{c:#04x}' for c in got)
-    return line('L0-IOM-21', got == [ord('A'), ord('z'), ord('x')],
-                "usart1WriteChar('A') / ('z') looped PB6 -> PB7 (W2): usart1ReadChar returns each, then 'x'",
-                "'A', 'z', 'x'", txt)
-
-
-def loop_encoder(b):
-    b.reset()
-    a, bb = pin_code(ENC_A), pin_code(ENC_B)
-    b.step('GPIO_CONFIG', a, OUTPUT)
-    b.step('GPIO_CONFIG', bb, OUTPUT)
-    b.step('GPIO_WRITE', a, 0)
-    b.step('GPIO_WRITE', bb, 0)
-    _, r = b.step('TIMER_START', 3)
-    c0 = b.step('TIMER_GET', 3)[0]['ret0']
-    b.step('QUAD', a, bb, ENC_CYCLES, 0, timeout=10.0)
-    c1 = b.step('TIMER_GET', 3)[0]['ret0']
-    b.step('QUAD', a, bb, ENC_CYCLES, 1, timeout=10.0)
-    c2 = b.step('TIMER_GET', 3)[0]['ret0']
-    d1, d2 = (c1 - c0 + 0x8000) % 0x10000 - 0x8000, (c2 - c1 + 0x8000) % 0x10000 - 0x8000
-    n = 4 * ENC_CYCLES  # encoder mode on both inputs counts every edge (RM0440, SMS 0011)
-    return line('L0-IOM-22', abs(d1) == n and d2 == -d1,
-                f'getIncrementalEncoderValue(TIMER3) over {ENC_CYCLES} quadrature cycles on {ENC_A}/{ENC_B} (W3/W4), '
-                'A leading then B leading (index PD2 left unconnected)', f'±{n} counts, then back by the same amount',
-                f'{c0} -> {c1} ({d1:+d}) -> {c2} ({d2:+d})')
-
-
-def loop_comp(b):
+def loop_uart(b, mux):
+    """The bootloader leaves PC5 on USART1's alternate function (PC4/PC5), and PC5 floats: while it is high, USART1 RX hears
+    nothing on PB7 (measured with PC5 pulled each way). .a judges usart1ReadChar with PC5 released over SWD; .b records
+    the result as Core leaves the pins, with PC5's level."""
     good = True
-    # COMP1: minus = DAC3 (internal, set through currentModeInit then setConstValue), plus = PA1 <- DAC1 on PA4 (W5).
-    # COMP3: minus = DAC1 (pin + internal, the same way), plus = PC1 <- DAC2 on PA6 (W6). Threshold 2048 (1.024 V).
-    for k, (comp, ref, stim) in enumerate(((1, 3, 1), (3, 1, 2))):
-        b.reset()
+    for sub, release in (('b', False), ('a', True)):
+        loop_route(b, mux, {'ch1': 'PB6', 'ch2': 'PB7'})
+        b.step('UART_INIT')
+        if release:
+            field2(GPIOC_MODER, 5, 3)  # analog
+        pc5 = th.read_words(GPIO_BASE['C'] + 0x10, 1)[0] >> 5 & 1
+        got = []
+        for ch in ('A', 'z'):  # one at a time: a second character before the first is read stops the firmware
+            b.step('UART_WRITE', ord(ch), 1)
+            time.sleep(0.05)
+            rep, _ = b.step('UART_READ')
+            got.append(rep['ret0'])
+        rep, r = b.step('UART_READ')
+        got.append(rep['ret0'])
+        txt = ', '.join(repr(chr(c)) if 32 <= c < 127 else f'{c:#04x}' for c in got)
+        ok = got == [ord('A'), ord('z'), ord('x')]
+        good &= line(f'L0-IOM-21.{sub}', ok if release else 'INFO',
+                     "usart1WriteChar('A') / ('z') looped PB6 -> PB7 through the MUX: usart1ReadChar returns each, then 'x'"
+                     + ('; PC5 released over SWD' if release else '; as Core leaves the pins (bootloader: PC5 on USART1 RX, floating)'),
+                     "'A', 'z', 'x'" if release else 'recorded', txt if release else f'{txt}; PC5 reads {pc5}')
+    return good
+
+
+def loop_encoder(b, mux):
+    """Core pulls the index input (PD2, TIM3 ETR, active high) up and enables it, so an unconnected index resets the count
+    every cycle. .a holds it low over SWD (an encoder whose index does not come); .b records it unconnected."""
+    good = True
+    for sub, low in (('b', False), ('a', True)):
+        loop_route(b, mux, {'ch1': ENC_A, 'ch2': 'PC6', 'ch3': ENC_B, 'ch4': 'PC7'})
+        a, bb = pin_code(ENC_A), pin_code(ENC_B)
+        b.step('GPIO_CONFIG', a, OUTPUT)
+        b.step('GPIO_CONFIG', bb, OUTPUT)
+        b.step('GPIO_WRITE', a, 0)
+        b.step('GPIO_WRITE', bb, 0)
+        b.step('TIMER_START', 3)
+        if low:
+            field2(GPIOD_PUPDR, 2, 2)  # pull-down
+        c0 = b.step('TIMER_GET', 3)[0]['ret0']
+        b.step('QUAD', a, bb, ENC_CYCLES, 0, timeout=10.0)
+        c1 = b.step('TIMER_GET', 3)[0]['ret0']
+        b.step('QUAD', a, bb, ENC_CYCLES, 1, timeout=10.0)
+        c2 = b.step('TIMER_GET', 3)[0]['ret0']
+        d1, d2 = (c1 - c0 + 0x8000) % 0x10000 - 0x8000, (c2 - c1 + 0x8000) % 0x10000 - 0x8000
+        n = 4 * ENC_CYCLES  # encoder mode on both inputs counts every edge (RM0440, SMS 0011)
+        good &= line(f'L0-IOM-22.{sub}', abs(d1) == n and d2 == -d1 if low else 'INFO',
+                     f'getIncrementalEncoderValue(TIMER3) over {ENC_CYCLES} quadrature cycles on {ENC_A}/{ENC_B} (looped '
+                     'through the MUX to PC6/PC7), A leading then B leading; index PD2 '
+                     + ('pulled down over SWD' if low else 'unconnected (Core pulls it up)'),
+                     f'±{n} counts, then back by the same amount' if low else 'recorded',
+                     f'{c0} -> {c1} ({d1:+d}) -> {c2} ({d2:+d})')
+    return good
+
+
+def loop_comp(b, mux):
+    good = True
+    # COMP1: minus = DAC3 (internal, set through currentModeInit then setConstValue), plus = PA1 <- DAC1 on PA4 (ch1-ch2).
+    # COMP3: minus = DAC1 (pin + internal, the same way), plus = PC1 <- DAC2 on PA6 (ch3-ch4). Threshold 2048 (1.024 V).
+    for k, (comp, ref, stim, routes) in enumerate(((1, 3, 1, {'ch1': 'PA4', 'ch2': 'PA1'}),
+                                                   (3, 1, 2, {'ch3': 'PA6', 'ch4': 'PC1'}))):
+        loop_route(b, mux, routes)
         b.step('DAC_CURRENT', ref, 0)
         b.step('DAC_SET', ref, 1, 2048)
         b.step('DAC_INIT', stim)
@@ -786,7 +794,8 @@ def loop_comp(b):
             got.append(r.comp(comp) >> 30 & 1)
         good &= line(f'L0-IOM-23.{SUB[k]}', got == [0, 1, 0],
                      f'COMP{comp} output (CSR VALUE) with DAC{ref} at 1.024 V on the minus input and DAC{stim} at '
-                     f'0.512 V, 1.536 V, 0.512 V on the plus input (W{5 + k})', '0, 1, 0', ', '.join(map(str, got)))
+                     f'0.512 V, 1.536 V, 0.512 V on the plus input ({" -> ".join(routes.values())} through the MUX)',
+                     '0, 1, 0', ', '.join(map(str, got)))
     return good
 
 
@@ -858,15 +867,15 @@ def main():
         good &= run_profile('P5 comparator', p5_comp, b, sc, 'L0-IOM-11')
         good &= run_profile('P6 encoder timers', p6_timer, b, sc, 'L0-IOM-12')
         good &= run_profile('P7 UART', p7_uart, b, sc, 'L0-IOM-13')
-        if os.environ.get('CORE_SUPERVISED') == '1':
-            good &= supervised(b, sc)
+        if os.environ.get('CORE_NIGHTLY') == '1' or '--run' in sys.argv:
+            good &= run_profile('P8 loopbacks', p8_loops, b, sc, 'L0-IOM-20')
         else:
-            blocked(LOOPBACK_REASON, SUPERVISED)
+            blocked(LOOPBACK_REASON, NIGHTLY)
         b.reset()  # leave the CUT with no output driven
     finally:
         mux.disable_all()
         mux.close()
-    line('L0-IOM-24', 'INFO', 'module duration (flash, nine profiles, scope)', 'recorded',
+    line('L0-IOM-24', 'INFO', 'module duration (flash, profiles, scope)', 'recorded',
          f'{time.monotonic() - t_start:.0f} s, {len(b.log)} steps')
     return 0 if good else 1
 

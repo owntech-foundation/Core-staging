@@ -179,6 +179,22 @@ class MuxController:
         self._set_mux_group(shell, self._mux_path(mux_a, normalized_channel_a), input_index_a, True)
         self._set_mux_group(shell, self._mux_path(mux_b, normalized_channel_b), input_index_b, True)
 
+    def route_many(self, routes: dict[str, str]) -> None:
+        """Routes one CUT pin per channel, up to four at once ({"ch1": "PC12", "ch2": "PC13"}), all others off.
+
+        TP1-TP3 joins ch1 and ch2, TP5-TP7 joins ch3 and ch4 (SPOC bench): two pins on joined channels are connected
+        together through both muxes (a loopback): at most one of them may be a driven output."""
+        shell = self._require_shell()
+        targets = []
+        for channel, pin in routes.items():
+            route = self._resolve_cut_pin(pin)
+            mux = self._normalize_mux(str(route["mux"]))
+            self._validate_input_index(mux, int(route["input_index"]))
+            targets.append((self._mux_path(mux, self._normalize_channel(channel)), int(route["input_index"])))
+        self.disable_all()
+        for path, index in targets:
+            self._set_mux_group(shell, path, index, True)
+
     def route_raw(self, channel: str, mux: str, input_index: int) -> None:
         shell = self._require_shell()
         normalized_channel = self._normalize_channel(channel)
