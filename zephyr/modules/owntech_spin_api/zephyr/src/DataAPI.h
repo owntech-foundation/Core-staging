@@ -404,6 +404,10 @@ public:
 	 * @return Converted value in the relevant unit. 
 	 * 
 	 * 		   If there is an error, returns `-5000`.
+	 *
+	 * 		   Returns `NO_VALUE` while the channel has no conversion parameters:
+	 * 		   they come from setConversionParameters*(), from
+	 * 		   retrieveConversionParametersFromMemory(), or from start().
 	 */
 	float32_t convertValue(uint8_t pin_number, uint16_t raw_value);
 

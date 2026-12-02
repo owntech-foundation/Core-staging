@@ -418,9 +418,8 @@ def pd1(b):
 
     cid = 'L0-TKD-18'
     v = fl(b.ret('CONVERT', PIN_DAC, 1000)[0])
-    good &= line(f'{cid}.e', v in (1000.0, DOC_ERROR),
-                 'convertValue(34, 1000) after enable, before start, no parameters set (open question)',
-                 '1000 (default gain 1, offset 0) or -5000 (error); never a read through a null pointer', fv(v))
+    good &= line(f'{cid}.e', v == NO_VALUE, 'convertValue(34, 1000) after enable, before start, no parameters set',
+                 'NO_VALUE (DataAPI.h); never a read through a null pointer', fv(v))
 
     b.step('TRIG_SRC', ADC_2, SOFTWARE)
     b.step('SET_LIN', PIN_FLOAT, f32(LIN35[0]), f32(LIN35[1]))
