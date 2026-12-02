@@ -252,7 +252,16 @@ float32_t data_conversion_get_parameter(
 {
 	uint8_t adc_index       = adc_num - 1;
 	uint8_t channel_index   = channel_num - 1;
-	uint8_t parameter_index = parameter_num - 1;
+
+	/* parameter_t numbers the linear parameters (gain, offset) first, then the
+	 * thermistor ones (r0, b, rdiv, t0); each type stores its own from 0. */
+	uint8_t first_parameter = gain;
+	if (conversion_types[adc_index][channel_index] == conversion_therm)
+	{
+		first_parameter = r0;
+	}
+	/* Wraps above any count for a parameter of the other type */
+	uint8_t parameter_index = parameter_num - first_parameter;
 
 	if (conversion_parameters[adc_index][channel_index] != nullptr)
 	{

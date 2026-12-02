@@ -456,7 +456,9 @@ public:
 	 * @note  This function can NOT be called before the channel is enabled.
 	 *
 	 * @param[in] pin_number Number of the pin from which to obtain values.
-	 * @param[in] parameter_name Paramater to be retrieved: `gain` or `offset`.
+	 * @param[in] parameter_name Parameter to be retrieved: `gain` or `offset` for
+	 *        a linear conversion, `r0`, `b`, `rdiv` or `t0` for an NTC
+	 *        thermistor. A parameter of the other type returns `0`.
 	 *
 	 * @return Returns the value of the parameter. 
 	 * 
