@@ -4,7 +4,7 @@ Communication module of the API regression suite ([#43](https://github.com/ownte
 depth: [#35](https://github.com/owntech-foundation/Core-staging/issues/35#issuecomment-7196951762)), on the pattern of
 [L0-PWM](../target_pwm/README.md) and [L0-IOM](../target_io/README.md): one firmware (env `COM`,
 [`tests/firmware/communication/`](../../firmware/communication/main.cpp)) that only executes steps, and a host that judges from
-the registers it reads over SWD, the return values and the scope. **A bare Spin only.** First run: 2026-12-02, about 5 min (loopbacks included).
+the registers it reads over SWD, the return values and the scope. **A bare Spin only.** First run: 2026-12-02, 220 s including the loopbacks.
 
 | Profile (fresh boot) | IDs | Calls | Depth, tier |
 |---|---|---|---|
