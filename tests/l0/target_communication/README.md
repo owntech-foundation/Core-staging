@@ -4,7 +4,7 @@ Communication module of the API regression suite ([#43](https://github.com/ownte
 depth: [#35](https://github.com/owntech-foundation/Core-staging/issues/35#issuecomment-7196951762)), on the pattern of
 [L0-PWM](../target_pwm/README.md) and [L0-IOM](../target_io/README.md): one firmware (env `COM`,
 [`tests/firmware/communication/`](../../firmware/communication/main.cpp)) that only executes steps, and a host that judges from
-the registers it reads over SWD, the return values and the scope. **A bare Spin only.**
+the registers it reads over SWD, the return values and the scope. **A bare Spin only.** First run: 2026-12-02, about 5 min (loopbacks included).
 
 | Profile (fresh boot) | IDs | Calls | Depth, tier |
 |---|---|---|---|
@@ -20,6 +20,8 @@ the registers it reads over SWD, the return values and the scope. **A bare Spin 
   after `analog.init()`: the bootloader leaves PC4 as USART1 TX
   ([#79](https://github.com/owntech-foundation/Core-staging/issues/79)).
 - **RS485** is looped at 1 Mbit/s; the default 10.625 Mbit/s is too fast for the MUX path. 2.656 Mbit/s is recorded (20.b).
+- **Known failure** (L0-COM-03.a/.b): `configure()` ignores `SPEED_2M` and `SPEED_5M` and runs at 10.625 Mbit/s: it
+  sets the baud rate from the speed, then sets 10.625 Mbit/s again.
 - **Sync master**: `initMaster()` leaves PB1 in its previous mode (the user's task enables it); the test does the same before
   looking for the pulse.
 
