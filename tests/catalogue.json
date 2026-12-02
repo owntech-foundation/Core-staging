@@ -997,15 +997,7 @@
    "covers": [
     "spin.pwm.initUnit"
    ],
-   "depth": "signal",
-   "known_failure": {
-    "issue": "#8",
-    "url": "https://github.com/owntech-foundation/Core-staging/issues/8",
-    "criteria": [
-     "L0-HRI-04"
-    ],
-    "note": "Core#172 up-down re-init, before its fix (luizvilla/Core#41)"
-   }
+   "depth": "signal"
   },
   {
    "tab": "pwm",
@@ -1022,15 +1014,7 @@
    "covers": [
     "spin.pwm.initUnit"
    ],
-   "depth": "signal",
-   "known_failure": {
-    "issue": "#8",
-    "url": "https://github.com/owntech-foundation/Core-staging/issues/8",
-    "criteria": [
-     "L0-HRI-05"
-    ],
-    "note": "Core#172 up-down re-init, before its fix (luizvilla/Core#41)"
-   }
+   "depth": "signal"
   },
   {
    "tab": "pwm",
@@ -1349,15 +1333,7 @@
    ],
    "depth": "signal",
    "tier": "per-PR",
-   "target_tier": "per-PR",
-   "known_failure": {
-    "issue": "#8",
-    "url": "https://github.com/owntech-foundation/Core-staging/issues/8",
-    "criteria": [
-     "L0-PWM-15"
-    ],
-    "note": "Core#166/#167 low-duty reversal, before its fix"
-   }
+   "target_tier": "per-PR"
   },
   {
    "tab": "pwm",
@@ -1374,15 +1350,7 @@
    ],
    "depth": "effect",
    "tier": "per-PR",
-   "target_tier": "per-PR",
-   "known_failure": {
-    "issue": "#8",
-    "url": "https://github.com/owntech-foundation/Core-staging/issues/8",
-    "criteria": [
-     "L0-PWM-16"
-    ],
-    "note": "Near-1 reversal at duty 0.999 (CMP1 between PER - 0x60 and PER - 3): not covered by Core#167 as it stands"
-   }
+   "target_tier": "per-PR"
   },
   {
    "tab": "pwm",
@@ -1474,18 +1442,7 @@
    ],
    "depth": "signal",
    "tier": "nightly",
-   "target_tier": "nightly",
-   "known_failure": {
-    "issue": "#8",
-    "url": "https://github.com/owntech-foundation/Core-staging/issues/8",
-    "criteria": [
-     "L0-PWM-21.a",
-     "L0-PWM-21.b",
-     "L0-PWM-21.c",
-     "L0-PWM-21.d"
-    ],
-    "note": "Core#166/#167 low-duty reversal, before its fix"
-   }
+   "target_tier": "nightly"
   },
   {
    "tab": "pwm",
