@@ -16,7 +16,7 @@ The agreed route from a PR to Core: build checks, bench campaign, graduation rep
 _Avoid_: workflow (alone), CI
 
 **Small fix**:
-A PR that corrects existing behaviour without new API; merged into Core directly once a bench test exercising it passes.
+A change that corrects existing behaviour without new API; it is merged into Staging once a test exercising it fails before and passes after, and reaches Core by graduation like any other change.
 
 **Experimental work**:
 New features or reworks; land in Staging first and reach Core only by graduation.
@@ -36,7 +36,16 @@ One run of the test runner on one commit, producing a record and a review page.
 _Avoid_: test run, job
 
 **Gate**:
-The set of tests a change must pass, chosen by what the change touches.
+The set of tests a change must pass, chosen by its change class.
+
+**Change class**:
+The kind of change a PR is, declared by its author and checked by the reviewer: docs-only, small fix, feature, platform change, or calibration change. It decides the change's gate.
+
+**Platform change**:
+A change to what Core is built on (Zephyr, the HAL, the toolchain) rather than to Core's own code; it is compared against a tag of Core taken just before it.
+
+**Calibration change**:
+A change to sensor scaling or calibration values, cleared by production data from several boards instead of a bench test.
 
 **Graduation**:
 Moving a feature from Staging into Core through one curated PR, after which the Staging PRs behind it are closed.
@@ -56,7 +65,7 @@ Every test that covers Core's API, each placed in a tier; a gate selects from it
 _Avoid_: test suite (alone)
 
 **Tier**:
-When and where a test runs: build-only, per-PR, nightly, or supervised.
+When and where a test runs, set by what the test needs: build-only (compiles on GitHub's machines, no hardware), per-PR (on the bench for every labelled PR, unattended), nightly (on the bench once a night on Staging's main: too long or wearing for every PR), or supervised (with a person at the bench).
 
 **Supervised campaign**:
 A campaign run with a person present, for tests needing a power stage or hand-held wires or probes; its record names who supervised it.
