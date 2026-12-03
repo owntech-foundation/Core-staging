@@ -1,0 +1,55 @@
+# Change class of a Staging PR (Core-staging#13, #92): every PR carries exactly one `class:` label, which decides its
+# gate. This check fails until it does, and writes the gate of the chosen class into the job summary.
+# Labels only: it reads no PR code, so it runs on pull_request with read-only permissions.
+name: Change class
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, labeled, unlabeled, ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  change-class:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Exactly one class label
+        env:
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+          GATE = {
+              'class:docs': ('Docs-only', 'build tier', 'build tier'),
+              'class:fix': ('Small fix', 'build + whole per-PR tier; its own test FAIL before, PASS after',
+                            'the same records'),
+              'class:feature': ('Feature', 'build + whole per-PR tier, with its own new tests',
+                                '+ a nightly PASS on a `main` commit that contains it'),
+              'class:platform': ('Platform change', 'build + whole per-PR tier',
+                                 '+ per-PR tier against the `pre-*` tag: no pass→fail'),
+              'class:calibration': ('Calibration change', 'build + `zephyr.dts` check',
+                                    'production data from 3 or more boards'),
+              'class:tooling': ('Test tooling', 'build + its own CI checks; a labelled bench run only if it '
+                                'changes what runs on the bench (`tests/firmware`, the SPOC host code)',
+                                'stays on Staging with the framework'),
+          }
+          labels = [l for l in json.loads(os.environ['LABELS']) if l.startswith('class:')]
+          out = ['### Change class', '']
+          ok = len(labels) == 1 and labels[0] in GATE
+          if ok:
+              name, merge, grad = GATE[labels[0]]
+              out += [f'**{name}** (`{labels[0]}`)', '', '| To merge on Staging | To graduate to Core |', '|---|---|',
+                      f'| {merge} | {grad} |']
+          else:
+              found = ', '.join(f'`{l}`' for l in labels) or 'none'
+              out += [f'This PR needs **exactly one** change-class label; found: {found}.', '',
+                      'Labels: ' + ', '.join(f'`{k}` ({v[0]})' for k, v in GATE.items()) + '.']
+              print(f'::error::exactly one class: label is needed (found: {found})')
+          out += ['', 'Gates: [Gate definition](https://github.com/owntech-foundation/Core-staging/issues/13); '
+                  'terms: GLOSSARY.md (Change class).']
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as f:
+              f.write('\n'.join(out) + '\n')
+          sys.exit(0 if ok else 1)
+          PY
