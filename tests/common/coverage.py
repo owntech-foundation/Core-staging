@@ -33,6 +33,7 @@ BASELINE_TAG='pre-zephyr-4.4'
 sys.path.insert(0,str(HERE))
 import catalogue  # noqa: E402
 
+COVERING=('implemented','partial')         # catalogue statuses whose `covers` count as coverage
 TIERS=catalogue.TIERS                       # build-only, per-PR, nightly, supervised
 BENCH=TIERS[1:]
 # Matrix state of a call in a tier, worst first. Colour is never alone: each has a symbol and a word.
@@ -188,31 +189,49 @@ def matrix(cat=None,camps=None,gaps=None,baseline_camps=None):
     base=cc.latest_results(baseline_camps,variants)
     build=build_tier(calls)
     tim=timing([c for c in camps if not c.get('reference')],names)
-    tests={t['id']:(t,)+test_state(t,latest.get(t['id']),findings,base) for t in cat['tests'] if t.get('covers')}
-    rows=[]
-    for (obj,name,guard,n),cid in zip(calls,ids):
+    # Only a test that exists covers its calls: a `blocked` or `planned` row documents a gap, it does not close one.
+    tests={t['id']:(t,)+test_state(t,latest.get(t['id']),findings,base) for t in cat['tests']
+           if t.get('covers') and t.get('status','implemented') in COVERING}
+    gap_rows=[t for t in cat['tests'] if t.get('covers') and t.get('status','implemented') not in COVERING]
+
+    def cells(match):
         tiers={}
         for tid,(t,st,note) in tests.items():
-            if cid not in t['covers']:continue
+            if not any(match(c) for c in t['covers']):continue
             cur=t.get('tier','per-PR');tgt=t.get('target_tier',cur)
             c=tiers.setdefault(tgt,{'state':'covered','tests':[],'moving':[]})
             c['tests'].append({'id':tid,'state':st,'note':note,'tier':cur,'title':t['title']})
             if cur!=tgt:c['moving'].append(cur)
             if RANK[st]<RANK[c['state']]:c['state']=st
+        return tiers
+
+    rows=[]
+    for (obj,name,guard,n),cid in zip(calls,ids):
+        tiers=cells(lambda c:c==cid)
         gap=None if tiers else gaps['calls'].get(cid)
         state=min((c['state'] for c in tiers.values()),key=RANK.get) if tiers else 'gap'
         b,bnote=build[cid]
         rows.append({'id':cid,'object':obj,'name':name,'guard':guard,'overloads':n,'state':state,'tiers':tiers,
                      'gap':gap or ({'reason':'none','target_tier':'per-PR'} if not tiers else None),
-                     'build':b,'build_note':bnote,'timing':tim['by_call'].get(cid,{}).get('mark')})
-    drivers=[{'id':k,'object':'drivers (no wrapper)','name':k.split(':',1)[1],'header':k.split(':',1)[0],'guard':'',
-              'overloads':1,'state':'gap','tiers':{},'gap':v,'build':None,'build_note':'','timing':None}
-             for k,v in gaps['drivers'].items()]
+                     'build':b,'build_note':bnote,'timing':tim['by_call'].get(cid,{}).get('mark'),
+                     'gap_tests':[t['id'] for t in gap_rows if cid in t['covers']]})
+    # Public C driver calls: the curated gap list, plus any a test `covers` (by name or header:name).
+    allcov={c for t in cat['tests'] for c in (t.get('covers') or [])}
+    dids=list(gaps['drivers'])+sorted({d for c in allcov if c not in set(ids) for d in [driver_id(c)] if d and d not in gaps['drivers']})
+    drivers=[]
+    for k in dids:
+        hdr,name=k.split(':',1)
+        tiers=cells(lambda c,k=k,name=name:c in (k,name))
+        drivers.append({'id':k,'object':'public driver calls','name':name,'header':hdr,'guard':'','overloads':1,
+                        'state':min((c['state'] for c in tiers.values()),key=RANK.get) if tiers else 'gap',
+                        'tiers':tiers,'gap':None if tiers else gaps['drivers'].get(k),'build':None,'build_note':'',
+                        'timing':None,'gap_tests':[t['id'] for t in gap_rows if k in t['covers'] or name in t['covers']]})
     # Problems for the check.
-    covered={r['id'] for r in rows if r['tiers']}
+    covered={r['id'] for r in rows+drivers if r['tiers']}
     prob={'missing':[r['id'] for r in rows if not r['tiers'] and r['id'] not in gaps['calls']],
-          'unknown_covers':sorted({(tid,c) for tid,(t,_,_) in tests.items() for c in t['covers'] if c not in set(ids)}),
-          'stale_gaps':sorted(c for c in gaps['calls'] if c in covered),
+          'unknown_covers':sorted({(t['id'],c) for t in cat['tests'] for c in (t.get('covers') or [])
+                                   if c not in set(ids) and not driver_id(c)}),
+          'stale_gaps':sorted(c for c in list(gaps['calls'])+list(gaps['drivers']) if c in covered),
           'gone_gaps':sorted(c for c in gaps['calls'] if c not in set(ids)),
           'bad_gaps':sorted(f'{c}: {why}' for c,v in list(gaps['calls'].items())+list(gaps['drivers'].items())
                             for why in ([f'unknown reason {v.get("reason")}'] if v.get('reason') not in gaps['reasons'] else [])
@@ -226,6 +245,18 @@ def matrix(cat=None,camps=None,gaps=None,baseline_camps=None):
 def driver_declared(header,name):
     hs=list((REPO/'zephyr/modules').glob(f'*/zephyr/public_api/{header}'))
     return any(re.search(r'\b'+re.escape(name)+r'\s*\(',h.read_text(errors='replace')) for h in hs)
+
+
+_DRIVER_IDS={}
+def driver_id(c):
+    """@brief 'header.h:name' for a public C driver call named `name` or `header.h:name`, else None."""
+    if c not in _DRIVER_IDS:
+        if ':' in c:hdr,name=c.split(':',1);_DRIVER_IDS[c]=c if driver_declared(hdr,name) else None
+        else:
+            hs=sorted((REPO/'zephyr/modules').glob('*/zephyr/public_api/*.h'))
+            hit=[h.name for h in hs if re.search(r'^[\w\s\*]+\b'+re.escape(c)+r'\s*\(',h.read_text(errors='replace'),re.M)]
+            _DRIVER_IDS[c]=f'{hit[0]}:{c}' if len(hit)==1 else None
+    return _DRIVER_IDS[c]
 
 
 def tier_campaigns(cat,camps):
@@ -334,7 +365,7 @@ def svg(m):
        '</defs>',f'<rect class="cv-bg" width="{W}" height="{H}" rx="8"/>',
        f'<text x="16" y="26" style="font-size:16px;font-weight:600">API coverage matrix</text>',
        f'<text class="cv-s" x="16" y="44">{T["calls"]} public calls ({T["declarations"]} declarations) · {T["covered"]} covered by a bench test · '
-       f'{T["gaps"]} gaps · {T["drivers"]} unwrapped driver calls · {T["timed"]} timed · repository {e(m["head"])} · catalogue {e(str(m["catalogue"]))}</text>']
+       f'{T["gaps"]} gaps · {T["drivers"]} public driver calls · {T["timed"]} timed · repository {e(m["head"])} · catalogue {e(str(m["catalogue"]))}</text>']
     y=TOP-8
     o.append(f'<text class="cv-h" x="16" y="{y}">Module</text>')
     for i,t in enumerate(TIERS):o.append(f'<text class="cv-h" x="{LW+CW*i}" y="{y}">{TIER_WORD[t]}</text>')
@@ -426,7 +457,7 @@ def markdown(m,problems=True):
     T=totals(m)
     L=['### API coverage matrix','',
        f'**{T["covered"]} of {T["calls"]} public calls** ({T["declarations"]} declarations) are covered by a bench test; '
-       f'**{T["gaps"]} are gaps**, each with its reason; plus {T["drivers"]} public driver calls with no HAL wrapper. '
+       f'**{T["gaps"]} are gaps**, each with its reason; plus {T["drivers"]} public C driver calls. '
        f'Build-only tier: {T["build"]["covered"]} compile and link in every configuration'
        +(f', {T["build"]["known"]} known failures' if T['build']['known'] else '')
        +(f', {T["build"]["missing"]} not called in `tests/firmware/api_compile`' if T['build']['missing'] else '')+'. '
@@ -458,7 +489,7 @@ def check_lines(m):
         L+=[f'**{len(p["missing"])} public calls have no matrix row** (add a test that `covers` them in `tests/catalogue.json`, '
             'or their gap reason in `tests/coverage_gaps.json`):','']+[f'- `{c}`' for c in p['missing']]+['']
     if p['unknown_covers']:
-        L+=['**`covers` names a call that is not public** (tools/api_calls.py list):','']+[f'- {t}: `{c}`' for t,c in p['unknown_covers']]+['']
+        L+=['**`covers` names a call that is not public** (not in tools/api_calls.py, nor a C call declared in a `public_api` header):','']+[f'- {t}: `{c}`' for t,c in p['unknown_covers']]+['']
     if p['bad_gaps']:L+=['**Malformed gap entries**:','']+[f'- {x}' for x in p['bad_gaps']]+['']
     if p['stale_gaps']:L+=[f'Gap entries for calls a test now covers (remove them from `tests/coverage_gaps.json`): '+', '.join(f'`{c}`' for c in p['stale_gaps']),'']
     if p['gone_gaps']:L+=['Gap entries for calls that are no longer public: '+', '.join(f'`{c}`' for c in p['gone_gaps']),'']
@@ -538,7 +569,8 @@ def coverage_tab_html(m):
                 why=reasons.get(g.get('reason'),g.get('reason',''))
                 if g.get('reason')=='module' and m['gaps']['module_tickets'].get(r['object']):why+=f' ({m["gaps"]["module_tickets"][r["object"]]})'
                 tl=(f'<span class="sub">gap → {e(g.get("target_tier",""))}'+(f' · {e(g["method"])}' if g.get('method') else '')+
-                    f': {e(why)}'+(f'; {e(g["note"])}' if g.get('note') else '')+'</span>')
+                    f': {e(why)}'+(f'; {e(g["note"])}' if g.get('note') else '')
+                    +(f'; see {e(", ".join(r["gap_tests"]))}' if r.get('gap_tests') else '')+'</span>')
             b={'covered':'✓','known':'! known','missing':'· not called'}.get(r['build'],'–')
             tm={'timed':'timed','regressed':'<b>regressed</b>','improved':'improved: check it'}.get(r['timing'],'')
             nm=e(r['name'])+(f' <span class="sub">×{r["overloads"]}</span>' if r['overloads']>1 else '')+(f'<div class="sub">{e(r["guard"])}</div>' if r['guard'] else '')+(f'<div class="sub">{e(r["header"])}</div>' if r.get('header') else '')
@@ -618,7 +650,7 @@ def main():
         for c in p['stale_gaps']:print(f'::warning file=tests/coverage_gaps.json::{c} is covered by a test now: remove its gap entry')
         for c in p['gone_gaps']+p['gone_drivers']:print(f'::warning file=tests/coverage_gaps.json::{c} is not declared any more: remove its gap entry')
         T=totals(m)
-        print(f'{T["calls"]} public calls: {T["covered"]} covered, {T["gaps"]} gaps; {T["drivers"]} unwrapped driver calls',file=sys.stderr)
+        print(f'{T["calls"]} public calls: {T["covered"]} covered, {T["gaps"]} gaps; {T["drivers"]} public driver calls',file=sys.stderr)
         if a.summary:
             with open(a.summary,'a') as f:f.write(report+'\n'+markdown(m,problems=False)+'\n')
         return 1 if (p['missing'] or p['unknown_covers'] or p['bad_gaps']) else 0

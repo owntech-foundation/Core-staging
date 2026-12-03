@@ -54,13 +54,13 @@ Each campaign writes `tests/out/<date>_<sha>_<time>_<id>/` with one log per test
 | [`l0/spoc_cal/`](l0/spoc_cal/README.md) | L0-CAL: SPOC bench calibration (trim, cable check, gain and skew record) on the SPOC bench with the MHO984 |
 | [`runner/`](runner/README.md) | The self-hosted runner that runs campaigns on the SPOC bench for pull requests: setup, hook, udev rules |
 | [`catalogue.json`](catalogue.json) | Every test, defined once |
-| [`coverage_gaps.json`](coverage_gaps.json) | Coverage matrix: the gap reason and target tier of each public call no test covers yet (second Spin, Safety pending graduation, module not built yet, unwrapped driver call, …) |
+| [`coverage_gaps.json`](coverage_gaps.json) | Coverage matrix: the gap reason and target tier of each public call no test covers yet (second Spin, Safety pending graduation, module not built yet, unwrapped driver call, …); `drivers` lists the public C driver calls no test covers |
 | [`requirements.txt`](requirements.txt) | Python packages of the review page |
 | `out/` | Campaigns and `control-center.html` (git-ignored) |
 
 ## Coverage matrix
 
-The matrix of the API regression suite (#35, #45) is generated, never written by hand: every public call (`tools/api_calls.py list`, the build tier's inventory) against the tiers whose tests cover it (`covers`, `tier`, `target_tier` in `catalogue.json`), with the newest campaign result of each test, the baseline (`pre-zephyr-4.4`) verdicts, and the timing marks (`l0/target_timing/reference.json`). A call no test covers is a gap, with its reason in [`coverage_gaps.json`](coverage_gaps.json).
+The matrix of the API regression suite (#35, #45) is generated, never written by hand: every public call (`tools/api_calls.py list`, the build tier's inventory) against the tiers whose tests cover it (`covers`, `tier`, `target_tier` in `catalogue.json`), with the newest campaign result of each test, the baseline (`pre-zephyr-4.4`) verdicts, and the timing marks (`l0/target_timing/reference.json`). A call no test covers is a gap, with its reason in [`coverage_gaps.json`](coverage_gaps.json). Only a test with status `implemented` or `partial` covers its calls: a `blocked` or `planned` row (e.g. L0-COM-30, CAN needs a second Spin) documents a gap and is shown next to it, but the call still needs its gap entry. `covers` may also name a C driver call declared in a `public_api` header (`nvs_storage_store_data` or `nvs_storage.h:nvs_storage_store_data`); it is drawn under *public driver calls*.
 
 ```bash
 python3 tests/common/coverage.py check     # exit 1 if a public call has no matrix row (CI: .github/workflows/coverage.yml)
