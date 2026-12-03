@@ -62,6 +62,11 @@
    ]
   },
   {
+   "id": "communication",
+   "title": "Communication",
+   "question": "Do the communication calls (RS485, analog bus, synchronisation) do what their headers say?"
+  },
+  {
    "id": "nvs",
    "title": "MetaData / NVS",
    "question": "Do the spin.metaData calls and the NVS store/retrieve paths do what their documentation says, in the same boot, after a reset and after a reflash? (API regression suite, Core-staging#35/#42)",
@@ -2459,6 +2464,310 @@
    "id": "L0-DAC-02",
    "title": "DAC report struct read over SWD",
    "criterion": "magic 0x44414331, layout 1, within 30 s of the upload"
+  },
+  {
+   "tab": "communication",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env COM (tests/firmware/communication, a step executor; shield config twist); registers read over SWD; MUX routes CUT pins to scope CH1 and CH4",
+   "source": "`tests/l0/target_communication/run.py`, `tests/firmware/communication/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-COM-01",
+   "title": "env COM builds, flashes and answers its steps",
+   "criterion": "pio upload exit 0, report magic read over SWD",
+   "status_note": "Implemented 2026-12-02; first run in the combined campaign 2026-12-02_ae4627e_100655",
+   "depth": "effect",
+   "tier": "per-PR",
+   "target_tier": "per-PR"
+  },
+  {
+   "tab": "communication",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env COM (tests/firmware/communication, a step executor; shield config twist); registers read over SWD; MUX routes CUT pins to scope CH1 and CH4",
+   "source": "`tests/l0/target_communication/run.py`, `tests/firmware/communication/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-COM-02",
+   "title": "rs485.configure: USART3, driver enable, DMA channels",
+   "criterion": ".a UE/RE/TE 1, BRR 16, OVER8 0; .b DEM 1, DEP 0, DEAT = DEDT = 31, PB14 AF7; .c DMA1 channel 6 ready, not started, request 29, user buffer; .d channel 7 circular, running, request 28, user buffer",
+   "status_note": "Implemented 2026-12-02; first run in the combined campaign 2026-12-02_ae4627e_100655",
+   "covers": [
+    "communication.rs485.configure"
+   ],
+   "depth": "effect",
+   "tier": "per-PR",
+   "target_tier": "per-PR"
+  },
+  {
+   "tab": "communication",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env COM (tests/firmware/communication, a step executor; shield config twist); registers read over SWD; MUX routes CUT pins to scope CH1 and CH4",
+   "source": "`tests/l0/target_communication/run.py`, `tests/firmware/communication/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-COM-03",
+   "title": "rs485.configure: the speed argument sets the baud rate",
+   "criterion": "SPEED_2M BRR 64, SPEED_5M 32, SPEED_10M 16, SPEED_20M 16 with OVER8",
+   "status_note": "Implemented 2026-12-02; first run in the combined campaign 2026-12-02_ae4627e_100655",
+   "covers": [
+    "communication.rs485.configure"
+   ],
+   "depth": "effect",
+   "tier": "per-PR",
+   "target_tier": "per-PR",
+   "known_failure": {
+    "issue": "#43",
+    "url": "https://github.com/owntech-foundation/Core-staging/issues/43",
+    "criteria": [
+     "L0-COM-03.a",
+     "L0-COM-03.b"
+    ],
+    "note": "Rs485Communication::configure() sets the baud rate from the speed, then calls init_usrBaudrate(10625000) again: SPEED_2M and SPEED_5M give 10.625 Mbit/s (BRR 16), measured 2026-12-02"
+   }
+  },
+  {
+   "tab": "communication",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env COM (tests/firmware/communication, a step executor; shield config twist); registers read over SWD; MUX routes CUT pins to scope CH1 and CH4",
+   "source": "`tests/l0/target_communication/run.py`, `tests/firmware/communication/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-COM-04",
+   "title": "rs485.configureCustom: baud rate and oversampling",
+   "criterion": ".a 1 Mbit/s: BRR 170, OVER8 0; .b with oversampling by 8: OVER8 1, BRR unchanged",
+   "status_note": "Implemented 2026-12-02; first run in the combined campaign 2026-12-02_ae4627e_100655",
+   "covers": [
+    "communication.rs485.configureCustom"
+   ],
+   "depth": "effect",
+   "tier": "per-PR",
+   "target_tier": "per-PR"
+  },
+  {
+   "tab": "communication",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env COM (tests/firmware/communication, a step executor; shield config twist); registers read over SWD; MUX routes CUT pins to scope CH1 and CH4",
+   "source": "`tests/l0/target_communication/run.py`, `tests/firmware/communication/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-COM-05",
+   "title": "rs485.turnOffCommunication / turnOnCommunication",
+   "criterion": "USART3 UE 0, then 1",
+   "status_note": "Implemented 2026-12-02; first run in the combined campaign 2026-12-02_ae4627e_100655",
+   "covers": [
+    "communication.rs485.turnOffCommunication",
+    "communication.rs485.turnOnCommunication"
+   ],
+   "depth": "effect",
+   "tier": "per-PR",
+   "target_tier": "per-PR"
+  },
+  {
+   "tab": "communication",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env COM (tests/firmware/communication, a step executor; shield config twist); registers read over SWD; MUX routes CUT pins to scope CH1 and CH4",
+   "source": "`tests/l0/target_communication/run.py`, `tests/firmware/communication/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-COM-06",
+   "title": "rs485.startTransmission: frame on PC10, driver enable on PB14",
+   "criterion": "8 bytes 0x55 at 1 Mbit/s: .a 500 kHz ±1 %, 40 falling edges; .b PB14 one pulse, 83.9 us ±2 us, rising before the first start bit",
+   "status_note": "Implemented 2026-12-02; first run in the combined campaign 2026-12-02_ae4627e_100655",
+   "covers": [
+    "communication.rs485.startTransmission"
+   ],
+   "depth": "signal",
+   "tier": "per-PR",
+   "target_tier": "per-PR"
+  },
+  {
+   "tab": "communication",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env COM (tests/firmware/communication, a step executor; shield config twist); registers read over SWD; MUX routes CUT pins to scope CH1 and CH4",
+   "source": "`tests/l0/target_communication/run.py`, `tests/firmware/communication/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-COM-07",
+   "title": "analog.init and getAnalogCommValue before start",
+   "criterion": ".a PC4 and PA6 analog, DAC2 at 0; .b NO_VALUE before spin.data.start()",
+   "status_note": "Implemented 2026-12-02; first run in the combined campaign 2026-12-02_ae4627e_100655",
+   "covers": [
+    "communication.analog.init",
+    "communication.analog.getAnalogCommValue"
+   ],
+   "depth": "effect",
+   "tier": "per-PR",
+   "target_tier": "per-PR"
+  },
+  {
+   "tab": "communication",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env COM (tests/firmware/communication, a step executor; shield config twist); registers read over SWD; MUX routes CUT pins to scope CH1 and CH4",
+   "source": "`tests/l0/target_communication/run.py`, `tests/firmware/communication/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-COM-08",
+   "title": "sync.initMaster: SCOUT registers, PB1",
+   "criterion": ".a MCR SYNC_OUT 2, SYNC_SRC 2, timer A counting; .b PB1 AF13",
+   "status_note": "Implemented 2026-12-02; first run in the combined campaign 2026-12-02_ae4627e_100655",
+   "covers": [
+    "communication.sync.initMaster"
+   ],
+   "depth": "effect",
+   "tier": "per-PR",
+   "target_tier": "per-PR"
+  },
+  {
+   "tab": "communication",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env COM (tests/firmware/communication, a step executor; shield config twist); registers read over SWD; MUX routes CUT pins to scope CH1 and CH4",
+   "source": "`tests/l0/target_communication/run.py`, `tests/firmware/communication/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-COM-09",
+   "title": "sync.initMaster: pulse on PB1",
+   "criterion": "200 kHz ±0.5 %, 94 ns ±30 ns on the scope (MUX), PB1 enabled by the test as by a user's task",
+   "status_note": "Implemented 2026-12-02; first run in the combined campaign 2026-12-02_ae4627e_100655",
+   "covers": [
+    "communication.sync.initMaster"
+   ],
+   "depth": "signal",
+   "tier": "per-PR",
+   "target_tier": "per-PR"
+  },
+  {
+   "tab": "communication",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env COM (tests/firmware/communication, a step executor; shield config twist); registers read over SWD; MUX routes CUT pins to scope CH1 and CH4",
+   "source": "`tests/l0/target_communication/run.py`, `tests/firmware/communication/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-COM-10",
+   "title": "sync.initSlave: SCIN registers",
+   "criterion": ".a MCR SYNC_IN 3, SYNCRSTM 1, master counting; .b PB6 AF12 (Twist 1.4.2)",
+   "status_note": "Implemented 2026-12-02; first run in the combined campaign 2026-12-02_ae4627e_100655",
+   "covers": [
+    "communication.sync.initSlave"
+   ],
+   "depth": "effect",
+   "tier": "per-PR",
+   "target_tier": "per-PR"
+  },
+  {
+   "tab": "communication",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env COM (tests/firmware/communication, a step executor; shield config twist); registers read over SWD; MUX routes CUT pins to scope CH1 and CH4",
+   "source": "`tests/l0/target_communication/run.py`, `tests/firmware/communication/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target --nightly",
+   "id": "L0-COM-20",
+   "title": "Loopback: rs485 frames received, one callback each",
+   "criterion": "PC10 to PC11 through MUX ch1-ch2: 20 random frames of 8 bytes; .a 1 Mbit/s all as sent, 20 callbacks; .b INFO 2.656 Mbit/s",
+   "status_note": "Implemented 2026-12-02; first run in the combined campaign 2026-12-02_ae4627e_100655",
+   "covers": [
+    "communication.rs485.startTransmission",
+    "communication.rs485.configureCustom"
+   ],
+   "depth": "signal",
+   "tier": "nightly",
+   "target_tier": "nightly"
+  },
+  {
+   "tab": "communication",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env COM (tests/firmware/communication, a step executor; shield config twist); registers read over SWD; MUX routes CUT pins to scope CH1 and CH4",
+   "source": "`tests/l0/target_communication/run.py`, `tests/firmware/communication/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target --nightly",
+   "id": "L0-COM-21",
+   "title": "Loopback: rs485 off sends nothing, on again works",
+   "criterion": ".a no callback after turnOffCommunication; .b a frame after off then on is received",
+   "status_note": "Implemented 2026-12-02; first run in the combined campaign 2026-12-02_ae4627e_100655",
+   "covers": [
+    "communication.rs485.turnOffCommunication",
+    "communication.rs485.turnOnCommunication"
+   ],
+   "depth": "signal",
+   "tier": "nightly",
+   "target_tier": "nightly"
+  },
+  {
+   "tab": "communication",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env COM (tests/firmware/communication, a step executor; shield config twist); registers read over SWD; MUX routes CUT pins to scope CH1 and CH4",
+   "source": "`tests/l0/target_communication/run.py`, `tests/firmware/communication/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target --nightly",
+   "id": "L0-COM-22",
+   "title": "Loopback: getAnalogCommValue follows setAnalogCommValue",
+   "criterion": "PA6 to PC4 through MUX ch1-ch2: 512, 1024, 2048, 3072, 3584 ±40 counts",
+   "status_note": "Implemented 2026-12-02; first run in the combined campaign 2026-12-02_ae4627e_100655",
+   "covers": [
+    "communication.analog.getAnalogCommValue",
+    "communication.analog.setAnalogCommValue"
+   ],
+   "depth": "signal",
+   "tier": "nightly",
+   "target_tier": "nightly"
+  },
+  {
+   "tab": "communication",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env COM (tests/firmware/communication, a step executor; shield config twist); registers read over SWD; MUX routes CUT pins to scope CH1 and CH4",
+   "source": "`tests/l0/target_communication/run.py`, `tests/firmware/communication/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-COM-23",
+   "title": "Module duration",
+   "criterion": "INFO",
+   "status_note": "Implemented 2026-12-02; first run in the combined campaign 2026-12-02_ae4627e_100655",
+   "depth": "effect",
+   "tier": "per-PR",
+   "target_tier": "per-PR"
+  },
+  {
+   "tab": "communication",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env COM (tests/firmware/communication, a step executor; shield config twist); registers read over SWD; MUX routes CUT pins to scope CH1 and CH4",
+   "source": "`tests/l0/target_communication/run.py`",
+   "status": "blocked",
+   "harness": "-",
+   "id": "L0-COM-30",
+   "title": "Gap: communication.can",
+   "criterion": "Not tested: see the status note",
+   "covers": [
+    "communication.can.getCanNodeAddr",
+    "communication.can.setCanNodeAddr",
+    "communication.can.getCtrlEnable",
+    "communication.can.getCtrlReference",
+    "communication.can.getStartStopState",
+    "communication.can.getControlPeriod",
+    "communication.can.setCtrlEnable",
+    "communication.can.setCtrlReference",
+    "communication.can.startSlaveDevice",
+    "communication.can.stopSlaveDevice",
+    "communication.can.setControlPeriod",
+    "communication.can.getBroadcastEnable",
+    "communication.can.getBroadcastPeriod",
+    "communication.can.setBroadcastEnable",
+    "communication.can.setBroadcastPeriod"
+   ],
+   "status_note": "Needs a second Spin on the CAN bus; CAN is also off by default (CONFIG_OWNTECH_COMMUNICATION_ENABLE_CAN=n)."
+  },
+  {
+   "tab": "communication",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env COM (tests/firmware/communication, a step executor; shield config twist); registers read over SWD; MUX routes CUT pins to scope CH1 and CH4",
+   "source": "`tests/l0/target_communication/run.py`",
+   "status": "blocked",
+   "harness": "-",
+   "id": "L0-COM-31",
+   "title": "Gap: sync slave behaviour",
+   "criterion": "Not tested: see the status note",
+   "covers": [
+    "communication.sync.initSlave"
+   ],
+   "status_note": "Needs a second Spin sending the synchronisation pulse; L0-COM-10 checks the registers."
   },
   {
    "tab": "nvs",
