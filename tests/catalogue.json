@@ -1873,7 +1873,7 @@
    "tab": "task_data",
    "level": "L0",
    "title": "stop, and start again after stop",
-   "criterion": "stop() 0 then -1; started() false; no value after stop; start() 0 again and samples flow",
+   "criterion": "stop() 0 then -1; started() false; no value after stop; start() 0 again and samples flow; ten more stop/start cycles: heap unchanged, still acquiring (.g)",
    "source": "`tests/l0/target_task_data/run.py`, `tests/firmware/task_data/main.cpp`",
    "status": "implemented",
    "conditions": "SPOC bench, bare CUT flashed with env TKD (tests/firmware/task_data, a step executor over task and spin.data); returns, run and loop counters, ADC1/ADC2 and NVIC registers read over SWD; DAC2 drives PA6 (pin 34)",
@@ -1885,16 +1885,7 @@
    ],
    "depth": "effect",
    "tier": "per-PR",
-   "target_tier": "per-PR",
-   "known_failure": {
-    "issue": "#39",
-    "url": "https://github.com/owntech-foundation/Core-staging/issues/39",
-    "criteria": [
-     "L0-TKD-22.e",
-     "L0-TKD-22.f"
-    ],
-    "note": "start() after stop() never returns: the firmware stops answering (DataAPI stop() frees the converted-value buffers; start() runs data_dispatch_init and adc_core_init again)"
-   }
+   "target_tier": "per-PR"
   },
   {
    "id": "L0-TKD-23",

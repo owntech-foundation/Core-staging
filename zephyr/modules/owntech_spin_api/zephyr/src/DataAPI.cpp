@@ -138,12 +138,15 @@ int8_t DataAPI::stop()
 	if (DataAPI::is_started != true)
 		return -1;
 
+	/* First: a critical task reading data gets no value from here on, and
+	 * never sees the buffers freed below. */
+	DataAPI::is_started = false;
+
 	adc_stop();
+	data_dispatch_stop();
 
 	/* Free buffers storage */
 	freeConvertedValuesBuffers();
-
-	DataAPI::is_started = false;
 
 	return 0;
 }

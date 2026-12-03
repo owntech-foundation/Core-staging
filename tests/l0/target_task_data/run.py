@@ -579,7 +579,7 @@ def pd1(b):
     ret = b.ret('RAW', PIN_DAC)
     good &= line(f'{cid}.d', ret[0] == 0, 'getRawValues(34) after stop()', '0 values', f'{ret[0]} value(s)')
 
-    # Last in PD1: on main the firmware stops answering in start() after stop() (known failure).
+    # Last in PD1: before Core-staging#70 the firmware stopped answering in start() after stop().
     try:
         rc = s32(b.ret('START')[0])
     except TimeoutError:
@@ -593,6 +593,18 @@ def pd1(b):
     ret = b.ret('RAW', PIN_DAC)
     good &= line(f'{cid}.f', ret[0] == 2 and abs(ret[2] - 3000) <= DAC_TOL, 'samples after the restart (2 triggers)',
                  f'2 values, 3000 ±{DAC_TOL}', f'{ret[0]} value(s), last {ret[2]}')
+    # Ten more stop/start cycles: nothing leaks, the last one still acquires.
+    heap0 = b.ret('HEAP_PROBE', 1)[0]
+    rcs = []
+    for _ in range(10):
+        rcs += [s32(b.ret('STOP')[0]), s32(b.ret('START')[0])]
+    heap1 = b.ret('HEAP_PROBE', 1)[0]
+    b.step('TRIGGER', ADC_2, 2)
+    ret = b.ret('RAW', PIN_DAC)
+    good &= line(f'{cid}.g', rcs == [0] * 20 and heap0 == heap1 and ret[0] >= 2 and abs(ret[2] - 3000) <= DAC_TOL,
+                 'ten more stop()/start() cycles, then 2 triggers',
+                 f'all return 0, heap bytes unchanged, at least 2 values, last 3000 ±{DAC_TOL}',
+                 f'returns {sorted(set(rcs))}; heap {heap0} -> {heap1}; {ret[0]} value(s), last {ret[2]}')
     return good
 
 

@@ -244,6 +244,14 @@ void adc_core_enable(uint8_t adc_num)
 {
 	ADC_TypeDef* adc = _get_adc_by_number(adc_num);
 
+	/* Already enabled (restart): ADRDY, once cleared, would not rise again.
+	 * An overrun left from the previous run would block the DMA requests. */
+	if (LL_ADC_IsEnabled(adc) != 0)
+	{
+		LL_ADC_ClearFlag_OVR(adc);
+		return;
+	}
+
 	/* Enable ADC and wait for it to be ready */
 	LL_ADC_ClearFlag_ADRDY(adc);
 	LL_ADC_Enable(adc);
@@ -265,7 +273,15 @@ void adc_core_stop(uint8_t adc_num)
 {
 	ADC_TypeDef* adc = _get_adc_by_number(adc_num);
 
-	LL_ADC_REG_StopConversion(adc);
+	/* ADSTP is only allowed while conversions are started */
+	if (LL_ADC_REG_IsConversionOngoing(adc) != 0)
+	{
+		LL_ADC_REG_StopConversion(adc);
+		while (LL_ADC_REG_IsConversionOngoing(adc) != 0) { /* Wait */ }
+	}
+
+	/* Drop any pending DMA request */
+	LL_ADC_REG_SetDMATransfer(adc, LL_ADC_REG_DMA_TRANSFER_NONE);
 }
 
 void adc_core_configure_dma_mode(uint8_t adc_num, bool use_dma)
