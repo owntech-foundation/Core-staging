@@ -76,7 +76,8 @@ Two rows need a register write over SWD to be repeatable, and record the result 
 
 - **21**: the bootloader leaves PC4 and PC5 on USART1's alternate function (seen at the app's entry). PC5 floats: while it is
   high, USART1 hears nothing on PB7; while it is low, PB7 works (PC5 pulled each way, 2026-12-01). `.a` releases PC5; `.b` is as
-  Core leaves the pins. Characters are read one at a time: with two unread, the firmware stopped in the receive interrupt.
+  Core leaves the pins. `.c` receives three characters without reading: the newest must come back
+  ([#77](https://github.com/owntech-foundation/Core-staging/issues/77); before its fix the second one stopped the firmware).
 - **22**: Core enables the encoder index with a pull-up on PD2, active high, so an unconnected index resets the count every
   cycle. `.a` pulls PD2 down; `.b` leaves it unconnected.
 

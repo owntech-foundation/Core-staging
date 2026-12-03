@@ -729,7 +729,7 @@ def loop_uart(b, mux):
             field2(GPIOC_MODER, 5, 3)  # analog
         pc5 = th.read_words(GPIO_BASE['C'] + 0x10, 1)[0] >> 5 & 1
         got = []
-        for ch in ('A', 'z'):  # one at a time: a second character before the first is read stops the firmware
+        for ch in ('A', 'z'):
             b.step('UART_WRITE', ord(ch), 1)
             time.sleep(0.05)
             rep, _ = b.step('UART_READ')
@@ -742,6 +742,21 @@ def loop_uart(b, mux):
                      "usart1WriteChar('A') / ('z') looped PB6 -> PB7 through the MUX: usart1ReadChar returns each, then 'x'"
                      + ('; PC5 released over SWD' if release else '; as Core leaves the pins (bootloader: PC5 on USART1 RX, floating)'),
                      "'A', 'z', 'x'" if release else 'recorded', txt if release else f'{txt}; PC5 reads {pc5}')
+    # Last: before Core-staging#77 the second unread character stopped the firmware (the next loopback resets it).
+    loop_route(b, mux, {'ch1': 'PB6', 'ch2': 'PB7'})
+    b.step('UART_INIT')
+    field2(GPIOC_MODER, 5, 3)
+    try:
+        for ch in ('A', 'z', 'B'):
+            b.step('UART_WRITE', ord(ch), 1)
+            time.sleep(0.05)
+        got = [b.step('UART_READ')[0]['ret0'] for _ in range(2)]
+        txt = ', '.join(repr(chr(c)) if 32 <= c < 127 else f'{c:#04x}' for c in got)
+    except TimeoutError as e:
+        got, txt = None, f'the firmware stopped: {e}'
+    good &= line('L0-IOM-21.c', got == [ord('B'), ord('x')],
+                 "'A', 'z', 'B' received without reading, then usart1ReadChar twice; PC5 released over SWD",
+                 "'B' (the newest, UartHAL.h), then 'x'", txt)
     return good
 
 

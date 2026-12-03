@@ -44,6 +44,9 @@ public:
 	 * @brief This function sends back a single character waiting to be treated
 	 * 		  from the USART1
 	 *
+	 * @note One character waits at most: if another one arrives before it is
+	 * 		 read, the newest replaces it.
+	 *
 	 * @return This function returns a single char which is waiting to be treated
 	 *          if no char is waiting it returns an 'x' which should be treated
 	 * 			as an error

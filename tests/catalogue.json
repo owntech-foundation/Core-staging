@@ -2279,7 +2279,7 @@
    "harness": "tests/run_all.sh --l0 --target --nightly",
    "id": "L0-IOM-21",
    "title": "Loopback: UART TX -> RX, usart1ReadChar",
-   "criterion": "PB6 to PB7 through MUX ch1-ch2: after usart1WriteChar('A'), ('z') usart1ReadChar returns 'A', 'z', then 'x'. .a with PC5 released over SWD (the bootloader leaves it on USART1 RX, floating; high, it masks PB7); .b INFO as Core leaves the pins",
+   "criterion": "PB6 to PB7 through MUX ch1-ch2: after usart1WriteChar('A'), ('z') usart1ReadChar returns 'A', 'z', then 'x'. .a with PC5 released over SWD (the bootloader leaves it on USART1 RX, floating; high, it masks PB7); .b INFO as Core leaves the pins. .c 'A', 'z', 'B' received without reading: usart1ReadChar returns 'B' (the newest), then 'x' (#77)",
    "covers": [
     "spin.uart.usart1ReadChar",
     "spin.uart.usart1WriteChar"
