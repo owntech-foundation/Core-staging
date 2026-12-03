@@ -2516,8 +2516,8 @@
    "tier": "per-PR",
    "target_tier": "per-PR",
    "known_failure": {
-    "issue": "#43",
-    "url": "https://github.com/owntech-foundation/Core-staging/issues/43",
+    "issue": "#88",
+    "url": "https://github.com/owntech-foundation/Core-staging/issues/88",
     "criteria": [
      "L0-COM-03.a",
      "L0-COM-03.b"
