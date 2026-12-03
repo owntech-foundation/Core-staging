@@ -39,10 +39,13 @@ _Avoid_: test run, job
 The set of tests a change must pass, chosen by its change class.
 
 **Change class**:
-The kind of change a PR is, declared by its author and checked by the reviewer: docs-only, small fix, feature, platform change, or calibration change. It decides the change's gate.
+The kind of change a PR is, declared by its author and checked by the reviewer: docs-only, small fix, feature, platform change, calibration change, or test tooling. It decides the change's gate.
 
 **Platform change**:
 A change to what Core is built on (Zephyr, the HAL, the toolchain) rather than to Core's own code; it is compared against a tag of Core taken just before it.
+
+**Test tooling**:
+A change to the tools that run and report the tests (the test framework, the SPOC host code, the workflows) rather than to Core; it stays on Staging with the framework.
 
 **Calibration change**:
 A change to sensor scaling or calibration values, cleared by production data from several boards instead of a bench test.
