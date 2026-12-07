@@ -183,7 +183,7 @@ def test_row(t,result,state,studs,findings,hardware):
     if t.get('report'):
         page_=os.path.relpath(design_page(t['report']),REPO/'tests/out')
         det.append(f'<p><b>Report.</b> <a href="{e(page_)}">{e(t["report"])}</a></p>')
-        if not result and (REPO/t['report']).exists():  # a design test's report is its run (ADR 0004)
+        if not result and (REPO/t['report']).exists():  # a test whose report is its run
             ts=(REPO/t['report']).stat().st_mtime
             when=f'<a href="{e(page_)}">{dt.datetime.fromtimestamp(ts).strftime("%Y-%m-%d %H:%M")}</a><div class="sub">{ago(ts)} · report</div>'
     det.append(f'<p><b>Implementation.</b> {e(catalogue.STATUS_TEXT[t["status"]])}'+(f' — {md(t["status_note"])}' if t.get('status_note') else '')+'</p>')
@@ -288,7 +288,7 @@ regenerate: <code>python3 tests/common/control_center.py</code></div>
                  f'{bar(counts,len(tests))}<div class="sub">{len(tests)} tests: {e(summary_text(counts))}</div>')
         for note in tab.get('notes',[]):
             p.append(f'<div class="note">{e(re.sub(r"\[([^]]+)\]\([^)]+\)",r"\1",note).replace("**","").replace("`",""))}</div>')
-        for lv,name in (('L0','L0 · logic, no model'),('D','D · averaged model, design: fast evaluation of ideas, INFO only, never a verdict (ADR 0004)'),('L1','L1 · on the switched model'),('L2','L2 · on the board (bench)')):
+        for lv,name in (('L0','L0 · SPOC bench: real chip, no power stage'),('L1','L1 · simulation: average model, switched model'),('L2','L2 · powered converter on an automated power bench')):
             rows=[t for t in tests if t['level']==lv]
             if not rows:continue
             hw=tab['id']=='model'

@@ -27,7 +27,7 @@ STATUSES=('implemented','partial','planned','blocked')
 TIERS=('build-only','per-PR','nightly','supervised')
 DEPTHS=('effect','signal','accuracy')
 STATUS_TEXT={'implemented':'Implemented','partial':'Partly implemented','planned':'Planned','blocked':'Blocked'}
-ID=re.compile(r'^(L[012]|D)-[A-Z]{3}-\d\d$')  # L2: on the board (bench); D: averaged-model design tests (ADR 0004)
+ID=re.compile(r'^L[012]-[A-Z]{3}-\d\d$')  # named by test level: L0 SPOC bench, L1 simulation, L2 powered bench (GLOSSARY.md)
 
 
 def load():
