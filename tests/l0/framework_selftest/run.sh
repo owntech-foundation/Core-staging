@@ -85,4 +85,32 @@ else
     line L0-FWK-05 FAIL "a campaign stops after a failed or blocked L0-CAL" "later tests not run and listed in the record" "$bad"
     rc=1
 fi
+# L0-FWK-06: a test ID is named by its test level (L0, L1, L2): another prefix fails the catalogue check.
+work=$(mktemp -d)
+mkdir -p "$work/tests"
+cp -r "$repo/tests/common" "$work/tests/"
+bad=
+idrule() {  # <expected: ok|refused> <ID> <level>
+    python3 - "$repo/tests/catalogue.json" "$work/tests/catalogue.json" "$2" "$3" <<'PY'
+import json, sys
+cat = json.load(open(sys.argv[1]))
+row = dict(cat['tests'][0], id=sys.argv[3], level=sys.argv[4])
+row.pop('known_failure', None)
+cat['tests'].append(row)
+json.dump(cat, open(sys.argv[2], 'w'))
+PY
+    if python3 "$work/tests/common/catalogue.py" >"$work/log" 2>&1; then got=ok; else got=refused; fi
+    [ "$got" = "$1" ] || bad="$bad $2: $got;"
+}
+idrule ok L1-FWK-90 L1
+idrule ok L2-FWK-91 L2
+idrule refused D-FWK-92 D
+idrule refused L3-FWK-93 L3
+rm -rf "$work"
+if [ -z "$bad" ]; then
+    line L0-FWK-06 PASS "test IDs are named by their level" "L1-, L2- accepted; D-, L3- refused" "as expected"
+else
+    line L0-FWK-06 FAIL "test IDs are named by their level" "L1-, L2- accepted; D-, L3- refused" "$bad"
+    rc=1
+fi
 exit $rc
