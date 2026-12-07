@@ -72,6 +72,7 @@ object_code() {
         target_data_pins) echo PAD-00 ;;
         target_safety_report) echo SAF-00 ;;
         target_hrtim_reinit) echo HRI-00 ;;
+        target_interdep) echo IDP-00 ;;
         target_pwm) echo PWM-00 ;;
         target_metadata_nvs) echo NVS-00 ;;
         target_task_data) echo TKD-00 ;;
