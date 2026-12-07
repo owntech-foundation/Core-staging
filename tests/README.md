@@ -51,6 +51,7 @@ Each campaign writes `tests/out/<date>_<sha>_<time>_<id>/` with one log per test
 | [`l0/target_metadata_nvs/`](l0/target_metadata_nvs/README.md) | L0-NVS: the MetaData / NVS module of the API regression suite: the 15 `spin.metaData` calls and the NVS store/retrieve paths across ST-Link resets and reflashes; backs the CUT's NVS up and writes it back (Core-staging#42). Nightly tier (`--nightly`) |
 | [`l0/target_task_data/`](l0/target_task_data/README.md) | L0-TKD: the Task and Data module of the API regression suite: every `task` and `spin.data` call at effect depth on the chip; folds in L0-CTK, L0-ADD, L0-PAD and L0-TIM (Core-staging#39) |
 | [`l0/target_hrtim_reinit/`](l0/target_hrtim_reinit/README.md) | L0-HRI: an up-down HRTIM unit initialised again keeps its period and switching frequency (Core#172) |
+| [`l0/target_interdep/`](l0/target_interdep/README.md) | L0-IDP: first L0 interdependency test: `spin.pwm.setFrequency()` while a critical task with data dispatch runs, task period and conversions per run before and after, on the chip; characterization of today's behaviour for #101 (Core-staging#100) |
 | [`l0/spoc_cal/`](l0/spoc_cal/README.md) | L0-CAL: SPOC bench calibration (trim, cable check, gain and skew record) on the SPOC bench with the MHO984 |
 | [`runner/`](runner/README.md) | The self-hosted runner that runs campaigns on the SPOC bench for pull requests: setup, hook, udev rules |
 | [`catalogue.json`](catalogue.json) | Every test, defined once |
