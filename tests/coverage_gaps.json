@@ -6,6 +6,7 @@
   "safety-graduation": "Safety API: gap pending the Safety API graduation; Core2's redesigned API brings its own tests, no tests against the old API (#35)",
   "ownverter-only": "Ownverter-only call: build-only on the bare CUT (#35)",
   "power-stage": "Needs a power stage: supervised only (#35)",
+  "no-injection-path": "Sensor pin that neither the CUT DAC (through MUX ch1-ch2, TP1-TP3) nor the MUX injector reaches on the SPOC: its read path is not injected (#109)",
   "driver-unwrapped": "Public driver call with no HAL wrapper: covered by no API test; whether it becomes private goes to the revision roadmap (#35)"
  },
  "module_tickets": {
@@ -30,14 +31,9 @@
  },
  "calls": {
   "shield.power.setSlopeCompensation": {"reason": "module", "target_tier": "nightly", "method": "on-chip"},
-  "shield.sensors.getRawValues": {"reason": "module", "target_tier": "per-PR", "method": "loopback"},
-  "shield.sensors.getValues": {"reason": "module", "target_tier": "per-PR", "method": "loopback"},
-  "shield.sensors.peekLatestValue": {"reason": "module", "target_tier": "per-PR", "method": "loopback"},
-  "shield.sensors.getLatestValue": {"reason": "module", "target_tier": "per-PR", "method": "loopback"},
   "shield.sensors.setOwnverterTempMeas": {"reason": "ownverter-only", "target_tier": "build-only", "method": "build-only"},
   "shield.sensors.enableDefaultOwnverterSensors": {"reason": "ownverter-only", "target_tier": "build-only", "method": "build-only"},
   "shield.sensors.setTwistSensorsUserCalibrationFactors": {"reason": "power-stage", "target_tier": "supervised", "method": "power stage"},
-  "shield.sensors.triggerTwistTempMeas": {"reason": "module", "target_tier": "nightly", "method": "scope (MUX)"},
   "shield.ngnd.turnOn": {"reason": "module", "target_tier": "per-PR", "method": "scope (MUX)"},
   "shield.ngnd.turnOff": {"reason": "module", "target_tier": "per-PR", "method": "scope (MUX)"},
   "communication.can.getCanNodeAddr": {"reason": "second-spin", "target_tier": "supervised", "method": "second Spin"},

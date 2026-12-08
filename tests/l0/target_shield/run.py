@@ -32,11 +32,12 @@ import target_harness as th  # noqa: E402
 
 ENV = 'SHD'
 MAGIC = 0x53484431  # "SHD1", tests/firmware/shield/main.cpp
-LAYOUT = 2
+LAYOUT = 3
 FIELDS = ['magic', 'layout', 'sensor_count', 'has_ngnd', 'step'] + [f'arg{i}' for i in range(5)] + ['req_seq', 'ack_seq'] + \
-    [f'ret{i}' for i in range(5)] + [f'name{i}' for i in range(6)]
+    [f'ret{i}' for i in range(5)] + [f'name{i}' for i in range(6)] + ['x0', 'x1']
 STEP = dict(POWER_INIT_BUCK=1, POWER_START=2, POWER_STOP=3, SENSOR=4, NGND=5, POWER_DUTY=6, SET_LINEAR=7, CONVERT=8,
-            PARAMS=9, SET_NTC=10, DEFAULT_SENSORS=11, DATA_START=12, NAME=13, POWER_CALL=14)
+            PARAMS=9, SET_NTC=10, DEFAULT_SENSORS=11, DATA_START=12, NAME=13, POWER_CALL=14, DAC=15, READ=16,
+            TRIGGER_TEMP=17, ADC_CONFIG=18)
 BOOT_TIMEOUT_S = 30.0
 DTS = os.path.join(th.REPO, '.pio', 'build', ENV, 'zephyr', 'zephyr.dts')
 CMAKE_CACHE = os.path.join(th.REPO, '.pio', 'build', ENV, 'CMakeCache.txt')
@@ -282,7 +283,8 @@ def criteria(ov):
             ('L0-SHD-18', 'capacitor switch: connect / disconnect on the declared pin'),
             ('L0-SHD-19', 'driver switch: connect / disconnect on the declared pin'),
             ('L0-SHD-20', 'initBoost / initMode / initBuck: switch convention'),
-            ('L0-SHD-21', 'setDeadTime: dead-time register')]
+            ('L0-SHD-21', 'setDeadTime: dead-time register'),
+            ('L0-SHD-22', 'injected reads: getRawValues / getValues / peekLatestValue / getLatestValue')]
     return ids
 
 
@@ -872,6 +874,121 @@ def check_power(r, tgt, probes):
            f'DT{u}R {dt:#x}: DTPRSC {prsc}, rising {rise}, falling {fall}')
 
 
+# ------------------------------------------------------------------------------------ injected reads (#109)
+
+INJECT_DAC_PIN = 'PA4'  # CUT DAC1 channel 1 (DacHAL.h); routed to MUX ch1, joined to ch2 by the TP1-TP3 wire
+DAC_CODES = (1024, 3072)  # 0.512 V and 1.536 V: DAC and ADC share the 2.048 V VREFBUF, so code in = code out
+INJ_TOL_V, INJ_TOL_REL = 0.030, 0.03  # L0-DAC / L0-IOM tolerance (DAC buffer offset), here through two MUX switches
+SETTLE_INJ_S = 0.1
+INJ_DECIM = 10
+SOFT_ADCS = {3, 4}
+  # enableDefaultSensors: ADC_3..ADC_5 software-triggered (triggerTwistTempMeas)
+
+
+def inj_tol(code):
+    return (INJ_TOL_V + INJ_TOL_REL * code / 4096 * 2.048) / 2.048 * 4096
+
+
+def read_path(tgt, index, path, adc):
+    if adc in SOFT_ADCS:
+        for _ in range(4):
+            tgt.step('TRIGGER_TEMP', index)
+            time.sleep(0.01)
+    return tgt.step('READ', index, path)
+
+
+def inject_one(r, tgt, mux, sn, index, adc, pin):
+    """@return (bad, got) for one sensor: DAC codes injected on its pin, read through the four read paths."""
+    mcu = SPIN_TO_MCU[pin]
+    mux.route_many({'ch1': INJECT_DAC_PIN, 'ch2': mcu})
+    bad, got = [], []
+    for code in DAC_CODES:
+        tgt.step('DAC', 1, code)
+        time.sleep(SETTLE_INJ_S)
+        read_path(tgt, index, 0, adc)  # drop what was acquired before the new level
+        time.sleep(SETTLE_INJ_S)
+        raw = read_path(tgt, index, 0, adc)
+        n, mean = raw['ret0'], bits_f32(raw['ret1'])
+        time.sleep(SETTLE_INJ_S)
+        vals = read_path(tgt, index, 1, adc)
+        nv, vmean = vals['ret0'], bits_f32(vals['ret2'])
+        lat = read_path(tgt, index, 2, adc)
+        peek, latest, valid = bits_f32(lat['ret3']), bits_f32(lat['ret4']), lat['x1']
+        tol = inj_tol(code)
+        got.append(f'{code}: raw {mean:.1f} (n {n}), values {vmean:.4g} (n {nv}), peek {peek:.4g}, latest '
+                   f'{latest:.4g} (valid {valid})')
+        if n == 0 or abs(mean - code) > tol:
+            bad.append(f'{code}: getRawValues mean {mean:.1f} (n {n})')
+        if nv == 0:
+            bad.append(f'{code}: getValues returned nothing')
+        if valid != 0:
+            bad.append(f'{code}: getLatestValue dataValid {valid}')
+        if sn['conv'] == 'LINEAR':
+            g, o = f32(sn['gain']), f32(sn['offset'])
+            lo_, hi_ = sorted(((code - tol) * g + o, (code + tol) * g + o))
+        else:
+            lo_, hi_ = sorted(ntc_celsius(c, sn['r0'], sn['b'], sn['rdiv'], sn['t0']) for c in (code - tol, code + tol))
+        for label, v in (('getValues', vmean), ('peekLatestValue', peek), ('getLatestValue', latest)):
+            if (label != 'getValues' or nv) and not lo_ <= v <= hi_:
+                bad.append(f'{code}: {label} {v:.4g}')
+    mux.disable_all()
+    return bad, got
+
+
+def check_injection(r, tgt, mux, values):
+    """L0-SHD-22: a DAC voltage injected on each sensor's pin comes back through the four read paths. One sensor
+    per ADC per boot: through the MUX path a multi-channel sequence does not settle (README)."""
+    from mux_controller import PIN_TO_ROUTE  # the CUT pins the MUX reaches
+    legs = r.ov['legs']
+    groups = {}  # boot k: {ADC: sensor}, the k-th sensor of each ADC
+    for k, sn in enumerate(r.ov['sensors']):
+        adc = ADC.get(sn['default_adc'])
+        if adc is None:
+            th.line(f'L0-SHD-22.{k + 1:02d}', 'INFO', f'[{r.tag}] injected reads of {sn["name"]}', 'a default ADC',
+                    'no default-adc: not read (its pin is read through the Spin API by L0-TKD)')
+            continue
+        slot = sum(1 for g in groups.values() if adc in g)
+        groups.setdefault(slot, {})[adc] = (k, sn)
+    for slot in sorted(groups):
+        th.openocd('reset run', check=False)
+        if tgt.wait_boot() is None:
+            for adc, (k, sn) in groups[slot].items():
+                r.line(f'L0-SHD-22.{k + 1:02d}', False, f'injected reads of {sn["name"]}', '', 'no boot')
+            continue
+        pcall(tgt, 'INIT_BUCK', len(legs))  # the legs' ADC triggers: ADC_1, ADC_2 on TRIG_PWM
+        for j in range(len(legs)):
+            pcall(tgt, 'SET_DUTY', j, fbits(0.5))
+            # One channel on ADC_1 and one on ADC_2, both triggered every PWM period (200 kHz), keep the CUT in the
+            # DMA interrupt (measured 2026-12-08: dma_stm32_is_ht_active); one trigger in INJ_DECIM leaves it time.
+            pcall(tgt, 'SET_ADC_DECIM', j, INJ_DECIM)
+            tgt.step('POWER_START', j)
+        for adc in groups[slot]:  # as enableDefaultSensors(): ADC_1/2 on the PWM, one channel per trigger
+            tgt.step('ADC_CONFIG', adc, 0 if adc in SOFT_ADCS else 1)
+        rcs = {adc: s32(tgt.step('SENSOR', values[sn['name']], adc, RAW)['ret0'])
+               for adc, (k, sn) in groups[slot].items()}
+        rc = s32(tgt.step('DATA_START')['ret0'])
+        for adc, (k, sn) in sorted(groups[slot].items()):
+            ch = next(c for c in sn['chans'] if c['adc'] == adc)
+            pin = ch['pin']
+            text = (f'{sn["name"]} (pin {pin}, {SPIN_TO_MCU[pin]}, ADC{adc} alone): {INJECT_DAC_PIN} DAC through MUX '
+                    'ch1-ch2, read by getRawValues / getValues / peekLatestValue / getLatestValue')
+            exp_txt = (f'raw mean = DAC code ±({INJ_TOL_V * 1000:.0f} mV + {INJ_TOL_REL:.0%}) at '
+                       f'{", ".join(map(str, DAC_CODES))}; values within that band converted with the overlay\'s '
+                       'parameters; dataValid DATA_IS_OK')
+            if SPIN_TO_MCU[pin] not in PIN_TO_ROUTE:
+                th.line(f'L0-SHD-22.{k + 1:02d}', 'INFO', f'[{r.tag}] {text}', 'an injection path',
+                        'no-injection-path: the MUX does not reach this pin')
+                continue
+            bad, got = inject_one(r, tgt, mux, sn, values[sn['name']], adc, pin)
+            if rcs[adc] != 0 or rc != 0:
+                bad.insert(0, f'enableSensor {rcs[adc]}, start() {rc}')
+            r.line(f'L0-SHD-22.{k + 1:02d}', not bad, text, exp_txt,
+                   ('; '.join(bad) + ' | ' if bad else 'as expected: ') + '; '.join(got))
+        tgt.step('DAC', 1, 0)
+        for j in range(len(legs)):
+            tgt.step('POWER_STOP', j)
+
+
 def check_ngnd(r, tgt, rep):
     if not r.ov['ngnd'] and not rep['has_ngnd']:
         r.line('L0-SHD-07', True, 'shield.ngnd turnOn / turnOff on the declared pin',
@@ -925,6 +1042,7 @@ def main():
             check_mapping(r, tgt, 'a', 1)  # one boot each: enabling twice would enable every sensor twice
             check_mapping(r, tgt, 'b', 0)
             check_power(r, tgt, probes)  # a fresh boot again: every shield.power call
+            check_injection(r, tgt, mux, values)  # and again: DAC through the MUX, then the MUX off
         finally:
             th.openocd('reset run', check=False)  # leave the CUT with no output running
             scope.display_only(1, 2, 3, 4)

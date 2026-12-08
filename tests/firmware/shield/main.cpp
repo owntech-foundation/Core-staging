@@ -27,7 +27,15 @@
  *  - DATA_START (12): spin.data.start(), its return code into ret0;
  *  - NAME (13, arg0 = sensor_t value): the sensor's name into name[], nothing called;
  *  - POWER_CALL (14, arg0 = call, arg1 = leg index, arg2..arg4 = arguments, float bits for a float): one
- *    shield.power call (enum power_call_t below); a getter's result into ret0 (float bits for a float).
+ *    shield.power call (enum power_call_t below); a getter's result into ret0 (float bits for a float);
+ *  - DAC (15, arg0 = DAC 1 or 2, arg1 = 12-bit code): spin.dac.initConstValue (first time) + setConstValue on
+ *    channel 1 (DAC1 drives PA4);
+ *  - READ (16, arg0 = sensor, arg1 = path): 0 getRawValues (count into ret0, mean raw into ret1, float bits);
+ *    1 getValues (count into ret0, mean value into ret2); 2 peekLatestValue into ret3, getLatestValue into ret4 and
+ *    its dataValid into x[1];
+ *  - TRIGGER_TEMP (17, arg0 = sensor): triggerTwistTempMeas (software-triggered ADCs);
+ *  - ADC_CONFIG (18, arg0 = adc_t, arg1 = 1 PWM trigger and discontinuous mode 1, 0 software trigger): what
+ *    enableDefaultSensors() sets, for a sensor enabled alone.
  * The firmware judges nothing: the host reads the pins, the HRTIM registers and the scope, and computes every
  * expected value from the compiled devicetree.
  * Only on a bare Spin such as the SPOC CUT: it starts the legs' PWM outputs and drives the driver pins.
@@ -42,7 +50,7 @@
 #include "TaskAPI.h"
 
 static constexpr uint32_t REPORT_MAGIC = 0x53484431U; /* "SHD1" */
-static constexpr uint32_t REPORT_LAYOUT = 2U;
+static constexpr uint32_t REPORT_LAYOUT = 3U;
 static constexpr uint32_t NAME_WORDS = 6U;
 
 enum step_t : uint32_t {
@@ -60,6 +68,10 @@ enum step_t : uint32_t {
 	STEP_DATA_START = 12,
 	STEP_NAME = 13,
 	STEP_POWER_CALL = 14,
+	STEP_DAC = 15,
+	STEP_READ = 16,
+	STEP_TRIGGER_TEMP = 17,
+	STEP_ADC_CONFIG = 18,
 };
 
 enum power_call_t : uint32_t {
@@ -92,6 +104,7 @@ struct shd_report_t {
 	uint32_t ack_seq;      /* firmware: req_seq once the step ran */
 	uint32_t ret[5];       /* firmware: see the steps above (ret3 = retrieveStoredConversionType for SENSOR) */
 	uint32_t name[NAME_WORDS]; /* firmware: sensor name, NUL padded */
+	uint32_t x[2];             /* firmware: READ extra (x[1] = getLatestValue dataValid) */
 };
 
 __attribute__((used)) volatile shd_report_t g_shd_report;
@@ -252,6 +265,62 @@ static void run_step(uint32_t step)
 	case STEP_POWER_CALL:
 		power_call(g_shd_report.arg[0]);
 		break;
+	case STEP_DAC: {
+		static bool dac_init[3];
+		uint32_t dac = g_shd_report.arg[0];
+		if (dac >= 1U && dac <= 2U) {
+			if (!dac_init[dac]) {
+				spin.dac.initConstValue(static_cast<uint8_t>(dac));
+				dac_init[dac] = true;
+			}
+			spin.dac.setConstValue(static_cast<uint8_t>(dac), 1, g_shd_report.arg[1]);
+		}
+		break;
+	}
+	case STEP_READ: {
+		/* arg1 = path: 0 getRawValues, 1 getValues, 2 peekLatestValue + getLatestValue (one path per step: the
+		 * first two return what was acquired since the last fetch). */
+		sensor_t sensor = static_cast<sensor_t>(g_shd_report.arg[0]);
+		uint32_t n = 0;
+		if (g_shd_report.arg[1] == 0U) {
+			uint16_t *raw = shield.sensors.getRawValues(sensor, n);
+			float32_t mean = 0.0f;
+			for (uint32_t i = 0; i < n; i++) {
+				mean += raw[i];
+			}
+			g_shd_report.ret[0] = n;
+			g_shd_report.ret[1] = float_bits(n ? mean / n : -1.0f);
+		} else if (g_shd_report.arg[1] == 1U) {
+			float32_t *v = shield.sensors.getValues(sensor, n);
+			float32_t mean = 0.0f;
+			for (uint32_t i = 0; i < n; i++) {
+				mean += v[i];
+			}
+			g_shd_report.ret[0] = n;
+			g_shd_report.ret[2] = float_bits(n ? mean / n : -1.0f);
+		} else {
+			g_shd_report.ret[3] = float_bits(shield.sensors.peekLatestValue(sensor));
+			uint8_t valid = 0xFF;
+			g_shd_report.ret[4] = float_bits(shield.sensors.getLatestValue(sensor, &valid));
+			g_shd_report.x[1] = valid;
+		}
+		break;
+	}
+	case STEP_TRIGGER_TEMP:
+#ifdef CONFIG_SHIELD_TWIST
+		shield.sensors.triggerTwistTempMeas(static_cast<sensor_t>(g_shd_report.arg[0]));
+#endif
+		break;
+	case STEP_ADC_CONFIG: {
+		adc_t adc = static_cast<adc_t>(g_shd_report.arg[0]);
+		if (g_shd_report.arg[1] == 1U) {
+			spin.data.configureTriggerSource(adc, TRIG_PWM);
+			spin.data.configureDiscontinuousMode(adc, 1);
+		} else {
+			spin.data.configureTriggerSource(adc, TRIG_SOFTWARE);
+		}
+		break;
+	}
 	case STEP_NAME:
 		write_name(g_shd_report.arg[0]);
 		break;
