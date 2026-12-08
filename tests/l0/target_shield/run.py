@@ -18,6 +18,7 @@
 ##
 ## Steps: boot (nothing driven), initBuck(ALL), setDutyCycle(ALL, 0.5), then per leg start / stop; every sensor
 ## enabled and one raw value converted; the NGND switch when the overlay declares one.
+import math
 import os
 import struct
 import sys
@@ -31,10 +32,11 @@ import target_harness as th  # noqa: E402
 
 ENV = 'SHD'
 MAGIC = 0x53484431  # "SHD1", tests/firmware/shield/main.cpp
-LAYOUT = 1
-FIELDS = ['magic', 'layout', 'sensor_count', 'has_ngnd', 'step', 'arg0', 'arg1', 'arg2', 'req_seq', 'ack_seq'] + \
+LAYOUT = 2
+FIELDS = ['magic', 'layout', 'sensor_count', 'has_ngnd', 'step'] + [f'arg{i}' for i in range(5)] + ['req_seq', 'ack_seq'] + \
     [f'ret{i}' for i in range(5)] + [f'name{i}' for i in range(6)]
-STEP = dict(POWER_INIT_BUCK=1, POWER_START=2, POWER_STOP=3, SENSOR=4, NGND=5, POWER_DUTY=6)
+STEP = dict(POWER_INIT_BUCK=1, POWER_START=2, POWER_STOP=3, SENSOR=4, NGND=5, POWER_DUTY=6, SET_LINEAR=7, CONVERT=8,
+            PARAMS=9, SET_NTC=10, DEFAULT_SENSORS=11, DATA_START=12, NAME=13)
 BOOT_TIMEOUT_S = 30.0
 DTS = os.path.join(th.REPO, '.pio', 'build', ENV, 'zephyr', 'zephyr.dts')
 CMAKE_CACHE = os.path.join(th.REPO, '.pio', 'build', ENV, 'CMakeCache.txt')
@@ -64,6 +66,22 @@ def oen_bit(out):
 PROBE_CH = {'PA9': 2, 'PB12': 3}  # tests/common/spoc/probes.py
 ADC = {'ADC_1': 1, 'ADC_2': 2, 'ADC_3': 3, 'ADC_4': 4, 'ADC_5': 5}
 RAW = 1234  # not a power of two: a shifted or truncated raw value shows
+RAWS = {'LINEAR': (100, RAW, 4000), 'THERMISTANCE': (1000, 2048, 3000)}
+# User override (L0-SHD-10): values no overlay uses, exact in float32.
+OVERRIDE = {'LINEAR': (0.25, 3.5), 'THERMISTANCE': (4700.0, 3435.0, 4700.0, 300.0)}
+PARAMS = {'LINEAR': ('gain', 'offset'), 'THERMISTANCE': ('r0', 'b', 'rdiv', 't0')}
+CONV_TYPE = {'LINEAR': 0, 'THERMISTANCE': 1}  # conversion_type_t (data_conversion.h)
+TOL_NTC_C = 0.01
+# STM32G474RE: ADC regular inputs on GPIO pins, {MCU pin: {ADC: channel}} (DS12288; the table of L0-PAD).
+MCU_ADC = {
+    'PA0': {1: 1, 2: 1}, 'PA1': {1: 2, 2: 2}, 'PA2': {1: 3}, 'PA3': {1: 4}, 'PA4': {2: 17}, 'PA5': {2: 13},
+    'PA6': {2: 3}, 'PA7': {2: 4}, 'PA8': {5: 1}, 'PA9': {5: 2}, 'PB0': {1: 15, 3: 12}, 'PB1': {1: 12, 3: 1},
+    'PB2': {2: 12}, 'PB11': {1: 14, 2: 14}, 'PB12': {1: 11, 4: 3}, 'PB13': {3: 5}, 'PB14': {1: 5, 4: 4},
+    'PB15': {2: 15, 4: 5}, 'PC0': {1: 6, 2: 6}, 'PC1': {1: 7, 2: 7}, 'PC2': {1: 8, 2: 8}, 'PC3': {1: 9, 2: 9},
+    'PC4': {2: 5}, 'PC5': {2: 11}}
+# RM0440 ADC registers: SQR1 (L[3:0], SQ1..SQ4 at bits 6, 12, 18, 24) and SQR2 (SQ5..SQ9 at bits 0, 6, ...).
+ADC_BASE = {1: 0x50000000, 2: 0x50000100, 3: 0x50000400, 4: 0x50000500, 5: 0x50000600}
+SQR1 = 0x30
 TOL_FREQ = 0.005
 DUTY = 0.5
 
@@ -133,9 +151,11 @@ def overlay():
         default_adc = n.props['default-adc'].to_string() if 'default-adc' in n.props else 'UNKNOWN_ADC'
         adc = ADC.get(default_adc) or (chans[0]['adc'] if chans else 0)
         sensors.append({'name': n.props['sensor-name'].to_string(), 'adc': adc, 'default_adc': default_adc,
+                        'order': n.props['default-order'].to_num() if 'default-order' in n.props else 255,
                         'conv': n.props['sensor-conv-type'].to_string(),
                         'gain': f(n, 'default-gain', 0.0), 'offset': f(n, 'default-offset', 0.0),
-                        'chans': chans})
+                        'r0': f(n, 'default-r0', 0.0), 'b': f(n, 'default-b', 0.0),
+                        'rdiv': f(n, 'default-rdiv', 0.0), 't0': f(n, 'default-t0', 0.0), 'chans': chans})
     return {'frequency': shield.props['default-frequency'].to_num(), 'legs': legs, 'sensors': sensors,
             'ngnd': dt.has_node('/ngnd-switch')}
 
@@ -160,13 +180,14 @@ class Target:
             rep = self.read()
             if rep and rep['magic'] == MAGIC and rep['layout'] == LAYOUT and rep['req_seq'] == 0 and \
                     rep['ack_seq'] == 0:
+                self.seq = 0
                 return rep
             time.sleep(0.5)
         return None
 
     def step(self, name, *args, timeout=3.0):
         self.seq += 1
-        args = list(args) + [0] * (3 - len(args))
+        args = list(args) + [0] * (5 - len(args))
         th.write_words([(self.addr + 4 * FIELDS.index('step'), STEP[name])] +
                        [(self.addr + 4 * FIELDS.index(f'arg{i}'), a) for i, a in enumerate(args)] +
                        [(self.addr + 4 * FIELDS.index('req_seq'), self.seq)])
@@ -231,12 +252,19 @@ def criteria(ov):
                 (f'L0-SHD-04.{s}', f'start({lg["name"]}): driver pin high, its outputs on, at the overlay frequency'),
                 (f'L0-SHD-05.{s}', f'stop({lg["name"]}): driver pin low, its outputs off')]
     for k, sn in enumerate(ov['sensors'] if ov else []):
-        ids += [(f'L0-SHD-06.{k + 1:02d}', f'enableSensor + convertRawValue({sn["name"]})')]
+        ids += [(f'L0-SHD-06.{k + 1:02d}', f'enableSensor({sn["name"]}), parameters and conversions')]
+    for k, sn in enumerate(ov['sensors'] if ov else []):
+        ids += [(f'L0-SHD-10.{k + 1:02d}', f'setConversionParameters*({sn["name"]}): read back and used')]
+    if ov:
+        ids += [('L0-SHD-09.a', 'enableDefaultTwistSensors() + spin.data.start(): ADC sequences'),
+                ('L0-SHD-09.b', 'enableDefaultSensors() + spin.data.start(): ADC sequences')]
     if not ov:  # not built yet: one line per criterion, without its legs and sensors
         ids += [('L0-SHD-03', 'initBuck(ALL): each leg\'s pins configured, outputs off'),
                 ('L0-SHD-04', 'start(leg): driver pin high, its outputs on, at the overlay frequency'),
                 ('L0-SHD-05', 'stop(leg): driver pin low, its outputs off'),
-                ('L0-SHD-06', 'enableSensor + convertRawValue of each sensor, with the overlay\'s parameters')]
+                ('L0-SHD-06', 'enableSensor of each sensor; parameters and conversions are the overlay\'s'),
+                ('L0-SHD-09', 'enableDefault*Sensors() + spin.data.start(): ADC sequences'),
+                ('L0-SHD-10', 'setConversionParameters* of each sensor: read back and used')]
     ids += [('L0-SHD-07', 'shield.ngnd turnOn / turnOff on the declared pin')]
     return ids
 
@@ -374,36 +402,170 @@ def check_legs(r, tgt, probes):
                ('; '.join(bad) or 'as expected') + (f' (OENR {oe:#05x})' if oe is not None else '') + flat)
 
 
-def check_sensors(r, tgt, count):
+def ntc_celsius(raw, r0, b, rdiv, t0):
+    """Beta model of an NTC in a divider (the thermistor's datasheet equation; the same as L0-TKD): V = raw / 4096 x
+    2.048 V (Spin ADC reference, VREFBUF), R = rdiv V / (3.3 V - V), 1/T = 1/T0 + ln(R/R0)/B."""
+    v = raw / 4096.0 * 2.048
+    r = rdiv * v / (3.3 - v)
+    return 1.0 / (1.0 / t0 + math.log(r / r0) / b) - 273.15
+
+
+def expected_value(conv, params, raw):
+    if conv == 'LINEAR':
+        g, o = (f32(x) for x in params)
+        return f32(f32(raw * g) + o)
+    return ntc_celsius(raw, *params)
+
+
+def value_ok(conv, value, exp):
+    if conv == 'LINEAR':
+        return abs(value - exp) <= 1e-5 * max(1.0, abs(exp))
+    return abs(value - exp) <= TOL_NTC_C
+
+
+def sensor_values(tgt, count):
+    """{sensor name: sensor_t value}: the firmware names each value it is given (NAME step, nothing called)."""
+    found = {}
+    for v in range(1, count + 1):
+        rp = tgt.step('NAME', v)
+        name = b''.join(struct.pack('<I', rp[f'name{i}']) for i in range(6)).split(b'\0')[0].decode()
+        found[name] = v
+    return found
+
+
+def convert_all(tgt, index, conv, params):
+    """[(raw, value, expected)] at each raw value of RAWS[conv]."""
+    res = []
+    for raw in RAWS[conv]:
+        rp = tgt.step('CONVERT', index, raw)
+        res.append((raw, bits_f32(rp['ret0']), expected_value(conv, params, raw)))
+    return res
+
+
+def text_values(conv, res):
+    fmt = '{:.6g}' if conv == 'LINEAR' else '{:.3f} °C'
+    return ', '.join(f'{raw} -> {fmt.format(v)}' for raw, v, _ in res)
+
+
+def check_sensors(r, tgt, values):
+    """L0-SHD-06: every sensor enabled on its ADC; parameters in use and conversions are the overlay's."""
     for k, sn in enumerate(r.ov['sensors']):
         cid = f'L0-SHD-06.{k + 1:02d}'
-        # Find the sensor_t value of this name: the firmware names each value it is given.
-        rep, index = None, None
-        for v in range(1, count + 1):
-            rp = tgt.step('SENSOR', v, sn['adc'], RAW)
-            name = b''.join(struct.pack('<I', rp[f'name{i}']) for i in range(6)).split(b'\0')[0].decode()
-            if name == sn['name']:
-                rep, index = rp, v
-                break
-        if rep is None:
-            r.line(cid, False, f'enableSensor + convertRawValue({sn["name"]})', 'the firmware knows the sensor',
-                   f'no sensor_t value of 1..{count} is named {sn["name"]}')
+        conv = sn['conv']
+        names = PARAMS[conv]
+        text = f'enableSensor({sn["name"]}, ADC_{sn["adc"]}), parameters and convertRawValue with the overlay\'s'
+        index = values.get(sn['name'])
+        if index is None:
+            r.line(cid, False, text, 'the firmware knows the sensor', f'no sensor_t value is named {sn["name"]}')
             continue
-        rc, ctype, value = s32(rep['ret0']), s32(rep['ret3']), bits_f32(rep['ret4'])
-        text = f'enableSensor({sn["name"]}, ADC_{sn["adc"]}) + convertRawValue({RAW})'
-        if sn['conv'] != 'LINEAR':
-            r.line(cid, True, text, 'recorded (the NTC conversion is judged in #108)',
-                   f'rc {rc}, conversion type {ctype}, {RAW} -> {value:.6g}', verdict='INFO')
+        rc = s32(tgt.step('SENSOR', index, sn['adc'], RAW)['ret0'])
+        p = tgt.step('PARAMS', index)
+        ctype = s32(p['ret4'])
+        got = [bits_f32(p[f'ret{i}']) for i in range(len(names))]
+        want = [f32(sn[n]) for n in names]
+        res = convert_all(tgt, index, conv, want)
+        bad = []
+        if rc != 0:
+            bad.append(f'enableSensor returned {rc}')
+        if ctype != CONV_TYPE[conv]:
+            bad.append(f'conversion type {ctype}')
+        if got != want:
+            bad.append('parameters in use ' + ', '.join(f'{n} {g:.6g}' for n, g in zip(names, got)) +
+                       ' differ from the overlay (NVS?)')
+        bad += [f'{raw} -> {v:.6g} where {e:.6g}' for raw, v, e in res if not value_ok(conv, v, e)]
+        r.line(cid, not bad, text,
+               f'rc 0; type {conv.lower()}; ' + ', '.join(f'{n} {w:.6g}' for n, w in zip(names, want)) +
+               ' (default-* of the overlay); ' +
+               ('raw x gain + offset (float32, rel. 1e-5)' if conv == 'LINEAR' else
+                f'Beta model, ±{TOL_NTC_C} °C') + ': ' +
+               ', '.join(f'{raw} -> {e:.6g}' for raw, _, e in res),
+               '; '.join(bad) or f'as expected: {text_values(conv, res)} (sensor_t {index})')
+
+
+def check_override(r, tgt, values):
+    """L0-SHD-10: setConversionParameters* override the overlay's values; retrieveStoredParameterValue returns
+    them; convertRawValue uses them."""
+    for k, sn in enumerate(r.ov['sensors']):
+        cid = f'L0-SHD-10.{k + 1:02d}'
+        conv, index = sn['conv'], values.get(sn['name'])
+        call = 'setConversionParametersLinear' if conv == 'LINEAR' else 'setConversionParametersNtcThermistor'
+        new = OVERRIDE[conv]
+        text = f'{call}({sn["name"]}, {", ".join(f"{x:g}" for x in new)}): read back and used'
+        if index is None:
+            r.line(cid, False, text, 'the firmware knows the sensor', f'no sensor_t value is named {sn["name"]}')
             continue
-        exp = f32(f32(RAW * f32(sn['gain'])) + f32(sn['offset']))
-        gain, offset = bits_f32(rep['ret1']), bits_f32(rep['ret2'])
-        ok = rc == 0 and ctype == 0 and abs(value - exp) <= 1e-5 * max(1.0, abs(exp))
-        why = '' if (gain, offset) == (f32(sn['gain']), f32(sn['offset'])) else \
-            f'; parameters in use gain {gain:.6g} offset {offset:.6g} differ from the overlay (NVS?)'
-        r.line(cid, ok, text + ' with the overlay\'s gain and offset',
-               f'rc 0, linear; {RAW} x {f32(sn["gain"]):.6g} + {f32(sn["offset"]):.6g} = {exp:.6g} '
-               f'(default-gain / default-offset of {sn["name"]})',
-               f'rc {rc}, type {ctype}, {value:.6g} (sensor_t {index}){why}')
+        bits = [struct.unpack('<I', struct.pack('<f', x))[0] for x in new]
+        tgt.step('SET_LINEAR' if conv == 'LINEAR' else 'SET_NTC', index, *bits)
+        p = tgt.step('PARAMS', index)
+        got = [bits_f32(p[f'ret{i}']) for i in range(len(new))]
+        res = convert_all(tgt, index, conv, new)
+        bad = []
+        if got != [f32(x) for x in new]:
+            bad.append('read back ' + ', '.join(f'{n} {g:.6g}' for n, g in zip(PARAMS[conv], got)))
+        bad += [f'{raw} -> {v:.6g} where {e:.6g}' for raw, v, e in res if not value_ok(conv, v, e)]
+        r.line(cid, not bad, text,
+               'retrieveStoredParameterValue: ' + ', '.join(f'{n} {x:g}' for n, x in zip(PARAMS[conv], new)) +
+               '; convertRawValue: ' + ', '.join(f'{raw} -> {e:.6g}' for raw, _, e in res),
+               '; '.join(bad) or f'as expected: {text_values(conv, res)}')
+
+
+def adc_sequences():
+    """{ADC: [channels in regular sequence order]} from SQR1 / SQR2 over SWD, or None."""
+    blocks = th.read_blocks([(ADC_BASE[a] + SQR1, 2) for a in ADC_BASE])
+    if blocks is None:
+        return None
+    seqs = {}
+    for a, (sqr1, sqr2) in zip(ADC_BASE, blocks):
+        n = (sqr1 & 0xF) + 1
+        chans = [(sqr1 >> (6 * (i + 1))) & 0x1F for i in range(4)] + [(sqr2 >> (6 * i)) & 0x1F for i in range(5)]
+        seqs[a] = chans[:n]
+    return seqs
+
+
+def expected_sequences(ov):
+    """{ADC: [(sensor, channel, Spin pin)]}: sensors with that default-adc, in default-order (shield-sensors binding:
+    the acquisition order; 255 = not ordered, not enabled by default)."""
+    exp = {}
+    for sn in sorted(ov['sensors'], key=lambda s: s['order']):
+        adc = ADC.get(sn['default_adc'])
+        if adc is None or sn['order'] == 255:
+            continue
+        ch = next((c for c in sn['chans'] if c['adc'] == adc), None)
+        exp.setdefault(adc, []).append((sn['name'], ch['channel'] if ch else None, ch['pin'] if ch else None))
+    return exp
+
+
+def check_mapping(r, tgt, sub, which):
+    """L0-SHD-09: after enableDefault*Sensors() and spin.data.start(), each ADC converts the overlay's default
+    sensors, in their order, on the channel of their declared pin (datasheet)."""
+    call = 'enableDefaultTwistSensors' if which == 1 else 'enableDefaultSensors'
+    cid, text = f'L0-SHD-09.{sub}', f'{call}() + spin.data.start(): each ADC converts the overlay\'s default sensors'
+    th.openocd('reset run', check=False)
+    if tgt.wait_boot() is None:
+        r.line(cid, False, text, '', 'firmware did not boot again')
+        return
+    tgt.step('DEFAULT_SENSORS', which)
+    rc = s32(tgt.step('DATA_START')['ret0'])
+    seqs = adc_sequences()
+    exp = expected_sequences(r.ov)
+    bad = [] if rc == 0 else [f'start() returned {rc}']
+    if seqs is None:
+        bad.append('SWD read failed')
+    else:
+        for adc, items in sorted(exp.items()):
+            want = [ch for _, ch, _ in items]
+            if seqs[adc][:len(want)] != want or len(seqs[adc]) != len(want):
+                bad.append(f'ADC{adc} sequence {seqs[adc]}')
+            for name, ch, pin in items:
+                ds = MCU_ADC.get(SPIN_TO_MCU.get(pin), {}).get(adc)
+                if ds != ch:
+                    bad.append(f'{name}: pin {pin} ({SPIN_TO_MCU.get(pin)}) is ADC{adc} channel {ds} in the '
+                               f'datasheet, the overlay says {ch}')
+    r.line(cid, not bad, text,
+           '; '.join(f'ADC{a} [' + ', '.join(f'{n} ch{c} pin {p}' for n, c, p in it) + ']'
+                     for a, it in sorted(exp.items())) + ' (default-adc, default-order, io-channels, spin-pin; '
+           'pin -> channel per DS12288)',
+           '; '.join(bad) or 'as expected: ' + ', '.join(f'ADC{a} {seqs[a]}' for a in sorted(exp)))
 
 
 def check_ngnd(r, tgt, rep):
@@ -451,8 +613,12 @@ def main():
         try:
             check_init(r, tgt)
             check_legs(r, tgt, Probes(scope))
-            check_sensors(r, tgt, rep['sensor_count'])
+            values = sensor_values(tgt, rep['sensor_count'])
+            check_sensors(r, tgt, values)
+            check_override(r, tgt, values)  # before spin.data.start(): Sensors.h forbids it after
             check_ngnd(r, tgt, rep)
+            check_mapping(r, tgt, 'a', 1)  # one boot each: enabling twice would enable every sensor twice
+            check_mapping(r, tgt, 'b', 0)
         finally:
             th.openocd('reset run', check=False)  # leave the CUT with no output running
             scope.display_only(1, 2, 3, 4)

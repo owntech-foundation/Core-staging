@@ -48,13 +48,17 @@ module runs (#110).
 | L0-SHD-03.a/.b | `initBuck(ALL)`, then `setDutyCycle(ALL, 0.5)` | driver and capacitor pins outputs at 0; PWM pins alternate; their HRTIM outputs off | `initBuck` |
 | L0-SHD-04.a/.b | `start(leg)` | driver pin at 1; the leg's HRTIM outputs on, the other leg's off; on a probe pin, `default-frequency` ±0.5 % | `start` |
 | L0-SHD-05.a/.b | `stop(leg)` | driver pin at 0; outputs off; probe flat | `stop` |
-| L0-SHD-06.01… | `enableSensor(name, ADC)` + `convertRawValue(name, 1234)`, every sensor | return code 0; linear: type linear and 1234 × `default-gain` + `default-offset` (float32); NTC: recorded | `enableSensor`, `convertRawValue`, `retrieveStoredConversionType` |
+| L0-SHD-06.01… | `enableSensor(name, ADC)`, then `retrieveStored*` and `convertRawValue` at three raw values, every sensor | return code 0; the overlay's conversion type and `default-*` values in use; linear: raw × `default-gain` + `default-offset` (float32); NTC: the Beta model with `default-r0/b/rdiv/t0` (±0.01 °C) | `enableSensor`, `convertRawValue`, `retrieveStoredConversionType`, `retrieveStoredParameterValue` |
+| L0-SHD-10.01… | `setConversionParametersLinear(0.25, 3.5)` / `setConversionParametersNtcThermistor(4700, 3435, 4700, 300)`, every sensor | read back by `retrieveStoredParameterValue`; used by `convertRawValue` (same formulas) | `setConversionParametersLinear`, `setConversionParametersNtcThermistor` |
 | L0-SHD-07 | `shield.ngnd` | INFO: Twist 1.4.2 declares no NGND switch (1.2.0 and 1.3.0 do: nightly, #111) | |
+| L0-SHD-09.a/.b | new boot; `enableDefaultTwistSensors()` (.a) or `enableDefaultSensors()` (.b), then `spin.data.start()` | each ADC's regular sequence (`SQR1`/`SQR2`) holds the channels of the sensors with that `default-adc`, in `default-order`; each channel is its `spin-pin`'s ADC channel in the datasheet | `enableDefaultTwistSensors`, `enableDefaultSensors` |
 | L0-SHD-08 | | INFO: module duration | |
 
 Expected values come from the compiled devicetree of the build (`.pio/build/SHD/zephyr/zephyr.dts`, read with Zephyr's
 `dtlib`), from the Spin pinout (the table of L0-PAD and L0-IOM), and from the STM32G474 datasheet (pin → HRTIM output,
-AF13) and RM0440 (`OENR` bits). Never from the driver's own arithmetic.
+AF13; pin → ADC channel, the table of L0-PAD), RM0440 (`OENR`, `SQR1`/`SQR2`) and the NTC's Beta model (the formula of
+L0-TKD). Never from the driver's own arithmetic. The overrides of L0-SHD-10 run before `spin.data.start()`, as
+`Sensors.h` requires; L0-SHD-09 needs a new boot per call, since enabling the sensors twice would list them twice.
 
 The sensor's ADC is its `default-adc`, or the ADC of its first channel when the overlay sets none (ANALOG_COMM). If NVS
 holds calibration for a sensor's channel, the API uses it instead of the overlay's values: the result line then gives
@@ -62,7 +66,7 @@ the parameters in use.
 
 ## Next tickets
 
-`shield.power` in full (#107), sensor conversion, NTC and pin mapping (#108), injected reads (#109), Ownverter 1.1.0
+`shield.power` in full (#107), injected reads (#109: `getRawValues`, `getValues`, `peekLatestValue`, `getLatestValue`), Ownverter 1.1.0
 per-PR (#110), every overlay nightly (#111). The research inventory of #99 found that `disconnectDriver()` sets the
 driver pin instead of clearing it: #107 will check it.
 
