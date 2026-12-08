@@ -26,7 +26,7 @@ on:
         description: Campaign
         type: choice
         default: --l0 --target
-        options: [--l0 --target, --l0]
+        options: [--l0 --target, --l0 --target --nightly, --l0]
 
 permissions: {}
 
@@ -62,7 +62,8 @@ jobs:
     environment: ${{ needs.target.outputs.environment }}
     permissions:
       contents: read
-    timeout-minutes: 90
+    # The nightly tier reflashes the CUT many times (Safety API: CPU-dead, latency, timing, every board).
+    timeout-minutes: ${{ inputs.campaign == '--l0 --target --nightly' && 240 || 90 }}
     concurrency:
       group: spoc-bench
       queue: max
@@ -82,7 +83,7 @@ jobs:
         run: |
           [[ "$PR" =~ ^[0-9]+$ ]] || { echo "::error::pr must be a number"; exit 1; }
           [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::sha must be a full 40-character commit SHA"; exit 1; }
-          case "$CAMPAIGN" in "--l0 --target"|"--l0") ;; *) echo "::error::unknown campaign"; exit 1 ;; esac
+          case "$CAMPAIGN" in "--l0 --target"|"--l0 --target --nightly"|"--l0") ;; *) echo "::error::unknown campaign"; exit 1 ;; esac
           echo "pr=$PR" >> "$GITHUB_OUTPUT"
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
 

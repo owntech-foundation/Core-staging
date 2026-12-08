@@ -13,6 +13,8 @@ test campaign on the exact commit of a pull request that a maintainer has review
    ```sh
    gh workflow run spoc.yml -R owntech-foundation/Core-staging -f pr=<N> -f sha=<full head SHA>
    ```
+   A dispatch can run the nightly tier too (`-f campaign='--l0 --target --nightly'`, job timeout 4 h instead of 90 min),
+   e.g. once on a large feature before it merges.
 3. A PR whose head is a branch of this repository runs at once (environment **`spoc-bench`**, no reviewer: whoever
    may label or dispatch here may already push here). A PR from a fork waits on the environment
    **`spoc-bench-fork`**: approve it from the run page (required reviewer: Luiz).
