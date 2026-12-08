@@ -96,16 +96,7 @@
   "safety.getChannelWatch": {"reason": "safety-graduation", "target_tier": "per-PR", "method": "on-chip"},
   "safety.getChannelError": {"reason": "safety-graduation", "target_tier": "nightly", "method": "loopback"},
   "safety.enableSafetyApi": {"reason": "safety-graduation", "target_tier": "nightly", "method": "loopback"},
-  "safety.disableSafetyApi": {"reason": "safety-graduation", "target_tier": "nightly", "method": "loopback"},
-  "spin.data.ensureChannel": {"reason": "safety-graduation", "target_tier": "per-PR", "method": "on-chip"},
-  "spin.data.startUnattended": {"reason": "safety-graduation", "target_tier": "per-PR", "method": "on-chip"},
-  "spin.data.startedUnattended": {"reason": "safety-graduation", "target_tier": "per-PR", "method": "on-chip"},
-  "spin.data.peekAdcChannel": {"reason": "safety-graduation", "target_tier": "per-PR", "method": "on-chip"},
-  "spin.data.getAdcChannelRank": {"reason": "safety-graduation", "target_tier": "per-PR", "method": "on-chip"},
-  "spin.data.peekAdcRaw": {"reason": "safety-graduation", "target_tier": "per-PR", "method": "on-chip"},
-  "safety.rebootRequired": {"reason": "safety-graduation", "target_tier": "per-PR", "method": "on-chip"},
-  "safety.setSafeState": {"reason": "safety-graduation", "target_tier": "per-PR", "method": "on-chip"},
-  "safety.setTripThreshold": {"reason": "safety-graduation", "target_tier": "per-PR", "method": "on-chip"}
+  "safety.disableSafetyApi": {"reason": "safety-graduation", "target_tier": "nightly", "method": "loopback"}
  },
  "drivers": {
   "hrtim.h:hrtim_output_hot_swap": {"reason": "driver-unwrapped", "target_tier": "per-PR", "method": "on-chip"},
