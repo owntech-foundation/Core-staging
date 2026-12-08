@@ -114,8 +114,7 @@ Two bench limits, measured on 2026-12-08:
 
 ## Next tickets
 
-Ownverter 1.1.0
-per-PR (#110), every overlay nightly (#111).
+Ownverter 1.1.0 per-PR (#110), every overlay nightly (#111).
 
 ## Run
 
