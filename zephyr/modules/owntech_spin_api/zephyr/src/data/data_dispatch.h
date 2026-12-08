@@ -62,12 +62,6 @@ typedef enum {task, interrupt} dispatch_t;
 void data_dispatch_init(dispatch_t dispatch_method, uint32_t repetitions);
 
 /**
- * @brief Stops the dispatch and the DMA channels. The ADCs must be stopped
- *        first. Buffers stay allocated until the next init, which frees them.
- */
-void data_dispatch_stop();
-
-/**
  * @brief Dispatch function: gets the readings and store them
  *        in per-channel arrays. This function is called by DMA
  *        callback when the DMA has filled one of its buffers.

@@ -95,13 +95,6 @@ static size_t    dma_buffer_sizes[ADC_COUNT]      = {0};
 /* Dispatch method */
 static dispatch_t dispatch_type;
 
-/* Next conversion to dispatch in each DMA buffer (task dispatch) */
-static size_t next_dma_buffer_index[ADC_COUNT] = {0};
-
-/* Cleared while the buffers are replaced: the critical task (or a DMA
- * interrupt) may ask for a dispatch meanwhile. */
-static volatile bool dispatch_ready = false;
-
 /**
  * Private Functions
  */
@@ -220,49 +213,8 @@ static void _data_dispatch_release(uint8_t adc_index)
 	dma_main_buffers[adc_index]    = nullptr;
 }
 
-void data_dispatch_stop()
-{
-	dispatch_ready = false;
-
-	for (uint8_t adc_num = 1 ; adc_num <= ADC_COUNT ; adc_num++)
-	{
-		if ( (enabled_channels_count != nullptr) &&
-			 (enabled_channels_count[adc_num - 1] > 0) )
-		{
-			dma_stop_adc_acquisition(adc_num);
-		}
-	}
-}
-
-/** Frees what a previous data_dispatch_init() allocated. */
-static void _data_dispatch_release_all()
-{
-	if (enabled_channels_count == nullptr)
-		return;
-
-	for (uint8_t adc_index = 0 ; adc_index < ADC_COUNT ; adc_index++)
-	{
-		_data_dispatch_release(adc_index);
-		dma_secondary_buffers[adc_index] = nullptr;
-		current_dma_buffer[adc_index]    = 0;
-		dma_buffer_sizes[adc_index]      = 0;
-		next_dma_buffer_index[adc_index] = 0;
-	}
-
-	k_free(adc_channel_buffers);
-	k_free(buffers_data_count);
-	k_free(current_buffer);
-	k_free(peek_memory);
-	k_free(enabled_channels_count);
-	enabled_channels_count = nullptr;
-}
-
 void data_dispatch_init(dispatch_t dispatch_method, uint32_t repetitions)
 {
-	/* Restart: the DMA channels were stopped by data_dispatch_stop() */
-	dispatch_ready = false;
-	_data_dispatch_release_all();
-
 	/* Store dispatch method */
 	dispatch_type = dispatch_method;
 
@@ -373,16 +325,11 @@ void data_dispatch_init(dispatch_t dispatch_method, uint32_t repetitions)
 										  dma_buffer_size);
 		}
 	}
-
-	dispatch_ready = true;
 }
 
 void data_dispatch_do_dispatch(uint8_t adc_num)
 {
 	uint8_t adc_index = adc_num - 1;
-
-	if (dispatch_ready == false)
-		return;
 
 	if (enabled_channels_count[adc_index] == 0)
 		return;
@@ -411,6 +358,7 @@ void data_dispatch_do_dispatch(uint8_t adc_num)
 		data_count_in_dma_buffer = dma_get_retrieved_data_count(adc_num);
 	}
 
+	static size_t next_dma_buffer_index[ADC_COUNT] = {0};
 	size_t channel_count = enabled_channels_count[adc_index];
 	size_t dma_buffer_size = (dispatch_type == interrupt) ?
 				channel_count : dma_buffer_sizes[adc_index];

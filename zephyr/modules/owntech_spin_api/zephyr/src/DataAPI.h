@@ -207,12 +207,6 @@ public:
 	/**
 	 * @brief Stops the module if it is started.
 	 *
-	 * @note  The module can be started again with start(). Buffers obtained
-	 *        from data.get*() before the stop must not be used any more.
-	 *
-	 * @note  A critical task may still be running: its data.get*() and
-	 *        data.peek*() calls then return no value.
-	 *
 	 * @return `0` if everything went well, `-1` if there was an error.
 	 *         
 	 * 		   Error is triggered when trying to stop Data API while it was not 
@@ -410,10 +404,6 @@ public:
 	 * @return Converted value in the relevant unit. 
 	 * 
 	 * 		   If there is an error, returns `-5000`.
-	 *
-	 * 		   Returns `NO_VALUE` while the channel has no conversion parameters:
-	 * 		   they come from setConversionParameters*(), from
-	 * 		   retrieveConversionParametersFromMemory(), or from start().
 	 */
 	float32_t convertValue(uint8_t pin_number, uint16_t raw_value);
 
@@ -462,9 +452,7 @@ public:
 	 * @note  This function can NOT be called before the channel is enabled.
 	 *
 	 * @param[in] pin_number Number of the pin from which to obtain values.
-	 * @param[in] parameter_name Parameter to be retrieved: `gain` or `offset` for
-	 *        a linear conversion, `r0`, `b`, `rdiv` or `t0` for an NTC
-	 *        thermistor. A parameter of the other type returns `0`.
+	 * @param[in] parameter_name Paramater to be retrieved: `gain` or `offset`.
 	 *
 	 * @return Returns the value of the parameter. 
 	 * 
@@ -617,10 +605,9 @@ private:
 	/**
 	 * @brief Retrieve floating-point converted values for a specific ADC channel.
 	 *
-	 * Fills the channel's buffer of converted values from raw ADC data.
-	 *
-	 * Allocates nothing: start() allocates the buffers of the enabled
-	 * channels, so this can run in the critical task (no kernel call).
+	 * Allocates and fills a buffer of converted values from raw ADC data.
+	 * 
+	 * May initialize internal buffers as needed.
 	 *
 	 * @param adc_number ADC index (1–5).
 	 * @param channel_num Channel number.
@@ -739,14 +726,7 @@ private:
 	static DispatchMethod_t dispatch_method;
 	static uint32_t repetition_count_between_dispatches;
 	static adc_t current_adc[PIN_COUNT];
-	/**
-	 * Converted values of ADC i+1: one CHANNELS_BUFFERS_SIZE slice per
-	 * enabled channel, in rank order. Allocated by start(), freed by stop().
-	 */
-	static float32_t* converted_values_buffer[ADC_COUNT];
-
-	static void allocateConvertedValuesBuffers();
-	static void freeConvertedValuesBuffers();
+	static float32_t*** converted_values_buffer;
 
 };
 

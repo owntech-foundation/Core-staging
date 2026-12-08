@@ -38,12 +38,13 @@
  *  USART 1 defines
  */
 
+#define CONFIG_OWNTECH_SERIAL_TX_BUF_SIZE 5
+#define CONFIG_OWNTECH_SERIAL_RX_BUF_SIZE 5
 #define USART1_DEVICE DT_PROP(DT_NODELABEL(usart1), label)
 
 static const struct device* uart_dev = DEVICE_DT_GET(DT_NODELABEL(usart1));
-/* Newest character received and not read yet */
-static volatile char received_char;
-static volatile bool command_flag = false;
+static char buf_req[CONFIG_OWNTECH_SERIAL_RX_BUF_SIZE];
+static bool command_flag = false;
 
 /**
  *  USART 1 private functions
@@ -55,21 +56,16 @@ static void _uart_usart1_process_input(const struct device *dev,
 	uint8_t c;
 
 	if (!uart_irq_update(uart_dev)) {
+		printk("no data \n");
 		return;
 	}
 
-	/* Always empty the receive register, even if the previous character was
-	 * not read: left in it, it raises this interrupt again without end. */
-	while (uart_irq_rx_ready(uart_dev)) {
-		if (uart_fifo_read(uart_dev, &c, 1) != 1) {
-			break;
-		}
-		received_char = c;
+	while (uart_irq_rx_ready(uart_dev) && command_flag == false) {
+		uart_fifo_read(uart_dev, &c, 1);
+		printk("received %c \n",c);
+		buf_req[0] = c;
 		command_flag = true;
 	}
-
-	/* An overrun raises the interrupt too: clear it */
-	uart_err_check(uart_dev);
 }
 
 /**
@@ -101,18 +97,13 @@ void UartHAL::usart1Init()
 
 char UartHAL::usart1ReadChar()
 {
-	/* returns an x to signal there is no command waiting to be treated */
-	char c = 'x';
-
-	/* The receive interrupt writes both */
-	unsigned int key = irq_lock();
 	if (command_flag){
 		command_flag = false;
-		c = received_char;
+		return buf_req[0];
+	} else {
+		/* returns an x to signal there is no command waiting to be treated */
+		return 'x';
 	}
-	irq_unlock(key);
-
-	return c;
 }
 
 void UartHAL::usart1WriteChar(char data)

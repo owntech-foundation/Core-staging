@@ -29,9 +29,6 @@
  *  Includes
  */
 
-/* Stdlib */
-#include <string.h>
-
 /* OwnTech API */
 #include "../DataAPI.h"
 
@@ -44,8 +41,7 @@
  *  Local Variables
  */
 
-/* Largest conversion type: conversion_therm (r0, b, rdiv, t0) */
-static const uint8_t max_parameters_count = 4;
+static const uint8_t max_parameters_count = 2;
 
 static conversion_type_t conversion_types[ADC_COUNT][CHANNELS_PER_ADC];
 static float32_t* conversion_parameters[ADC_COUNT][CHANNELS_PER_ADC];
@@ -136,13 +132,6 @@ float32_t data_conversion_convert_raw_value(uint8_t adc_num,
 {
 	uint8_t adc_index     = adc_num - 1;
 	uint8_t channel_index = channel_num - 1;
-
-	/* No parameters yet: neither set nor retrieved, and the Data API (which
-	 * gives every channel its default ones) was not started. */
-	if (conversion_parameters[adc_index][channel_index] == nullptr)
-	{
-		return NO_VALUE;
-	}
 
 	switch(conversion_types[adc_index][channel_index])
 	{
@@ -256,16 +245,7 @@ float32_t data_conversion_get_parameter(
 {
 	uint8_t adc_index       = adc_num - 1;
 	uint8_t channel_index   = channel_num - 1;
-
-	/* parameter_t numbers the linear parameters (gain, offset) first, then the
-	 * thermistor ones (r0, b, rdiv, t0); each type stores its own from 0. */
-	uint8_t first_parameter = gain;
-	if (conversion_types[adc_index][channel_index] == conversion_therm)
-	{
-		first_parameter = r0;
-	}
-	/* Wraps above any count for a parameter of the other type */
-	uint8_t parameter_index = parameter_num - first_parameter;
+	uint8_t parameter_index = parameter_num - 1;
 
 	if (conversion_parameters[adc_index][channel_index] != nullptr)
 	{
@@ -309,12 +289,6 @@ int8_t data_conversion_store_channel_parameters_in_nvs(uint8_t adc_num,
 	 */
 
 
-	/* Nothing to store: see data_conversion_convert_raw_value() */
-	if (conversion_parameters[adc_index][channel_index] == nullptr)
-	{
-		return -1;
-	}
-
 	uint8_t parameters_count =
 				_data_conversion_get_parameters_count(
 					conversion_types[adc_index][channel_index]
@@ -336,10 +310,8 @@ int8_t data_conversion_store_channel_parameters_in_nvs(uint8_t adc_num,
 	buffer[string_len + 3] = conversion_types[adc_index][channel_index];
 	for (int i = 0 ; i < parameters_count ; i++)
 	{
-		/* Not necessarily aligned: depends on the length of the name */
-		memcpy(&buffer[string_len + 4 + 4*i],
-			   &conversion_parameters[adc_index][channel_index][i],
-			   sizeof(float32_t));
+		*((float32_t*)&buffer[string_len + 4 + 4*i]) =
+							conversion_parameters[adc_index][channel_index][i];
 	}
 
 	uint16_t channel_ID = ADC_CALIBRATION | (adc_num&0x0F) << 4 | (channel_num&0x0F);
@@ -419,10 +391,8 @@ int8_t data_conversion_retrieve_channel_parameters_from_nvs(uint8_t adc_num,
 
 			for (int i = 0 ; i < parameters_count ; i++)
 			{
-				/* Not necessarily aligned: depends on the name length */
-				memcpy(&conversion_parameters[adc_index][channel_index][i],
-					   &buffer[string_len + 4 + 4*i],
-					   sizeof(float32_t));
+				conversion_parameters[adc_index][channel_index][i] =
+								*((float32_t*)&buffer[string_len + 4 + 4*i]);
 			}
 		}
 	}

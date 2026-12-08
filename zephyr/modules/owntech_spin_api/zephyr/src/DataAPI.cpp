@@ -49,7 +49,7 @@ uint8_t DataAPI::channels_ranks[ADC_COUNT][CHANNELS_PER_ADC] = {0};
 uint8_t DataAPI::current_rank[ADC_COUNT] = {0};
 DispatchMethod_t DataAPI::dispatch_method = DispatchMethod_t::on_dma_interrupt;
 uint32_t DataAPI::repetition_count_between_dispatches = 0;
-float32_t* DataAPI::converted_values_buffer[ADC_COUNT] = {nullptr};
+float32_t*** DataAPI::converted_values_buffer = nullptr;
 
 
 adc_t DataAPI::current_adc[PIN_COUNT] = {DEFAULT_ADC};
@@ -110,10 +110,6 @@ int8_t DataAPI::start()
 			data_dispatch_init(task, this->repetition_count_between_dispatches);
 	}
 
-	/* Allocate the converted values buffers now: getValues() is called in
-	 * the critical task, where a heap call (kernel lock) faults. */
-	allocateConvertedValuesBuffers();
-
 	/* Make sure module is initialized */
 	if (adcInitialized == false)
 	{
@@ -138,15 +134,29 @@ int8_t DataAPI::stop()
 	if (DataAPI::is_started != true)
 		return -1;
 
-	/* First: a critical task reading data gets no value from here on, and
-	 * never sees the buffers freed below. */
-	DataAPI::is_started = false;
-
 	adc_stop();
-	data_dispatch_stop();
 
 	/* Free buffers storage */
-	freeConvertedValuesBuffers();
+	if (DataAPI::converted_values_buffer != nullptr)
+	{
+		for (int adc_index = 0 ; adc_index < ADC_COUNT ; adc_index++)
+		{
+			if (DataAPI::converted_values_buffer[adc_index] != nullptr)
+			{
+				for (int channel_index = 0 ;
+					 channel_index < CHANNELS_PER_ADC ;
+					 channel_index++)
+				{
+					delete DataAPI::converted_values_buffer[adc_index][channel_index];
+				}
+				delete DataAPI::converted_values_buffer[adc_index];
+			}
+		}
+		delete DataAPI::converted_values_buffer;
+		DataAPI::converted_values_buffer = nullptr;
+	}
+
+	DataAPI::is_started = false;
 
 	return 0;
 }
@@ -559,29 +569,44 @@ float32_t* DataAPI::getChannelValues(adc_t adc_number,
 		return nullptr;
 	}
 
-	/* The buffer start() allocated for this channel (none if its ADC got no
-	 * memory). No allocation here: this runs in the critical task. */
+	/* At least one value to convert: make sure a buffer is available */
 	uint8_t adc_index = (uint8_t)adc_number - 1;
-	uint8_t channel_rank = DataAPI::getChannelRank(adc_number, channel_num);
+	uint8_t channel_index = channel_num - 1;
+	if (DataAPI::converted_values_buffer == nullptr)
+	{
+		DataAPI::converted_values_buffer = new float32_t**[ADC_COUNT];
+		for (int i = 0 ; i < ADC_COUNT ; i++)
+		{
+			DataAPI::converted_values_buffer[i] = nullptr;
+		}
+	}
 	if (DataAPI::converted_values_buffer[adc_index] == nullptr)
 	{
-		number_of_values_acquired = 0;
-		return nullptr;
+		DataAPI::converted_values_buffer[adc_index] =
+										new float32_t*[CHANNELS_PER_ADC];
+
+		for (int i = 0 ; i < CHANNELS_PER_ADC ; i++)
+		{
+			DataAPI::converted_values_buffer[adc_index][i] = nullptr;
+		}
 	}
-	float32_t* converted_values = DataAPI::converted_values_buffer[adc_index] +
-								  (channel_rank - 1) * CHANNELS_BUFFERS_SIZE;
+	if (DataAPI::converted_values_buffer[adc_index][channel_index] == nullptr)
+	{
+		DataAPI::converted_values_buffer[adc_index][channel_index] =
+										new float32_t[CHANNELS_BUFFERS_SIZE];
+	}
 
 	/* Proceed to conversion */
 	for (uint32_t i = 0 ; i < number_of_values_acquired ; i++)
 	{
-		converted_values[i] =
+		DataAPI::converted_values_buffer[adc_index][channel_index][i] =
 					data_conversion_convert_raw_value(adc_number,
 													  channel_num,
 													  raw_values[i]);
 	}
 
 	/* Return converted values buffer */
-	return converted_values;
+	return DataAPI::converted_values_buffer[adc_index][channel_index];
 }
 
 float32_t DataAPI::peekChannel(adc_t adc_num, uint8_t channel_num)
@@ -678,39 +703,6 @@ float32_t DataAPI::getChannelLatest(adc_t adc_num,
 	}
 }
 
-void DataAPI::allocateConvertedValuesBuffers()
-{
-	for (int adc_index = 0 ; adc_index < ADC_COUNT ; adc_index++)
-	{
-		uint8_t channels = DataAPI::current_rank[adc_index];
-		if ( (channels == 0) ||
-			 (DataAPI::converted_values_buffer[adc_index] != nullptr) )
-		{
-			continue;
-		}
-
-		DataAPI::converted_values_buffer[adc_index] = (float32_t*)k_malloc(
-					channels * CHANNELS_BUFFERS_SIZE * sizeof(float32_t));
-
-		if (DataAPI::converted_values_buffer[adc_index] == nullptr)
-		{
-			printk("data: ADC%u: no memory for the converted values of %u "
-				   "channels; getValues() returns no value for them "
-				   "(enlarge CONFIG_HEAP_MEM_POOL_SIZE)\n",
-				   (unsigned)(adc_index + 1), (unsigned)channels);
-		}
-	}
-}
-
-void DataAPI::freeConvertedValuesBuffers()
-{
-	for (int adc_index = 0 ; adc_index < ADC_COUNT ; adc_index++)
-	{
-		k_free(DataAPI::converted_values_buffer[adc_index]);
-		DataAPI::converted_values_buffer[adc_index] = nullptr;
-	}
-}
-
 uint8_t DataAPI::getChannelRank(adc_t adc_num, uint8_t channel_num)
 {
 	if ( (adc_num > ADC_COUNT) || (channel_num > CHANNELS_PER_ADC) )
@@ -757,15 +749,15 @@ uint8_t DataAPI::getChannelNumber(adc_t adc_num, uint8_t shield_pin)
 				return 2;
 				break;
 			case 31:
-				return 15;
+				return 5;
 				break;
 			case 37:
 				return 12;
 				break;
-			case 51:
+			case 50:
 				return 3;
 				break;
-			case 52:
+			case 51:
 				return 4;
 				break;
 			default:
@@ -898,9 +890,6 @@ adc_t DataAPI::getDefaultAdcForPin(uint8_t pin_number)
 		/* These pins allow ADC 1 and ADC 3: default to ADC 1 */
 		case 31:
 		case 37:
-		/* These pins allow ADC 1 and ADC 4: default to ADC 1 */
-		case 2:
-		case 5:
 			return ADC_1;
 			break;
 		/* These pins allow only ADC 2 */
@@ -912,12 +901,16 @@ adc_t DataAPI::getDefaultAdcForPin(uint8_t pin_number)
 		case 44:
 		case 45:
 		/* This pin allows ADC 2 and ADC 4: default to ADC 2 */
-		case 6:
+		case 5:
 			return ADC_2;
 			break;
 		/* This pin allows only ADC 3 */
 		case 4:
 			return ADC_3;
+			break;
+		/* This pin allows only ADC 4 */
+		case 2:
+			return ADC_4;
 			break;
 		/* This pin allows only ADC 5 */
 		case 12:
@@ -931,7 +924,7 @@ adc_t DataAPI::getDefaultAdcForPin(uint8_t pin_number)
 
 adc_t DataAPI::getCurrentAdcForPin(uint8_t pin_number)
 {
-	if ( (pin_number >= 1) && (pin_number <= PIN_COUNT) )
+	if ( (pin_number > 1) && (pin_number <=PIN_COUNT) )
 	{
 		adc_t currentAdc = DataAPI::current_adc[pin_number-1];
 
