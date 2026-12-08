@@ -5,11 +5,11 @@
  "against": "main",
  "refs": {
   "main": {
-   "firmware": "env TIM at ec6461e-dirty",
-   "ref_sha": "main ec6461e",
-   "harness_sha": "91098b3",
-   "date": "2026-11-26",
-   "reason": "first reference timing run, main vs pre-zephyr-4.4 (Core-staging#37); main = ec6461e, harness 91098b3",
+   "firmware": "env TIM at 1f3ad11",
+   "ref_sha": "1f3ad11",
+   "harness_sha": null,
+   "date": "2026-12-08",
+   "reason": "Safety API (Core-staging#125, luizvilla/Core#33): CPU supervision runs in every control task (flow checkpoints, threshold read-back, plausibility, watchdog feed), declared at <= 5 us per period; measured in labelled run 48113366957 on d23a818",
    "core_hz": 170000000,
    "repeats": 100,
    "task_runs": 10000,
@@ -24,220 +24,220 @@
     },
     "pwm.setDutyCycle": {
      "n": 100,
-     "mean": 194.33,
-     "sigma": 2.38,
-     "min": 193,
-     "worst": 211
+     "mean": 188.33,
+     "sigma": 2.31,
+     "min": 188,
+     "worst": 205
     },
     "pwm.setDutyCycleRaw": {
      "n": 100,
-     "mean": 159.49,
-     "sigma": 0.5,
-     "min": 159,
-     "worst": 160
+     "mean": 168.0,
+     "sigma": 0.0,
+     "min": 168,
+     "worst": 168
     },
     "pwm.setPhaseShift": {
      "n": 100,
-     "mean": 396.65,
-     "sigma": 0.48,
-     "min": 396,
-     "worst": 397
+     "mean": 395.0,
+     "sigma": 0.0,
+     "min": 395,
+     "worst": 395
     },
     "pwm.setAdcTrigInstant": {
      "n": 100,
-     "mean": 236.09,
-     "sigma": 1.11,
+     "mean": 235.22,
+     "sigma": 1.54,
      "min": 235,
-     "worst": 247
+     "worst": 246
     },
     "pwm.stopDualOutput": {
      "n": 100,
-     "mean": 102.48,
-     "sigma": 0.5,
-     "min": 102,
-     "worst": 103
+     "mean": 115.0,
+     "sigma": 0.0,
+     "min": 115,
+     "worst": 115
     },
     "pwm.startDualOutput": {
      "n": 100,
-     "mean": 106.67,
-     "sigma": 0.47,
-     "min": 106,
-     "worst": 107
+     "mean": 127.0,
+     "sigma": 0.0,
+     "min": 127,
+     "worst": 127
     },
     "pwm.stopSingleOutput": {
      "n": 100,
-     "mean": 120.48,
-     "sigma": 0.5,
-     "min": 120,
-     "worst": 121
+     "mean": 107.0,
+     "sigma": 0.0,
+     "min": 107,
+     "worst": 107
     },
     "pwm.startSingleOutput": {
      "n": 100,
-     "mean": 110.66,
-     "sigma": 0.47,
-     "min": 110,
-     "worst": 111
+     "mean": 162.0,
+     "sigma": 0.0,
+     "min": 162,
+     "worst": 162
     },
     "pwm.getPeriod": {
      "n": 100,
-     "mean": 90.86,
-     "sigma": 0.35,
-     "min": 90,
+     "mean": 91.0,
+     "sigma": 0.0,
+     "min": 91,
      "worst": 91
     },
     "data.getLatestValue": {
      "n": 100,
-     "mean": 551.77,
-     "sigma": 1.41,
-     "min": 551,
-     "worst": 565
+     "mean": 564.15,
+     "sigma": 1.49,
+     "min": 564,
+     "worst": 579
     },
     "data.getLatestValueV": {
      "n": 100,
-     "mean": 562.24,
-     "sigma": 1.83,
-     "min": 560,
-     "worst": 575
+     "mean": 574.16,
+     "sigma": 1.59,
+     "min": 574,
+     "worst": 590
     },
     "data.peekLatestValue": {
      "n": 100,
-     "mean": 459.33,
-     "sigma": 2.03,
-     "min": 458,
-     "worst": 472
+     "mean": 467.35,
+     "sigma": 2.15,
+     "min": 467,
+     "worst": 482
     },
     "data.getRawValues": {
      "n": 100,
-     "mean": 430.98,
-     "sigma": 0.2,
-     "min": 429,
-     "worst": 431
+     "mean": 438.0,
+     "sigma": 0.0,
+     "min": 438,
+     "worst": 438
     },
     "data.getValues": {
      "n": 100,
-     "mean": 1249.76,
-     "sigma": 9.64,
-     "min": 1182,
-     "worst": 1264
+     "mean": 1210.2,
+     "sigma": 2.14,
+     "min": 1209,
+     "worst": 1225
     },
     "data.convertValue": {
      "n": 100,
-     "mean": 290.26,
-     "sigma": 1.82,
-     "min": 290,
-     "worst": 303
+     "mean": 294.3,
+     "sigma": 2.1,
+     "min": 294,
+     "worst": 309
     },
     "data.triggerAcq": {
      "n": 100,
-     "mean": 201.91,
-     "sigma": 0.29,
-     "min": 201,
-     "worst": 202
+     "mean": 193.0,
+     "sigma": 0.0,
+     "min": 193,
+     "worst": 193
     },
     "task0.period": {
      "n": 10000,
-     "mean": 17000.06,
-     "sigma": 19.14,
-     "min": 16455,
-     "worst": 17628
+     "mean": 17000.0,
+     "sigma": 115.99,
+     "min": 14168,
+     "worst": 19848
     },
     "task0.entryLatency": {
-     "n": 10000,
-     "mean": 205.24,
-     "sigma": 73.9,
-     "min": 160,
-     "worst": 2864
+     "n": 9997,
+     "mean": 318.97,
+     "sigma": 897.43,
+     "min": 211,
+     "worst": 59994
     },
     "task0.exitLatency": {
-     "n": 10000,
-     "mean": 167.43,
-     "sigma": 23.69,
-     "min": 127,
-     "worst": 226
+     "n": 9997,
+     "mean": 540.97,
+     "sigma": 702.47,
+     "min": 422,
+     "worst": 13715
     },
     "task0.isrOverhead": {
-     "n": 10000,
-     "mean": 372.68,
-     "sigma": 71.72,
-     "min": 362,
-     "worst": 3040
+     "n": 9997,
+     "mean": 859.94,
+     "sigma": 1316.37,
+     "min": 679,
+     "worst": 64131
     },
     "task0.irqHeldOff": {
-     "n": 10000,
-     "mean": 653.85,
-     "sigma": 324.58,
+     "n": 9997,
+     "mean": 685.52,
+     "sigma": 300.86,
      "min": 0,
      "worst": 849
     },
     "task0.body": {
      "n": 10000,
-     "mean": 133.46,
-     "sigma": 10.13,
+     "mean": 163.04,
+     "sigma": 0.85,
      "min": 90,
-     "worst": 166
+     "worst": 167
     },
     "task0.otherIrq": {
-     "n": 2031465,
-     "mean": 81.19,
-     "sigma": 19.55,
+     "n": 1962162,
+     "mean": 81.43,
+     "sigma": 46.67,
      "min": 80,
-     "worst": 2714
+     "worst": 13830
     },
     "task.period": {
      "n": 10000,
      "mean": 17000.0,
-     "sigma": 13.76,
-     "min": 16731,
-     "worst": 17270
+     "sigma": 115.5,
+     "min": 13876,
+     "worst": 19970
     },
     "task.entryLatency": {
-     "n": 10000,
-     "mean": 1839.44,
-     "sigma": 29.44,
-     "min": 1788,
-     "worst": 2159
+     "n": 9995,
+     "mean": 1967.04,
+     "sigma": 1036.45,
+     "min": 1748,
+     "worst": 86871
     },
     "task.exitLatency": {
-     "n": 10000,
-     "mean": 215.22,
-     "sigma": 128.94,
-     "min": 155,
-     "worst": 3110
+     "n": 9995,
+     "mean": 551.66,
+     "sigma": 870.23,
+     "min": 415,
+     "worst": 14002
     },
     "task.isrOverhead": {
-     "n": 10000,
-     "mean": 2054.66,
-     "sigma": 127.23,
-     "min": 1974,
-     "worst": 4939
+     "n": 9995,
+     "mean": 2518.7,
+     "sigma": 1568.98,
+     "min": 2220,
+     "worst": 95823
     },
     "task.irqHeldOff": {
-     "n": 10000,
-     "mean": 707.77,
-     "sigma": 276.1,
+     "n": 9995,
+     "mean": 653.01,
+     "sigma": 326.47,
      "min": 0,
      "worst": 849
     },
     "task.body": {
      "n": 10000,
      "mean": 186.99,
-     "sigma": 0.73,
+     "sigma": 0.72,
      "min": 115,
      "worst": 187
     },
     "task.otherIrq": {
-     "n": 1809424,
-     "mean": 81.56,
-     "sigma": 20.91,
+     "n": 1751322,
+     "mean": 81.63,
+     "sigma": 32.5,
      "min": 80,
-     "worst": 2931
+     "worst": 13571
     },
     "data.dispatch": {
-     "n": 10000,
-     "mean": 1634.2,
-     "sigma": 79.55,
-     "min": 1628,
-     "worst": 1999
+     "n": 9995,
+     "mean": 1648.07,
+     "sigma": 1370.99,
+     "min": 1537,
+     "worst": 86660
     }
    }
   },
