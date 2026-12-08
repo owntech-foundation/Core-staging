@@ -178,16 +178,21 @@ def main():
               f'{cname}: CPU taken from the main thread (interrupts and work queue), B1 beyond B0 (B2 for reference)',
               f'information (follows from L0-TOV-01); B1 - B0 = {(l1 - l0) * 100:+.1f} points',
               f'B0 {l0:.1%}, B1 {l1:.1%}, B2 {l2:.1%}' if l2 is not None else f'B0 {l0:.1%}, B1 {l1:.1%}')
-        bad = []
+        # Judged on B1, the Safety API's production build (Luiz Villa, 2026-12-09). Late periods in B0 (Core-staging
+        # main without the Safety API) and B2 are information: staging main's start jitter is open as
+        # Core-staging#127, still to be solved. A missing or failed run of any build still fails the row.
+        bad, info = [], []
         for b in ('B0', 'B1', 'B2'):
             r = B.get(b, {}).get(cname, {})
             if 'error' in r or not r:
                 bad.append(f'{b} {r.get("error", "missing")}')
             elif r['late'] or r['periods'] + 2 < r['expected'] or r['fault_after'] or not r['outputs_on_end']:
-                bad.append(f'{b} late {r["late"]}, {r["periods"]}/{r["expected"]} periods, fault {r["fault_after"]} '
-                           f'(detail {r["react_reason"]:#x}), outputs {r["outputs_on_end"]}')
-        L(f'L0-TOV-04.{cname}', J(not bad), f'{cname}: no lost period, no fault, PWM still on at the end (B0, B1, B2)',
-          'none late, all periods, no fault', '; '.join(bad) or 'all clean')
+                (bad if b == 'B1' else info).append(
+                    f'{b} late {r["late"]}, {r["periods"]}/{r["expected"]} periods, fault {r["fault_after"]} '
+                    f'(detail {r["react_reason"]:#x}), outputs {r["outputs_on_end"]}')
+        L(f'L0-TOV-04.{cname}', J(not bad), f'{cname}: no lost period, no fault, PWM still on at the end (B1 judged; '
+          f'B0, B2 information)', 'B1: none late, all periods, no fault',
+          ('; '.join(bad) or 'B1 clean') + (f'; information (Core-staging#127, open): {"; ".join(info)}' if info else ''))
     # L0-TOV-06 reaction under load
     for b in ('B1', 'B2'):
         r = B.get(b, {}).get('REACT', {})

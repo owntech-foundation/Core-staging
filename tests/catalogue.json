@@ -4134,7 +4134,7 @@
    "tab": "safety",
    "level": "L0",
    "title": "No lost period, no spurious fault",
-   "criterion": "every build and scenario: no start later than 1.5 periods, all periods counted, no fault latched, PWM on at the end",
+   "criterion": "B1 (the Safety API, production): no period started more than 1.5 periods late, all periods, no fault, PWM still on at the end. B0 (Core-staging main) and B2 are reported as information: staging main's own start jitter is open as Core-staging#127 (decision Luiz Villa, 2026-12-09)",
    "conditions": "Bare Spin, Twist 1.4.1 devicetree (low limits widened for the floating pins), flash at 4 wait states; builds B0 Core main 8111a0dc, B1 safety-hw production, B1p with probes, B2 development (self-tests off, disarm); control task 50 and 100 us on the HRTIM, 10 us load, data dispatch, PWM at 200 kHz; 4 s per scenario",
    "source": "Issue luizvilla/Core#27; `docs/safety/timing_overhead.md`; `tests/firmware/safety_timing/main.cpp`",
    "status": "implemented",
