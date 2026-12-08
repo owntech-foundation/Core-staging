@@ -147,6 +147,8 @@ Findings:
 - **Overload ends in a watchdog reset.** At 50 µs with a 25 µs load, B1's control interrupt (≈ 50 µs) exceeds the period and the board resets on the independent watchdog. The watchdog is fed from the control interrupt on every period, so the mechanism is not yet explained; investigation pending. With a 10 µs load, B1 runs, and the control interrupt takes about 71 % of the CPU.
 - **Bare-Spin artefact:** the floating current pins never change, so the frozen-sensor check fires after 2000 periods. In the timing builds `CONFIG_OWNTECH_SAFETY_FROZEN_PERIODS` = 100000 keeps the check running at its usual cost without firing within the 4 s window.
 
+**2026-12-08, on Core-staging (Zephyr 4.4.2):** the `perf(spin)` patch is not needed and is not on this branch. Zephyr 4.4.2's STM32G4 HAL has the current RM0440 table, and its clock driver sets 4 wait states at 170 MHz: on the CUT, a Zephyr 4.4.2 build reads `FLASH_ACR` = `0x00000704` (LATENCY 4, prefetch and caches on) once the application runs. During the first seconds after a flash, MCUboot (built with the old HAL) still holds 8 while it moves the image. The overheads below were measured at 4 wait states, so they hold.
+
 ### 2026-11-14, first full pass at 4 wait states (scratch run, before the campaign)
 
 The flash is now at 4 wait states in every build (Luiz Villa's request): `safety-hw` carries `perf(spin)` (code of `59e55b9a` from `apf_quadrature`), and B0 gets the same patch (`tests/l0/safety_timing/flash_ws4.patch`).
