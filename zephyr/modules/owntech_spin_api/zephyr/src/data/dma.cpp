@@ -67,10 +67,6 @@ static const uint32_t source_triggers[5] =
 
 static size_t buffers_sizes[5] = {0};
 
-/* Position of the latest value retrieved in each buffer.
- * -1 is equivalent to (buffer size - 1) in modulo arithmetics */
-static int32_t previous_dma_latest_data_pointers[5] = {-1, -1, -1, -1, -1};
-
 typedef struct
 {
 	bool     has_interrupt;
@@ -134,7 +130,6 @@ void dma_configure_adc_acquisition(uint8_t adc_number,
 	uint8_t dma_index = adc_number - 1;
 	uint32_t buffer_size_bytes = (uint32_t) buffer_size * sizeof(uint16_t);
 	buffers_sizes[dma_index] = buffer_size;
-	previous_dma_latest_data_pointers[dma_index] = -1;
 
 	/* Private data for DMA channel */
 	user_data[dma_index].has_interrupt = !disable_interrupts;
@@ -197,16 +192,14 @@ void dma_configure_adc_acquisition(uint8_t adc_number,
 	dma_start(dma1, user_data[dma_index].channel);
 }
 
-void dma_stop_adc_acquisition(uint8_t adc_number)
-{
-	if (device_is_ready(dma1) == false)
-		return;
-
-	dma_stop(dma1, adc_number);
-}
-
 uint32_t dma_get_retrieved_data_count(uint8_t adc_number)
 {
+	/**
+	 * Permanent variable
+	 * -1 is equivalent to (buffer size - 1) in modulo arithmetics
+	 */
+	static int32_t previous_dma_latest_data_pointers[5] = {-1, -1, -1, -1, -1};
+
 	/* Get data */
 	uint32_t dma_index = adc_number - 1;
 	uint32_t dma_remaining_data = LL_DMA_GetDataLength(DMA1, dma_index);

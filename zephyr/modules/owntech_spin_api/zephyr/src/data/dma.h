@@ -57,13 +57,6 @@ void dma_configure_adc_acquisition(uint8_t adc_number,
                                    size_t buffer_size);
 
 /**
- * @brief Stops the DMA channel of one ADC: it can then be configured again.
- *
- * @param adc_number Number of the ADC (its conversions must be stopped).
- */
-void dma_stop_adc_acquisition(uint8_t adc_number);
-
-/**
  * @brief Obtain the number of acquired data since
  *        last time this function was called.
  *
