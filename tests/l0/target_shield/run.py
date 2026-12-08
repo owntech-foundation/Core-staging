@@ -36,7 +36,7 @@ LAYOUT = 2
 FIELDS = ['magic', 'layout', 'sensor_count', 'has_ngnd', 'step'] + [f'arg{i}' for i in range(5)] + ['req_seq', 'ack_seq'] + \
     [f'ret{i}' for i in range(5)] + [f'name{i}' for i in range(6)]
 STEP = dict(POWER_INIT_BUCK=1, POWER_START=2, POWER_STOP=3, SENSOR=4, NGND=5, POWER_DUTY=6, SET_LINEAR=7, CONVERT=8,
-            PARAMS=9, SET_NTC=10, DEFAULT_SENSORS=11, DATA_START=12, NAME=13)
+            PARAMS=9, SET_NTC=10, DEFAULT_SENSORS=11, DATA_START=12, NAME=13, POWER_CALL=14)
 BOOT_TIMEOUT_S = 30.0
 DTS = os.path.join(th.REPO, '.pio', 'build', ENV, 'zephyr', 'zephyr.dts')
 CMAKE_CACHE = os.path.join(th.REPO, '.pio', 'build', ENV, 'CMakeCache.txt')
@@ -135,6 +135,10 @@ def overlay():
         legs.append({'name': n.props['leg-name'].to_string(), 'pins': pins,
                      'driver': n.props['driver-pin-num'].to_num() if 'driver-pin-num' in n.props else 0,
                      'capa': n.props['capa-pin-num'].to_num() if 'capa-pin-num' in n.props else 0,
+                     'modulation': n.props['default-modulation'].to_string() if 'default-modulation' in n.props
+                     else 'UpDwn',
+                     'dead_time': n.props['default-dead-time'].to_nums() if 'default-dead-time' in n.props
+                     else [100, 100],
                      'active': [i for i in (0, 1) if f'output{i + 1}-inactive' not in n.props]})
     sensors = []
     for n in dt.node_iter():
@@ -156,7 +160,9 @@ def overlay():
                         'gain': f(n, 'default-gain', 0.0), 'offset': f(n, 'default-offset', 0.0),
                         'r0': f(n, 'default-r0', 0.0), 'b': f(n, 'default-b', 0.0),
                         'rdiv': f(n, 'default-rdiv', 0.0), 't0': f(n, 'default-t0', 0.0), 'chans': chans})
-    return {'frequency': shield.props['default-frequency'].to_num(), 'legs': legs, 'sensors': sensors,
+    return {'frequency': shield.props['default-frequency'].to_num(),
+            'min_frequency': shield.props['min-frequency'].to_num() if 'min-frequency' in shield.props else 0,
+            'legs': legs, 'sensors': sensors,
             'ngnd': dt.has_node('/ngnd-switch')}
 
 
@@ -265,7 +271,18 @@ def criteria(ov):
                 ('L0-SHD-06', 'enableSensor of each sensor; parameters and conversions are the overlay\'s'),
                 ('L0-SHD-09', 'enableDefault*Sensors() + spin.data.start(): ADC sequences'),
                 ('L0-SHD-10', 'setConversionParameters* of each sensor: read back and used')]
-    ids += [('L0-SHD-07', 'shield.ngnd turnOn / turnOff on the declared pin')]
+    ids += [('L0-SHD-07', 'shield.ngnd turnOn / turnOff on the declared pin'),
+            ('L0-SHD-11', 'getters after initBuck(ALL): frequency, minimum frequency, period, duty limits'),
+            ('L0-SHD-12', 'setDutyCycle(leg, 0.3) and setDutyCycleRaw: compare register and duty on the pins'),
+            ('L0-SHD-13', 'duty limits: set, read back, clamp'),
+            ('L0-SHD-14', 'setTriggerValue(leg, 0.25): the ADC trigger compare'),
+            ('L0-SHD-15', 'setAdcDecim(leg, 4): ADC trigger post-scaler'),
+            ('L0-SHD-16', 'setPhaseShift(leg, 180): reset on the master compare'),
+            ('L0-SHD-17', 'setFrequency: getter, period, duty kept, pins'),
+            ('L0-SHD-18', 'capacitor switch: connect / disconnect on the declared pin'),
+            ('L0-SHD-19', 'driver switch: connect / disconnect on the declared pin'),
+            ('L0-SHD-20', 'initBoost / initMode / initBuck: switch convention'),
+            ('L0-SHD-21', 'setDeadTime: dead-time register')]
     return ids
 
 
@@ -568,6 +585,293 @@ def check_mapping(r, tgt, sub, which):
            '; '.join(bad) or 'as expected: ' + ', '.join(f'ADC{a} {seqs[a]}' for a in sorted(exp)))
 
 
+# ------------------------------------------------------------------------------------------- shield.power (#107)
+
+PC = dict(SET_DUTY=1, SET_DUTY_RAW=2, CONNECT_CAPACITOR=3, DISCONNECT_CAPACITOR=4, CONNECT_DRIVER=5,
+          DISCONNECT_DRIVER=6, SET_TRIGGER=7, SET_PHASE=8, SET_FREQUENCY=9, GET_FREQUENCY=10, GET_FREQUENCY_MIN=11,
+          SET_DUTY_MIN=12, SET_DUTY_MIN_RAW=13, SET_DUTY_MAX_RAW=14, SET_DUTY_MAX=15, GET_DUTY_MAX=16,
+          GET_DUTY_MAX_RAW=17, GET_DUTY_MIN=18, GET_DUTY_MIN_RAW=19, GET_PERIOD=20, SET_ADC_DECIM=21, INIT_BOOST=22,
+          INIT_MODE=23, INIT_BUCK=24, SET_DEAD_TIME=25)
+PWMX1, PWMX2, VOLTAGE_MODE = 0, 1, 0  # hrtim_enum.h
+F_HRTIM = 170_000_000
+# RM0440 HRTIM: timer X registers at 0x80 + 0x80 x index; master at 0x00; common at 0x380.
+TIMER_BASE = {u: 0x40016880 + 0x80 * 'ABCDEF'.index(u) for u in 'ABCDEF'}
+T_REG = dict(CR=0x00, PER=0x14, CMP1=0x1C, CMP3=0x28, DT=0x38, RST=0x54)
+MASTER_BASE = 0x40016800
+M_REG = dict(MPER=0x14, MCMP2=0x24)
+ADCPS1 = 0x40016800 + 0x380 + 0x80
+ADC1R = 0x40016800 + 0x380 + 0x3C
+DUTY_DOC = (0.1, 0.9)  # PowerAPI::setDutyCycle docs: "between 0.1 and 0.9"
+TOL_DUTY = 0.01
+F_LOW = 100000
+
+
+def fbits(x):
+    return struct.unpack('<I', struct.pack('<f', x))[0]
+
+
+def med(m):
+    return 'none' if m is None else f'{m["median"]:.4f}'
+
+
+def pcall(tgt, name, leg=0, *args):
+    return tgt.step('POWER_CALL', PC[name], leg, *args)['ret0']
+
+
+def leg_timer(leg):
+    """The HRTIM timer of a leg: the timer its first PWM pin's output belongs to (datasheet AF13)."""
+    return HRTIM_OUT[SPIN_TO_MCU[leg['pins'][0]]][1]
+
+
+def treg(unit, name):
+    w = th.read_words(TIMER_BASE[unit] + T_REG[name], 1)
+    return None if w is None else w[0]
+
+
+def mreg(name):
+    w = th.read_words(MASTER_BASE + M_REG[name], 1)
+    return None if w is None else w[0]
+
+
+def period_expected(unit, f, updown):
+    """RM0440: f = fHRTIM x 32 / 2^CKPSC / PER, halved in up-down counting (CKPSC from TIMxCR[2:0])."""
+    ckpsc = treg(unit, 'CR') & 7
+    return round(F_HRTIM * 32 / (1 << ckpsc) / f / (2 if updown else 1)), ckpsc
+
+
+def probe_duty(probes, ch, f):
+    probes.s.set_timebase(4 / f / 10)
+    probes.s.set_edge_trigger(ch, 1.65, sweep='AUTO')
+    probes.s.run()
+    return probes.s.measure_series('PDUTy', ch, n=3)
+
+
+def check_power(r, tgt, probes):
+    """L0-SHD-11..21: every shield.power call at effect depth on a fresh boot (Twist 1.4.2)."""
+    th.openocd('reset run', check=False)
+    if tgt.wait_boot() is None:
+        r.line('L0-SHD-11', False, 'shield.power getters', '', 'firmware did not boot again')
+        return
+    legs = r.ov['legs']
+    f0, fmin = r.ov['frequency'], r.ov['min_frequency']
+    updown = [lg['modulation'] == 'UpDwn' for lg in legs]
+    dt_frac = [lg['dead_time'][0] * 1e-9 * f0 for lg in legs]
+    pcall(tgt, 'INIT_BUCK', len(legs))
+    units = [leg_timer(lg) for lg in legs]
+
+    # L0-SHD-11 getters after initBuck(ALL)
+    gf, gfmin = pcall(tgt, 'GET_FREQUENCY'), pcall(tgt, 'GET_FREQUENCY_MIN')
+    bad, got = [], [f'getFrequency {gf}, getFrequencyMin {gfmin}']
+    if gf != f0 or gfmin != fmin:
+        bad.append(got[0])
+    pers = []
+    for j, (lg, u) in enumerate(zip(legs, units)):
+        per, perx = pcall(tgt, 'GET_PERIOD', j), treg(u, 'PER')
+        exp, ckpsc = period_expected(u, f0, updown[j])
+        pers.append(perx)
+        dmax, dmin = bits_f32(pcall(tgt, 'GET_DUTY_MAX', j)), bits_f32(pcall(tgt, 'GET_DUTY_MIN', j))
+        rmax, rmin = pcall(tgt, 'GET_DUTY_MAX_RAW', j), pcall(tgt, 'GET_DUTY_MIN_RAW', j)
+        got.append(f'{lg["name"]} (timer {u}): getPeriod {per}, PER{u}R {perx} (CKPSC {ckpsc}), duty max {dmax:.4g} '
+                   f'({rmax}), min {dmin:.4g} ({rmin})')
+        if per != exp or perx != exp:
+            bad.append(f'{lg["name"]} period {per} / PER {perx}, expected {exp}')
+        if abs(dmax - DUTY_DOC[1]) > 1e-6 or abs(dmin - DUTY_DOC[0]) > 1e-6 or \
+                rmax != round(DUTY_DOC[1] * exp) or rmin != round(DUTY_DOC[0] * exp):
+            bad.append(f'{lg["name"]} duty limits {dmin:.4g}..{dmax:.4g} ({rmin}..{rmax})')
+    r.line('L0-SHD-11', not bad, 'getters after initBuck(ALL): frequency, minimum frequency, period, duty limits',
+           f'getFrequency {f0} (default-frequency), getFrequencyMin {fmin} (min-frequency); getPeriod = PERxR = '
+           f'fHRTIM x 32 / 2^CKPSC / f{" / 2 (UpDwn)" if any(updown) else ""} (RM0440); duty limits 0.1..0.9 '
+           '(setDutyCycle docs), raw = limit x period',
+           ('; '.join(bad) + ' | ' if bad else 'as expected: ') + '; '.join(got))
+
+    # L0-SHD-12 setDutyCycle / setDutyCycleRaw, outputs on the probes (buck convention)
+    bad, got = [], []
+    for j, (lg, u) in enumerate(zip(legs, units)):
+        pcall(tgt, 'SET_DUTY', j, fbits(0.3))
+        c1 = treg(u, 'CMP1')
+        got.append(f'{lg["name"]} CMP1{u}R {c1}')
+        if c1 != round(0.3 * pers[j]):
+            bad.append(f'{lg["name"]} CMP1 {c1}, expected {round(0.3 * pers[j])}')
+        tgt.step('POWER_START', j)
+    for j, lg in enumerate(legs):
+        for k, (p, mcu, out) in enumerate(outputs(lg)):
+            if mcu not in PROBE_CH:
+                continue
+            # PWMx1 (buck, pwm-x1-high default 1): the duty is output 1's; output 2 is its complement; both lose
+            # the dead time (overlay default-dead-time).
+            exp = (0.3 if out.endswith('1') else 0.7) - dt_frac[j]
+            m = probe_duty(probes, PROBE_CH[mcu], f0)
+            got.append(f'{mcu} ({out}) duty {med(m)}')
+            if m is None or abs(m['median'] - exp) > TOL_DUTY:
+                bad.append(f'{mcu} duty, expected {exp:.3f}')
+    pcall(tgt, 'SET_DUTY_RAW', 0, round(0.25 * pers[0]))
+    c1 = treg(units[0], 'CMP1')
+    got.append(f'setDutyCycleRaw({legs[0]["name"]}, {round(0.25 * pers[0])}): CMP1 {c1}')
+    if c1 != round(0.25 * pers[0]):
+        bad.append(f'raw duty CMP1 {c1}')
+    pcall(tgt, 'SET_DUTY', 0, fbits(0.3))
+    r.line('L0-SHD-12', not bad, 'setDutyCycle(leg, 0.3) and setDutyCycleRaw: compare register and duty on the pins',
+           'CMP1xR = 0.3 x period; on the probes, output 1 duty 0.3 and output 2 duty 0.7, each minus the overlay dead '
+           f'time ({legs[0]["dead_time"][0]} ns x {f0} Hz) ±{TOL_DUTY}; setDutyCycleRaw(0.25 x period) writes CMP1',
+           ('; '.join(bad) + ' | ' if bad else 'as expected: ') + '; '.join(got))
+
+    # L0-SHD-13 duty limits on LEG1
+    u, per, lg = units[0], pers[0], legs[0]
+    steps = []
+    pcall(tgt, 'SET_DUTY_MAX', 0, fbits(0.8))
+    gmax, gmaxr = bits_f32(pcall(tgt, 'GET_DUTY_MAX', 0)), pcall(tgt, 'GET_DUTY_MAX_RAW', 0)
+    pcall(tgt, 'SET_DUTY', 0, fbits(0.95))
+    steps.append(('setDutyCycleMax(0.8), setDutyCycle(0.95)', abs(gmax - 0.8) < 1e-6 and gmaxr == round(0.8 * per)
+                  and treg(u, 'CMP1') == round(0.8 * per), f'max {gmax:.4g} ({gmaxr}), CMP1 {treg(u, "CMP1")}'))
+    pcall(tgt, 'SET_DUTY_MIN', 0, fbits(0.2))
+    gmin, gminr = bits_f32(pcall(tgt, 'GET_DUTY_MIN', 0)), pcall(tgt, 'GET_DUTY_MIN_RAW', 0)
+    pcall(tgt, 'SET_DUTY', 0, fbits(0.05))
+    steps.append(('setDutyCycleMin(0.2), setDutyCycle(0.05)', abs(gmin - 0.2) < 1e-6 and gminr == round(0.2 * per)
+                  and treg(u, 'CMP1') == round(0.2 * per), f'min {gmin:.4g} ({gminr}), CMP1 {treg(u, "CMP1")}'))
+    hi, lo = round(0.7 * per), round(0.4 * per)
+    pcall(tgt, 'SET_DUTY_MAX_RAW', 0, hi)
+    gmaxr, gmax = pcall(tgt, 'GET_DUTY_MAX_RAW', 0), bits_f32(pcall(tgt, 'GET_DUTY_MAX', 0))
+    pcall(tgt, 'SET_DUTY_RAW', 0, round(0.85 * per))
+    steps.append((f'setDutyCycleMaxRaw({hi}), setDutyCycleRaw({round(0.85 * per)})',
+                  gmaxr == hi and abs(gmax - hi / per) < 1e-4 and treg(u, 'CMP1') == hi,
+                  f'max raw {gmaxr} ({gmax:.4g}), CMP1 {treg(u, "CMP1")}'))
+    pcall(tgt, 'SET_DUTY_MIN_RAW', 0, lo)
+    gminr, gmin = pcall(tgt, 'GET_DUTY_MIN_RAW', 0), bits_f32(pcall(tgt, 'GET_DUTY_MIN', 0))
+    pcall(tgt, 'SET_DUTY_RAW', 0, round(0.15 * per))
+    steps.append((f'setDutyCycleMinRaw({lo}), setDutyCycleRaw({round(0.15 * per)})',
+                  gminr == lo and abs(gmin - lo / per) < 1e-4 and treg(u, 'CMP1') == lo,
+                  f'min raw {gminr} ({gmin:.4g}), CMP1 {treg(u, "CMP1")}'))
+    pcall(tgt, 'SET_DUTY_MAX', 0, fbits(DUTY_DOC[1]))
+    pcall(tgt, 'SET_DUTY_MIN', 0, fbits(DUTY_DOC[0]))
+    pcall(tgt, 'SET_DUTY', 0, fbits(0.3))
+    r.line('L0-SHD-13', all(ok for _, ok, _ in steps), f'duty limits on {lg["name"]}: set, read back, clamp',
+           'each limit read back (float and raw = limit x period); a duty beyond it writes the limit to CMP1',
+           '; '.join(f'{t}: {g}' + ('' if ok else ' (wrong)') for t, ok, g in steps))
+
+    # L0-SHD-14 setTriggerValue
+    bad, got = [], []
+    for j, (lg, u) in enumerate(zip(legs, units)):
+        pcall(tgt, 'SET_TRIGGER', j, fbits(0.25))
+        c3 = treg(u, 'CMP3')
+        got.append(f'{lg["name"]} CMP3{u}R {c3}')
+        if c3 != round(0.25 * pers[j]):
+            bad.append(f'{lg["name"]} CMP3 {c3}')
+    r.line('L0-SHD-14', not bad, 'setTriggerValue(leg, 0.25): the ADC trigger compare',
+           'CMP3xR = 0.25 x period (the leg ADC trigger compare)', ('; '.join(bad) + ' | ' if bad else
+                                                                    'as expected: ') + '; '.join(got))
+
+    # L0-SHD-15 setAdcDecim (LEG1: ADC trigger 1, AD1TAC3 in ADC1R; AD1PSC = ADCPS1[4:0])
+    pcall(tgt, 'SET_ADC_DECIM', 0, 4)
+    w = th.read_words(ADCPS1, 1)
+    a1 = th.read_words(ADC1R, 1)
+    psc, src = (None, None) if w is None or a1 is None else (w[0] & 0x1F, a1[0] >> 11 & 1)
+    r.line('L0-SHD-15', psc == 3 and src == 1, f'setAdcDecim({legs[0]["name"]}, 4): ADC trigger post-scaler',
+           'ADC1R.AD1TAC3 1 (timer A CMP3 drives ADC trigger 1) and ADCPS1.AD1PSC 3 (one trigger in 4, RM0440)',
+           f'AD1TAC3 {src}, AD1PSC {psc}')
+    pcall(tgt, 'SET_ADC_DECIM', 0, 1)
+
+    # L0-SHD-16 setPhaseShift on the second leg (the first is the reference)
+    j = 1 if len(legs) > 1 else 0
+    pcall(tgt, 'SET_PHASE', j, 180)
+    mper, mcmp2, rst = mreg('MPER'), mreg('MCMP2'), treg(units[j], 'RST')
+    ok = mcmp2 == round(mper * 180 / 360) and rst is not None and rst >> 6 & 1 and not rst >> 4 & 1
+    r.line('L0-SHD-16', ok, f'setPhaseShift({legs[j]["name"]}, 180): reset on the master compare',
+           f'timer {units[j]} reset by MSTCMP2 (RST{units[j]}R bit 6), not MSTPER (bit 4); MCMP2R = 180/360 x MPER '
+           '(RM0440)', f'RST{units[j]}R {rst if rst is None else hex(rst)}, MCMP2R {mcmp2}, MPER {mper}')
+
+    # L0-SHD-17 setFrequency
+    pcall(tgt, 'SET_FREQUENCY', 0, F_LOW)
+    gf = pcall(tgt, 'GET_FREQUENCY')
+    bad, got = [], [f'getFrequency {gf}']
+    if gf != F_LOW:
+        bad.append(f'getFrequency {gf}')
+    for j, (lg, u) in enumerate(zip(legs, units)):
+        exp, _ = period_expected(u, F_LOW, updown[j])
+        per, c1 = treg(u, 'PER'), treg(u, 'CMP1')
+        got.append(f'{lg["name"]} PER {per}, CMP1 {c1}')
+        if per != exp or pcall(tgt, 'GET_PERIOD', j) != exp:
+            bad.append(f'{lg["name"]} period {per}, expected {exp}')
+        if j > 0 and c1 != round(0.3 * exp):  # LEG1 went through the limit steps; its duty is 0.3 again
+            bad.append(f'{lg["name"]} CMP1 {c1}: duty not kept')
+    for j, lg in enumerate(legs):
+        probe = next((mcu for _, mcu, _ in outputs(lg) if mcu in PROBE_CH), None)
+        if probe:
+            m = probes.frequency(PROBE_CH[probe], F_LOW)
+            got.append(f'{probe} {"none" if m is None else round(m["median"])} Hz')
+            if m is None or abs(m['median'] - F_LOW) > TOL_FREQ * F_LOW:
+                bad.append(f'{probe} frequency')
+    pcall(tgt, 'SET_FREQUENCY', 0, f0)
+    r.line('L0-SHD-17', not bad, f'setFrequency({F_LOW}): getter, period, duty kept, pins',
+           f'getFrequency {F_LOW}; PERxR = getPeriod per the RM0440 formula; CMP1 = 0.3 x the new period; '
+           f'{F_LOW} Hz ±{TOL_FREQ:.1%} on the probes', ('; '.join(bad) + ' | ' if bad else 'as expected: ') +
+           '; '.join(got))
+
+    # L0-SHD-18 capacitor switch, L0-SHD-19 driver switch (pin levels)
+    for cid, pin_key, off_name, on_name, off_lvl, on_lvl, what in (
+            ('L0-SHD-18', 'capa', 'DISCONNECT_CAPACITOR', 'CONNECT_CAPACITOR', 1, 0, 'capacitor'),
+            ('L0-SHD-19', 'driver', 'DISCONNECT_DRIVER', 'CONNECT_DRIVER', 0, 1, 'driver')):
+        res, bad = [], []
+        for j, lg in enumerate(legs):
+            pin = lg[pin_key]
+            if not pin:
+                continue
+            for name, lvl in ((off_name, off_lvl), (on_name, on_lvl), (off_name, off_lvl)):
+                pcall(tgt, name, j)
+                st = pins_state([pin])
+                got_lvl = None if st is None else st[pin][1]
+                res.append(f'{lg["name"]} {name.lower()}: pin {pin} at {got_lvl}')
+                if got_lvl != lvl:
+                    bad.append(f'{lg["name"]} {name.lower()} left pin {pin} at {got_lvl}')
+        if what == 'capacitor':
+            exp = ('connectCapacitor drives the capacitor pin low, disconnectCapacitor high (the level initBuck leaves '
+                   'is connected)')
+        else:
+            exp = 'connectDriver drives the driver pin high ("turns the driver ON"), disconnectDriver low ("OFF", docs)'
+        r.line(cid, not bad, f'{what} switch: connect / disconnect on the declared pin', exp,
+               ('; '.join(bad) + ' | ' if bad else 'as expected: ') + '; '.join(res))
+
+    # L0-SHD-20 initBoost / initMode: the switch convention on the PA9 probe (LEG1 output 2)
+    lg = legs[0]
+    probe = next(((mcu, out) for _, mcu, out in outputs(lg) if mcu in PROBE_CH), None)
+    res, bad = [], []
+    for j in range(len(legs)):
+        tgt.step('POWER_STOP', j)
+    for label, name, args, x1 in (('initBoost', 'INIT_BOOST', (), False),
+                                  ('initMode(PWMx1, VOLTAGE_MODE)', 'INIT_MODE', (PWMX1, VOLTAGE_MODE), True),
+                                  ('initMode(PWMx2, VOLTAGE_MODE)', 'INIT_MODE', (PWMX2, VOLTAGE_MODE), False),
+                                  ('initBuck', 'INIT_BUCK', (), True)):
+        pcall(tgt, name, 0, *args)
+        pcall(tgt, 'SET_DUTY', 0, fbits(0.3))
+        tgt.step('POWER_START', 0)
+        if probe:
+            on_out1 = probe[1].endswith('1')
+            exp = (0.3 if on_out1 == x1 else 0.7) - dt_frac[0]
+            m = probe_duty(probes, PROBE_CH[probe[0]], f0)
+            res.append(f'{label}: {probe[0]} {med(m)}')
+            if m is None or abs(m['median'] - exp) > TOL_DUTY:
+                bad.append(f'{label}: {probe[0]} duty, expected {exp:.3f}')
+        tgt.step('POWER_STOP', 0)
+    r.line('L0-SHD-20', bool(probe) and not bad, f'initBoost / initMode / initBuck on {lg["name"]}: switch convention',
+           f'duty 0.3: PWMx1 (buck, pwm-x1-high default) puts it on output 1, PWMx2 (boost) on output 2 (PwmHAL.h); '
+           f'on {probe[0] if probe else "a probe"} ({probe[1] if probe else "?"}) 0.3 or 0.7 minus the dead time, '
+           f'±{TOL_DUTY}', ('; '.join(bad) + ' | ' if bad else 'as expected: ') + '; '.join(res))
+
+    # L0-SHD-21 setDeadTime: register (the probes check it nightly, L0-PWM-20)
+    u = units[0]
+    pcall(tgt, 'SET_DEAD_TIME', 0, 200, 300)
+    dt = treg(u, 'DT')
+    if dt is None:
+        r.line('L0-SHD-21', False, 'setDeadTime', '', 'SWD read failed')
+        return
+    prsc = dt >> 10 & 7
+    tick = (1 << prsc) / (F_HRTIM * 8)  # RM0440: tDTG = tHRTIM / 8 x 2^DTPRSC
+    rise, fall = dt & 0x1FF, dt >> 16 & 0x1FF
+    er, ef = round(200e-9 / tick), round(300e-9 / tick)
+    r.line('L0-SHD-21', rise == er and fall == ef, f'setDeadTime({lg["name"]}, 200, 300): dead-time register',
+           f'DT{u}R rising {er}, falling {ef} ticks of tHRTIM / 8 x 2^DTPRSC (RM0440)',
+           f'DT{u}R {dt:#x}: DTPRSC {prsc}, rising {rise}, falling {fall}')
+
+
 def check_ngnd(r, tgt, rep):
     if not r.ov['ngnd'] and not rep['has_ngnd']:
         r.line('L0-SHD-07', True, 'shield.ngnd turnOn / turnOff on the declared pin',
@@ -612,13 +916,15 @@ def main():
         scope = rigol_mho.RigolScope(rigol_mho.open_transport())
         try:
             check_init(r, tgt)
-            check_legs(r, tgt, Probes(scope))
+            probes = Probes(scope)
+            check_legs(r, tgt, probes)
             values = sensor_values(tgt, rep['sensor_count'])
             check_sensors(r, tgt, values)
             check_override(r, tgt, values)  # before spin.data.start(): Sensors.h forbids it after
             check_ngnd(r, tgt, rep)
             check_mapping(r, tgt, 'a', 1)  # one boot each: enabling twice would enable every sensor twice
             check_mapping(r, tgt, 'b', 0)
+            check_power(r, tgt, probes)  # a fresh boot again: every shield.power call
         finally:
             th.openocd('reset run', check=False)  # leave the CUT with no output running
             scope.display_only(1, 2, 3, 4)
