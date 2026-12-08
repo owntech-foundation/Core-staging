@@ -74,6 +74,14 @@
     "One firmware for the module (env NVS, tests/firmware/metadata_nvs): the host commands steps over SWD and judges the return codes and the bytes read back. Nightly tier: `tests/run_all.sh --l0 --target --nightly` (two firmwares, three flashes); without `--nightly` the module reports BLOCKED.",
     "The CUT's NVS partition (0x0807F000, 4 kB) is shared with sensor calibration and safety thresholds: the module backs it up over SWD before writing and writes the same bytes back at the end (L0-NVS-13). Safety threshold store/retrieve is a gap pending the Safety API graduation (#35)."
    ]
+  },
+  {
+   "id": "safety",
+   "title": "Safety",
+   "question": "Does the converter reach its safe state without relying on the CPU? CPU supervision, hardware trips and their declared fault reaction times (ADR 0009).",
+   "notes": [
+    "On-target tests run on a bare Spin through an ST-Link: `tests/run_all.sh --l0 --target`, or the test's own `run.sh --run`. They reflash the board: flash env USB again before a bench session."
+   ]
   }
  ],
  "tests": [
@@ -3266,6 +3274,290 @@
    "criterion": "INFO: seconds from the backup to the write-back, and steps run",
    "tier": "nightly",
    "target_tier": "nightly"
+  },
+  {
+   "id": "L0-ALC-00",
+   "tab": "safety",
+   "level": "L0",
+   "title": "Allocation test harness failure before a reported criterion must fail the campaign",
+   "criterion": "Reported only when the allocation scripts fail before their criteria.",
+   "source": "campaign runner",
+   "status": "implemented",
+   "status_note": "Infrastructure fallback",
+   "reports_only_failures": true,
+   "harness": "tests/run_all.sh --l0"
+  },
+  {
+   "id": "L0-ALC-01",
+   "tab": "safety",
+   "level": "L0",
+   "title": "A current on a comparator pin gets a comparator on its high bound and an ADC-watchdog window on its low bound",
+   "criterion": ".a paths comparator high, watchdog low; .b PA1: COMP1 -> FLT4, ADC1 AWD1 -> FLT1; .c DAC code and watchdog counts from the sensor gain and offset",
+   "conditions": "Synthetic boards on real Spin pins; pure Python, no hardware",
+   "source": "ADR 0009; `zephyr/modules/owntech_safety_api/scripts/safety_allocation.py`",
+   "status": "implemented",
+   "status_note": "Implemented 2026-11-14 (issue luizvilla/Core#17)",
+   "harness": "tests/run_all.sh --l0"
+  },
+  {
+   "id": "L0-ALC-02",
+   "tab": "safety",
+   "level": "L0",
+   "title": "A comparator shared by two pins (COMP3: PA0, PC1) serves only one limit",
+   "criterion": "only the higher-priority limit gets COMP3",
+   "conditions": "Synthetic boards on real Spin pins; pure Python, no hardware",
+   "source": "ADR 0009; `zephyr/modules/owntech_safety_api/scripts/safety_allocation.py`",
+   "status": "implemented",
+   "status_note": "Implemented 2026-11-14 (issue luizvilla/Core#17)",
+   "harness": "tests/run_all.sh --l0"
+  },
+  {
+   "id": "L0-ALC-03",
+   "tab": "safety",
+   "level": "L0",
+   "title": "A fault input taken by a comparator is not given to the ADC watchdog that shares it",
+   "criterion": "COMP1 on FLT4: ADC2 AWD1 (FLT4) not used",
+   "conditions": "Synthetic boards on real Spin pins; pure Python, no hardware",
+   "source": "ADR 0009; `zephyr/modules/owntech_safety_api/scripts/safety_allocation.py`",
+   "status": "implemented",
+   "status_note": "Implemented 2026-11-14 (issue luizvilla/Core#17)",
+   "harness": "tests/run_all.sh --l0"
+  },
+  {
+   "id": "L0-ALC-04",
+   "tab": "safety",
+   "level": "L0",
+   "title": "A limit with no free hardware channel stops the build unless the shield states an exception",
+   "criterion": ".a one error naming the limit and the fix; .b with an exception: software path, no error",
+   "conditions": "Synthetic boards on real Spin pins; pure Python, no hardware",
+   "source": "ADR 0009; `zephyr/modules/owntech_safety_api/scripts/safety_allocation.py`",
+   "status": "implemented",
+   "status_note": "Implemented 2026-11-14 (issue luizvilla/Core#17)",
+   "harness": "tests/run_all.sh --l0"
+  },
+  {
+   "id": "L0-ALC-05",
+   "tab": "safety",
+   "level": "L0",
+   "title": "protection = software uses no hardware channel",
+   "criterion": "no fault input used",
+   "conditions": "Synthetic boards on real Spin pins; pure Python, no hardware",
+   "source": "ADR 0009; `zephyr/modules/owntech_safety_api/scripts/safety_allocation.py`",
+   "status": "implemented",
+   "status_note": "Implemented 2026-11-14 (issue luizvilla/Core#17)",
+   "harness": "tests/run_all.sh --l0"
+  },
+  {
+   "id": "L0-ALC-06",
+   "tab": "safety",
+   "level": "L0",
+   "title": "priority decides which limit gets a scarce hardware channel",
+   "criterion": "the priority-1 limit gets the window first",
+   "conditions": "Synthetic boards on real Spin pins; pure Python, no hardware",
+   "source": "ADR 0009; `zephyr/modules/owntech_safety_api/scripts/safety_allocation.py`",
+   "status": "implemented",
+   "status_note": "Implemented 2026-11-14 (issue luizvilla/Core#17)",
+   "harness": "tests/run_all.sh --l0"
+  },
+  {
+   "id": "L0-ALC-07",
+   "tab": "safety",
+   "level": "L0",
+   "title": "comparator-bound = low puts the comparator on the low bound, inverted",
+   "criterion": "comparator on the low bound, polarity inverted",
+   "conditions": "Synthetic boards on real Spin pins; pure Python, no hardware",
+   "source": "ADR 0009; `zephyr/modules/owntech_safety_api/scripts/safety_allocation.py`",
+   "status": "implemented",
+   "status_note": "Implemented 2026-11-14 (issue luizvilla/Core#17)",
+   "harness": "tests/run_all.sh --l0"
+  },
+  {
+   "id": "L0-ALC-08",
+   "tab": "safety",
+   "level": "L0",
+   "title": "A non-linear sensor gets no comparator or watchdog threshold",
+   "criterion": "error unless an exception",
+   "conditions": "Synthetic boards on real Spin pins; pure Python, no hardware",
+   "source": "ADR 0009; `zephyr/modules/owntech_safety_api/scripts/safety_allocation.py`",
+   "status": "implemented",
+   "status_note": "Implemented 2026-11-14 (issue luizvilla/Core#17)",
+   "harness": "tests/run_all.sh --l0"
+  },
+  {
+   "id": "L0-ALC-09",
+   "tab": "safety",
+   "level": "L0",
+   "title": "A short-low or short-high leg needs a hardware trip on its own current, or a stated risk",
+   "criterion": "error without; ok with a trip or short-risk-accepted",
+   "conditions": "Synthetic boards on real Spin pins; pure Python, no hardware",
+   "source": "ADR 0009; `zephyr/modules/owntech_safety_api/scripts/safety_allocation.py`",
+   "status": "implemented",
+   "status_note": "Implemented 2026-11-14 (issue luizvilla/Core#17)",
+   "harness": "tests/run_all.sh --l0"
+  },
+  {
+   "id": "L0-ALC-10",
+   "tab": "safety",
+   "level": "L0",
+   "title": "A safe output not declared safe at reset gives a warning that explains why and how to fix it",
+   "criterion": "warning contains why it matters and the fix",
+   "conditions": "Synthetic boards on real Spin pins; pure Python, no hardware",
+   "source": "ADR 0009; `zephyr/modules/owntech_safety_api/scripts/safety_allocation.py`",
+   "status": "implemented",
+   "status_note": "Implemented 2026-11-14 (issue luizvilla/Core#17)",
+   "harness": "tests/run_all.sh --l0"
+  },
+  {
+   "id": "L0-ALC-11",
+   "tab": "safety",
+   "level": "L0",
+   "title": "Every shield devicetree builds with the protection allocation in strict mode",
+   "criterion": "per shield: builds; every hardware limit covered or excepted",
+   "conditions": "Every zephyr/boards/shields/*/*.overlay, env SAFETY_CHECK, target idedata (devicetree + allocation, no compile)",
+   "source": "ADR 0009; `zephyr/modules/owntech_safety_api/scripts/safety_allocation.py`",
+   "status": "implemented",
+   "status_note": "Implemented 2026-11-14 (issue luizvilla/Core#17)",
+   "harness": "tests/run_all.sh --l0"
+  },
+  {
+   "id": "L0-ALC-12",
+   "tab": "safety",
+   "level": "L0",
+   "title": "The committed protection tables match the build",
+   "criterion": "per shield: docs/safety/boards/<shield>.md identical to the generated table",
+   "conditions": "Same build as L0-ALC-11",
+   "source": "ADR 0009; `zephyr/modules/owntech_safety_api/scripts/safety_allocation.py`",
+   "status": "implemented",
+   "status_note": "Implemented 2026-11-14 (issue luizvilla/Core#17)",
+   "harness": "tests/run_all.sh --l0"
+  },
+  {
+   "id": "L0-ALC-16",
+   "tab": "safety",
+   "level": "L0",
+   "title": "A sensor whose counts fall as the value rises gets hardware paths with its bounds swapped",
+   "criterion": "gain -0.00938, offset 19.73, limits ±7 A: comparator on the high bound, inverted, DAC 1357 (a); watchdog window 1357..2850 (b); on an 8-bit watchdog alone 84..178 (c); software protection still accepted (d); the protection table notes it (e)",
+   "conditions": "Synthetic boards, pure Python (test_allocation.py)",
+   "source": "ADR 0009 (amended 2026-11-26); owntech-foundation/Core-staging#17; `zephyr/modules/owntech_safety_api/scripts/safety_allocation.py`",
+   "status": "implemented",
+   "status_note": "Refused negative gains from 2026-11-24 (#28); supported from 2026-11-26 (issue luizvilla/Core#43)",
+   "harness": "tests/run_all.sh --l0"
+  },
+  {
+   "id": "L0-API-00",
+   "tab": "safety",
+   "level": "L0",
+   "title": "One Safety API test harness failure before a reported criterion must fail the campaign",
+   "criterion": "Reported only when a build, a flash or the harness fails before its criteria.",
+   "source": "campaign runner",
+   "status": "implemented",
+   "status_note": "Infrastructure fallback",
+   "reports_only_failures": true
+  },
+  {
+   "id": "L0-API-01",
+   "tab": "safety",
+   "level": "L0",
+   "title": "Development-only calls do not compile in a production build",
+   "criterion": ".a safety.disarm() without development mode fails to build, with the message naming safety-mode; .b the same source builds in development mode; .c CONFIG_OWNTECH_SAFETY_RUNTIME_SELFTEST=n without development mode fails to build",
+   "conditions": "Twist 1.4.1 devicetree, env SAFETY_MODE, no board",
+   "source": "ADR 0009; `zephyr/modules/owntech_safety_api/zephyr/public_api/SafetyAPI.h`",
+   "status": "implemented",
+   "status_note": "Implemented 2026-11-14 (issue luizvilla/Core#22)",
+   "harness": "tests/run_all.sh --l0"
+  },
+  {
+   "id": "L0-API-02",
+   "tab": "safety",
+   "level": "L0",
+   "title": "setChannelReaction() sets the safe state of every leg, applied by the HRTIM",
+   "criterion": ".a Open_Circuit: both outputs of each leg inactive on a fault; .b Short_Circuit before the PWM: low side active on each leg, timers without a leg off; .c refused once the PWM is initialised, fault state kept",
+   "conditions": "Bare Spin with the Twist 1.4.1 devicetree (V_HIGH 10..100, V1_LOW/V2_LOW -10..70, current low limits -11 A); envs SAFETY_API (production) and SAFETY_API_DEV (development mode); control task 100 us, PWM A, C, D, E, F at 200 kHz",
+   "source": "ADR 0009; `zephyr/modules/owntech_safety_api/zephyr/src/safety_setting.cpp`",
+   "status": "implemented",
+   "status_note": "Implemented 2026-11-14 (issue luizvilla/Core#22)",
+   "harness": "tests/run_all.sh --l0 --target",
+   "tier": "per-PR",
+   "target_tier": "per-PR",
+   "covers": [
+    "safety.setChannelReaction",
+    "safety.getChannelReaction"
+   ]
+  },
+  {
+   "id": "L0-API-03",
+   "tab": "safety",
+   "level": "L0",
+   "title": "Software thresholds can be tightened, never loosened beyond the devicetree",
+   "criterion": ".a max looser refused (-2), tighter accepted; .b all or nothing over a list; .c same for min; .d bad sensor or count refused, a sensor with no board limit accepts any value",
+   "conditions": "Bare Spin with the Twist 1.4.1 devicetree (V_HIGH 10..100, V1_LOW/V2_LOW -10..70, current low limits -11 A); envs SAFETY_API (production) and SAFETY_API_DEV (development mode); control task 100 us, PWM A, C, D, E, F at 200 kHz",
+   "source": "ADR 0009; `zephyr/modules/owntech_safety_api/zephyr/src/safety_setting.cpp`",
+   "status": "implemented",
+   "status_note": "Implemented 2026-11-14 (issue luizvilla/Core#22)",
+   "harness": "tests/run_all.sh --l0 --target",
+   "tier": "per-PR",
+   "target_tier": "per-PR",
+   "covers": [
+    "safety.setChannelThresholdMax",
+    "safety.setChannelThresholdMin",
+    "safety.getChannelThresholdMax",
+    "safety.getChannelThresholdMin"
+   ]
+  },
+  {
+   "id": "L0-API-04",
+   "tab": "safety",
+   "level": "L0",
+   "title": "NVS thresholds are accepted only when tighter than the devicetree",
+   "criterion": ".a looser stored values ignored (-5), devicetree value kept; .b tighter stored values retrieved; .c the board's own NVS entry restored after the test",
+   "conditions": "Bare Spin with the Twist 1.4.1 devicetree (V_HIGH 10..100, V1_LOW/V2_LOW -10..70, current low limits -11 A); envs SAFETY_API (production) and SAFETY_API_DEV (development mode); control task 100 us, PWM A, C, D, E, F at 200 kHz",
+   "source": "ADR 0009; `zephyr/modules/owntech_safety_api/zephyr/src/safety_setting.cpp`",
+   "status": "implemented",
+   "status_note": "Implemented 2026-11-14 (issue luizvilla/Core#22)",
+   "harness": "tests/run_all.sh --l0 --target",
+   "tier": "per-PR",
+   "target_tier": "per-PR",
+   "covers": [
+    "safety.storeThreshold",
+    "safety.retrieveThreshold"
+   ]
+  },
+  {
+   "id": "L0-API-05",
+   "tab": "safety",
+   "level": "L0",
+   "title": "The software check reacts like every other trip (production build)",
+   "criterion": ".a software limit tightened; .b TRIP latched with sensor, bound and reading; .c stopped through a forced HRTIM fault, safe output dropped; .d PWM refused while latched, clear, PWM back; .e readable text with how to clear; .f within 5 control periods (+2); .g disableSafetyApi() ignored; .h a trip while the PWM is starting leaves no output on",
+   "conditions": "Bare Spin with the Twist 1.4.1 devicetree (V_HIGH 10..100, V1_LOW/V2_LOW -10..70, current low limits -11 A); envs SAFETY_API (production) and SAFETY_API_DEV (development mode); control task 100 us, PWM A, C, D, E, F at 200 kHz",
+   "source": "ADR 0009; `zephyr/modules/owntech_safety_api/zephyr/src/safety_setting.cpp`",
+   "status": "implemented",
+   "status_note": "Implemented 2026-11-14 (issue luizvilla/Core#22)",
+   "harness": "tests/run_all.sh --l0 --target",
+   "tier": "per-PR",
+   "target_tier": "per-PR",
+   "covers": [
+    "safety.getFault",
+    "safety.clearFault",
+    "safety.getFaultDescription"
+   ]
+  },
+  {
+   "id": "L0-API-06",
+   "tab": "safety",
+   "level": "L0",
+   "title": "Development mode: reported, disarm() works, software limits may be loosened, the software check may be disabled",
+   "criterion": ".a production reports production; .b development reports it (flag, isDevelopmentMode); .c disarm() before the PWM: trips unarmed, CPU supervision armed; .d looser software thresholds accepted; .e looser NVS values retrieved; .f disableSafetyApi() holds the check off; .g.* the software check then reacts as in L0-API-05",
+   "conditions": "Bare Spin with the Twist 1.4.1 devicetree (V_HIGH 10..100, V1_LOW/V2_LOW -10..70, current low limits -11 A); envs SAFETY_API (production) and SAFETY_API_DEV (development mode); control task 100 us, PWM A, C, D, E, F at 200 kHz",
+   "source": "ADR 0009; `zephyr/modules/owntech_safety_api/zephyr/public_api/safety_mode.h`",
+   "status": "implemented",
+   "status_note": "Implemented 2026-11-14 (issue luizvilla/Core#22)",
+   "harness": "tests/run_all.sh --l0 --target",
+   "tier": "per-PR",
+   "target_tier": "per-PR",
+   "covers": [
+    "safety.isDevelopmentMode",
+    "safety.disarm"
+   ]
   }
  ]
 }
