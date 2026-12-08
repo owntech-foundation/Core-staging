@@ -1,0 +1,160 @@
+/*
+ * SPDX-License-Identifier: LGPL-2.1
+ * Copyright (c) 2026 OWNTECH TECHNOLOGIES
+ *
+ * @file main.cpp
+ * @brief L0-SHD test firmware: step executor over the Shield API (Core-staging#106, tracer bullet of the L0 Shield
+ *        module, Core-staging#103).
+ *
+ * Built with a shield overlay (env SHD: the board_shield / board_shield_version of platformio.ini, Twist 1.4.2).
+ * The host writes a step and its arguments over SWD, then increments req_seq; the firmware runs the step from its
+ * background task and answers in ret[] and ack_seq:
+ *  - POWER_INIT_BUCK (1): shield.power.initBuck(ALL);
+ *  - POWER_START (2, arg0 = leg index) / POWER_STOP (3): shield.power.start(leg) / stop(leg);
+ *  - SENSOR (4, arg0 = sensor_t value, arg1 = adc_t, arg2 = raw): enableSensor(sensor, adc) into ret0; for a
+ *    linear sensor, retrieveStoredParameterValue(gain / offset) into ret1 / ret2 (float bits: the parameters in use,
+ *    from the overlay or from NVS); convertRawValue(sensor, raw) into ret4 (float bits); the sensor's name, as the
+ *    Shield API's devicetree list gives it, into name[];
+ *  - POWER_DUTY (6, arg0 = leg index, arg1 = duty as float bits): shield.power.setDutyCycle(leg, duty);
+ *  - NGND (5, arg0 = 1 on, 0 off): shield.ngnd.turnOn() / turnOff(), only when the overlay declares the switch.
+ * The firmware judges nothing: the host reads the pins, the HRTIM registers and the scope, and computes every
+ * expected value from the compiled devicetree.
+ * Only on a bare Spin such as the SPOC CUT: it starts the legs' PWM outputs and drives the driver pins.
+ */
+#include <stdint.h>
+#include <string.h>
+#include <zephyr/kernel.h>
+#include <zephyr/devicetree.h>
+
+#include "ShieldAPI.h"
+#include "SpinAPI.h"
+#include "TaskAPI.h"
+
+static constexpr uint32_t REPORT_MAGIC = 0x53484431U; /* "SHD1" */
+static constexpr uint32_t REPORT_LAYOUT = 1U;
+static constexpr uint32_t NAME_WORDS = 6U;
+
+enum step_t : uint32_t {
+	STEP_POWER_INIT_BUCK = 1,
+	STEP_POWER_START = 2,
+	STEP_POWER_STOP = 3,
+	STEP_SENSOR = 4,
+	STEP_NGND = 5,
+	STEP_POWER_DUTY = 6,
+};
+
+/* Sensor names in sensor_t order (Sensors.h builds the enum with the same devicetree walk). */
+#define SHD_SENSOR_NAME(node_id) DT_PROP(node_id, sensor_name),
+static const char *const sensor_names[] = {DT_FOREACH_STATUS_OKAY(shield_sensors, SHD_SENSOR_NAME)};
+static constexpr uint32_t SENSOR_COUNT = sizeof(sensor_names) / sizeof(sensor_names[0]);
+
+#if DT_NODE_EXISTS(DT_NODELABEL(ngnd)) && defined(CONFIG_OWNTECH_NGND_DRIVER)
+#define SHD_HAS_NGND 1U
+#else
+#define SHD_HAS_NGND 0U
+#endif
+
+struct shd_report_t {
+	uint32_t magic;
+	uint32_t layout;
+	uint32_t sensor_count; /* sensor_t values 1..sensor_count */
+	uint32_t has_ngnd;
+	uint32_t step;         /* host */
+	uint32_t arg[3];       /* host */
+	uint32_t req_seq;      /* host: incremented after the step is written */
+	uint32_t ack_seq;      /* firmware: req_seq once the step ran */
+	uint32_t ret[5];       /* firmware: see the steps above (ret3 = retrieveStoredConversionType for SENSOR) */
+	uint32_t name[NAME_WORDS]; /* firmware: sensor name, NUL padded */
+};
+
+__attribute__((used)) volatile shd_report_t g_shd_report;
+
+static uint32_t float_bits(float32_t x)
+{
+	uint32_t bits;
+	memcpy(&bits, &x, sizeof(bits));
+	return bits;
+}
+
+static void run_step(uint32_t step)
+{
+	for (uint32_t i = 0; i < 5U; i++) {
+		g_shd_report.ret[i] = 0U;
+	}
+	switch (step) {
+	case STEP_POWER_INIT_BUCK:
+		shield.power.initBuck(ALL);
+		break;
+	case STEP_POWER_START:
+		shield.power.start(static_cast<leg_t>(g_shd_report.arg[0]));
+		break;
+	case STEP_POWER_STOP:
+		shield.power.stop(static_cast<leg_t>(g_shd_report.arg[0]));
+		break;
+	case STEP_POWER_DUTY: {
+		float32_t duty;
+		uint32_t bits = g_shd_report.arg[1];
+		memcpy(&duty, &bits, sizeof(duty));
+		shield.power.setDutyCycle(static_cast<leg_t>(g_shd_report.arg[0]), duty);
+		break;
+	}
+	case STEP_SENSOR: {
+		sensor_t sensor = static_cast<sensor_t>(g_shd_report.arg[0]);
+		adc_t adc = static_cast<adc_t>(g_shd_report.arg[1]);
+		int8_t rc = shield.sensors.enableSensor(sensor, adc);
+		g_shd_report.ret[0] = static_cast<uint32_t>(static_cast<int32_t>(rc));
+		if (shield.sensors.retrieveStoredConversionType(sensor) == conversion_linear) {
+			g_shd_report.ret[1] = float_bits(shield.sensors.retrieveStoredParameterValue(sensor, gain));
+			g_shd_report.ret[2] = float_bits(shield.sensors.retrieveStoredParameterValue(sensor, offset));
+		}
+		g_shd_report.ret[3] = static_cast<uint32_t>(static_cast<int32_t>(
+			shield.sensors.retrieveStoredConversionType(sensor)));
+		g_shd_report.ret[4] = float_bits(
+			shield.sensors.convertRawValue(sensor, static_cast<uint16_t>(g_shd_report.arg[2])));
+		char name[NAME_WORDS * 4U] = {0};
+		uint32_t index = g_shd_report.arg[0];
+		if (index >= 1U && index <= SENSOR_COUNT) {
+			strncpy(name, sensor_names[index - 1U], sizeof(name) - 1U);
+		}
+		for (uint32_t i = 0; i < NAME_WORDS; i++) {
+			uint32_t w;
+			memcpy(&w, &name[4U * i], sizeof(w));
+			g_shd_report.name[i] = w;
+		}
+		break;
+	}
+	case STEP_NGND:
+#if SHD_HAS_NGND
+		if (g_shd_report.arg[0] != 0U) {
+			shield.ngnd.turnOn();
+		} else {
+			shield.ngnd.turnOff();
+		}
+#endif
+		break;
+	default:
+		break;
+	}
+}
+
+void loop_background_task()
+{
+	if (g_shd_report.req_seq != g_shd_report.ack_seq) {
+		run_step(g_shd_report.step);
+		g_shd_report.ack_seq = g_shd_report.req_seq;
+	}
+	task.suspendBackgroundMs(10);
+}
+
+int main(void)
+{
+	g_shd_report.layout = REPORT_LAYOUT;
+	g_shd_report.sensor_count = SENSOR_COUNT;
+	g_shd_report.has_ngnd = SHD_HAS_NGND;
+	g_shd_report.req_seq = 0U;
+	g_shd_report.ack_seq = 0U;
+	g_shd_report.magic = REPORT_MAGIC;
+	uint32_t background = task.createBackground(loop_background_task);
+	task.startBackground(background);
+	return 0;
+}

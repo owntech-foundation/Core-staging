@@ -75,6 +75,7 @@ object_code() {
         target_pwm) echo PWM-00 ;;
         target_metadata_nvs) echo NVS-00 ;;
         target_task_data) echo TKD-00 ;;
+        target_shield) echo SHD-00 ;;
         l1) echo INT-00 ;;
         *) echo "$1" | tr '[:lower:]' '[:upper:]' ;;
     esac
