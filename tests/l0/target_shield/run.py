@@ -31,16 +31,31 @@ sys.path[:0] = [COMMON, os.path.join(COMMON, 'spoc')]
 import target_harness as th  # noqa: E402
 
 ENV = 'SHD'
+# Per-PR: the latest overlay of each family still made (spec #103). Each env builds tests/firmware/shield with its
+# shield (tests/firmware/pio_tests.ini).
+ENVS = ['SHD', 'SHD_OWN']
+SFX = {'SHD': '', 'SHD_OWN': 'own'}  # criterion ID suffix per env (sid)
+SHIELD_OF = {'SHD': 'twist_v1_4_2', 'SHD_OWN': 'ownverter_v1_1_0'}  # tests/firmware/pio_tests.ini
 MAGIC = 0x53484431  # "SHD1", tests/firmware/shield/main.cpp
 LAYOUT = 3
 FIELDS = ['magic', 'layout', 'sensor_count', 'has_ngnd', 'step'] + [f'arg{i}' for i in range(5)] + ['req_seq', 'ack_seq'] + \
     [f'ret{i}' for i in range(5)] + [f'name{i}' for i in range(6)] + ['x0', 'x1']
 STEP = dict(POWER_INIT_BUCK=1, POWER_START=2, POWER_STOP=3, SENSOR=4, NGND=5, POWER_DUTY=6, SET_LINEAR=7, CONVERT=8,
             PARAMS=9, SET_NTC=10, DEFAULT_SENSORS=11, DATA_START=12, NAME=13, POWER_CALL=14, DAC=15, READ=16,
-            TRIGGER_TEMP=17, ADC_CONFIG=18)
+            TRIGGER_TEMP=17, ADC_CONFIG=18, OWN_TEMP=19)
 BOOT_TIMEOUT_S = 30.0
-DTS = os.path.join(th.REPO, '.pio', 'build', ENV, 'zephyr', 'zephyr.dts')
-CMAKE_CACHE = os.path.join(th.REPO, '.pio', 'build', ENV, 'CMakeCache.txt')
+DTS = CMAKE_CACHE = None
+
+
+def set_env(env):
+    """Point the module at one env's build (firmware, devicetree, CMake cache)."""
+    global ENV, DTS, CMAKE_CACHE
+    ENV = env
+    DTS = os.path.join(th.REPO, '.pio', 'build', env, 'zephyr', 'zephyr.dts')
+    CMAKE_CACHE = os.path.join(th.REPO, '.pio', 'build', env, 'CMakeCache.txt')
+
+
+set_env(ENV)
 DTLIB = os.path.join(th.PKG, 'framework-zephyr', 'scripts', 'dts', 'python-devicetree', 'src')
 
 # Spin pin -> MCU pin (Spin 1.0.0 / 1.1.0 pinouts; the table of L0-PAD and L0-IOM), pins on a GPIO only.
@@ -113,6 +128,18 @@ def shield_name():
     return 'unknown-shield'
 
 
+def shield_name_of(env):
+    """The SHIELD of an env's build, or the one pio_tests.ini gives it when not built yet."""
+    path = os.path.join(th.REPO, '.pio', 'build', env, 'CMakeCache.txt')
+    try:
+        for ln in open(path):
+            if ln.startswith('SHIELD:'):
+                return ln.split('=', 1)[1].strip()
+    except OSError:
+        pass
+    return SHIELD_OF.get(env, 'unknown-shield')
+
+
 def overlay():
     """What the compiled devicetree declares: legs (pins, frequency) and sensors (name, ADC, conversion, defaults),
     in the order the Shield API's enums use (leg_t: okay children of powershield; sensor_t: okay shield-sensors
@@ -156,12 +183,16 @@ def overlay():
         default_adc = n.props['default-adc'].to_string() if 'default-adc' in n.props else 'UNKNOWN_ADC'
         adc = ADC.get(default_adc) or (chans[0]['adc'] if chans else 0)
         sensors.append({'name': n.props['sensor-name'].to_string(), 'adc': adc, 'default_adc': default_adc,
+                        'mux_pins': [n.props[k].to_num() for k in ('mux-spin-pin-1', 'mux-spin-pin-2')
+                                     if k in n.props],
                         'order': n.props['default-order'].to_num() if 'default-order' in n.props else 255,
                         'conv': n.props['sensor-conv-type'].to_string(),
                         'gain': f(n, 'default-gain', 0.0), 'offset': f(n, 'default-offset', 0.0),
                         'r0': f(n, 'default-r0', 0.0), 'b': f(n, 'default-b', 0.0),
                         'rdiv': f(n, 'default-rdiv', 0.0), 't0': f(n, 'default-t0', 0.0), 'chans': chans})
-    return {'frequency': shield.props['default-frequency'].to_num(),
+    pcb = dt.get_node('/pcb') if dt.has_node('/pcb') else None
+    family = pcb.props['shield-name'].to_string().upper() if pcb and 'shield-name' in pcb.props else ''
+    return {'family': family, 'frequency': shield.props['default-frequency'].to_num(),
             'min_frequency': shield.props['min-frequency'].to_num() if 'min-frequency' in shield.props else 0,
             'legs': legs, 'sensors': sensors,
             'ngnd': dt.has_node('/ngnd-switch')}
@@ -240,13 +271,28 @@ def outputs(leg):
 
 
 class Run:
-    def __init__(self, ov, tag):
-        self.ov, self.tag, self.good = ov, tag, True
+    def __init__(self, ov, tag, sfx=''):
+        self.ov, self.tag, self.sfx, self.good = ov, tag, sfx, True
+
+    def cid(self, cid):
+        return sid(cid, self.sfx)
 
     def line(self, cid, ok, text, expected, measured, verdict=None):
-        th.line(cid, verdict or th.judge(ok), f'[{self.tag}] {text}', expected, measured)
+        th.line(self.cid(cid), verdict or th.judge(ok), f'[{self.tag}] {text}', expected, measured)
         if verdict is None:
             self.good &= bool(ok)
+
+    def info(self, cid, text, expected, measured):
+        self.line(cid, True, text, expected, measured, verdict='INFO')
+
+
+def sid(cid, sfx):
+    """Criterion ID for an overlay: the first overlay keeps the plain ID; the others add their suffix
+    (L0-SHD-03.a -> L0-SHD-03.own-a, L0-SHD-11 -> L0-SHD-11.own), so no ID repeats in a campaign."""
+    if not sfx:
+        return cid
+    base, _, sub = cid.partition('.')
+    return f'{base}.{sfx}-{sub}' if sub else f'{base}.{sfx}'
 
 
 def criteria(ov):
@@ -263,7 +309,7 @@ def criteria(ov):
     for k, sn in enumerate(ov['sensors'] if ov else []):
         ids += [(f'L0-SHD-10.{k + 1:02d}', f'setConversionParameters*({sn["name"]}): read back and used')]
     if ov:
-        ids += [('L0-SHD-09.a', 'enableDefaultTwistSensors() + spin.data.start(): ADC sequences'),
+        ids += [('L0-SHD-09.a', 'enableDefault<Shield>Sensors() + spin.data.start(): ADC sequences'),
                 ('L0-SHD-09.b', 'enableDefaultSensors() + spin.data.start(): ADC sequences')]
     if not ov:  # not built yet: one line per criterion, without its legs and sensors
         ids += [('L0-SHD-03', 'initBuck(ALL): each leg\'s pins configured, outputs off'),
@@ -284,19 +330,23 @@ def criteria(ov):
             ('L0-SHD-19', 'driver switch: connect / disconnect on the declared pin'),
             ('L0-SHD-20', 'initBoost / initMode / initBuck: switch convention'),
             ('L0-SHD-21', 'setDeadTime: dead-time register'),
-            ('L0-SHD-22', 'injected reads: getRawValues / getValues / peekLatestValue / getLatestValue')]
+            ('L0-SHD-22', 'injected reads: getRawValues / getValues / peekLatestValue / getLatestValue'),
+            ('L0-SHD-23', 'setOwnverterTempMeas: the temperature mux pins')]
     return ids
 
 
-def blocked(reason, ov=None, tag=None):
-    for cid, text in criteria(ov):
-        th.line(cid, 'BLOCKED', f'[{tag or shield_name()}] {text}', 'on the SPOC bench', reason)
+def blocked(reason, ov=None, tag=None, sfx=None):
+    """BLOCKED lines: for one overlay (sfx given), or for every env of the tier."""
+    runs = [(sfx, tag)] if sfx is not None else [(SFX[e], shield_name_of(e)) for e in ENVS]
+    for sx, tg in runs:
+        for cid, text in criteria(ov):
+            th.line(sid(cid, sx), 'BLOCKED', f'[{tg}] {text}', 'on the SPOC bench', reason)
     return 0
 
 
 def check_boot(r, tgt):
     rep = tgt.wait_boot()
-    r.line('L0-SHD-01', rep is not None, 'env SHD builds, flashes and answers over SWD',
+    r.line('L0-SHD-01', rep is not None, f'env {ENV} builds, flashes and answers over SWD',
            f'pio upload exit 0, magic {MAGIC:#010x}',
            'no report' if rep is None else f"magic {rep['magic']:#010x}, {rep['sensor_count']} sensors, "
            f"NGND {'declared' if rep['has_ngnd'] else 'not declared'}")
@@ -304,7 +354,9 @@ def check_boot(r, tgt):
 
 
 def check_boot_pins(r):
-    pins = sorted({p for lg in r.ov['legs'] for p in lg['pins'] + [lg['driver'], lg['capa']] if p in SPIN_TO_MCU})
+    mux_pins = [p for sn in r.ov['sensors'] for p in sn['mux_pins']]
+    pins = sorted({p for lg in r.ov['legs'] for p in lg['pins'] + [lg['driver'], lg['capa']] if p in SPIN_TO_MCU} |
+                  {p for p in mux_pins if p in SPIN_TO_MCU})
     st = pins_state(pins)
     oe = oenr()
     driven = [] if st is None else [f'{p} ({SPIN_TO_MCU[p]}) {st[p][0]}' for p in pins if st[p][0] in
@@ -557,7 +609,7 @@ def expected_sequences(ov):
 def check_mapping(r, tgt, sub, which):
     """L0-SHD-09: after enableDefault*Sensors() and spin.data.start(), each ADC converts the overlay's default
     sensors, in their order, on the channel of their declared pin (datasheet)."""
-    call = 'enableDefaultTwistSensors' if which == 1 else 'enableDefaultSensors'
+    call = {1: 'enableDefaultTwistSensors', 2: 'enableDefaultOwnverterSensors'}.get(which, 'enableDefaultSensors')
     cid, text = f'L0-SHD-09.{sub}', f'{call}() + spin.data.start(): each ADC converts the overlay\'s default sensors'
     th.openocd('reset run', check=False)
     if tgt.wait_boot() is None:
@@ -605,7 +657,7 @@ ADCPS1 = 0x40016800 + 0x380 + 0x80
 ADC1R = 0x40016800 + 0x380 + 0x3C
 DUTY_DOC = (0.1, 0.9)  # PowerAPI::setDutyCycle docs: "between 0.1 and 0.9"
 TOL_DUTY = 0.01
-F_LOW = 100000
+F_TEST = 100000  # L0-SHD-17, or 2 x default-frequency when min-frequency is above it (Ownverter: 200 kHz)
 
 
 def fbits(x):
@@ -781,14 +833,15 @@ def check_power(r, tgt, probes):
            f'timer {units[j]} reset by MSTCMP2 (RST{units[j]}R bit 6), not MSTPER (bit 4); MCMP2R = 180/360 x MPER '
            '(RM0440)', f'RST{units[j]}R {rst if rst is None else hex(rst)}, MCMP2R {mcmp2}, MPER {mper}')
 
-    # L0-SHD-17 setFrequency
-    pcall(tgt, 'SET_FREQUENCY', 0, F_LOW)
+    # L0-SHD-17 setFrequency, within the overlay's range (setFrequency clamps below min-frequency)
+    f_test = F_TEST if F_TEST >= fmin else 2 * f0
+    pcall(tgt, 'SET_FREQUENCY', 0, f_test)
     gf = pcall(tgt, 'GET_FREQUENCY')
     bad, got = [], [f'getFrequency {gf}']
-    if gf != F_LOW:
+    if gf != f_test:
         bad.append(f'getFrequency {gf}')
     for j, (lg, u) in enumerate(zip(legs, units)):
-        exp, _ = period_expected(u, F_LOW, updown[j])
+        exp, _ = period_expected(u, f_test, updown[j])
         per, c1 = treg(u, 'PER'), treg(u, 'CMP1')
         got.append(f'{lg["name"]} PER {per}, CMP1 {c1}')
         if per != exp or pcall(tgt, 'GET_PERIOD', j) != exp:
@@ -798,14 +851,14 @@ def check_power(r, tgt, probes):
     for j, lg in enumerate(legs):
         probe = next((mcu for _, mcu, _ in outputs(lg) if mcu in PROBE_CH), None)
         if probe:
-            m = probes.frequency(PROBE_CH[probe], F_LOW)
+            m = probes.frequency(PROBE_CH[probe], f_test)
             got.append(f'{probe} {"none" if m is None else round(m["median"])} Hz')
-            if m is None or abs(m['median'] - F_LOW) > TOL_FREQ * F_LOW:
+            if m is None or abs(m['median'] - f_test) > TOL_FREQ * f_test:
                 bad.append(f'{probe} frequency')
     pcall(tgt, 'SET_FREQUENCY', 0, f0)
-    r.line('L0-SHD-17', not bad, f'setFrequency({F_LOW}): getter, period, duty kept, pins',
-           f'getFrequency {F_LOW}; PERxR = getPeriod per the RM0440 formula; CMP1 = 0.3 x the new period; '
-           f'{F_LOW} Hz ±{TOL_FREQ:.1%} on the probes', ('; '.join(bad) + ' | ' if bad else 'as expected: ') +
+    r.line('L0-SHD-17', not bad, f'setFrequency({f_test}): getter, period, duty kept, pins',
+           f'getFrequency {f_test}; PERxR = getPeriod per the RM0440 formula; CMP1 = 0.3 x the new period; '
+           f'{f_test} Hz ±{TOL_FREQ:.1%} on the probes', ('; '.join(bad) + ' | ' if bad else 'as expected: ') +
            '; '.join(got))
 
     # L0-SHD-18 capacitor switch, L0-SHD-19 driver switch (pin levels)
@@ -824,6 +877,10 @@ def check_power(r, tgt, probes):
                 res.append(f'{lg["name"]} {name.lower()}: pin {pin} at {got_lvl}')
                 if got_lvl != lvl:
                     bad.append(f'{lg["name"]} {name.lower()} left pin {pin} at {got_lvl}')
+        if not res:
+            r.info(cid, f'{what} switch: connect / disconnect on the declared pin', f'a {what} pin',
+                   f'the overlay declares no {what} pin: not run')
+            continue
         if what == 'capacitor':
             exp = ('connectCapacitor drives the capacitor pin low, disconnectCapacitor high (the level initBuck leaves '
                    'is connected)')
@@ -892,7 +949,7 @@ def inj_tol(code):
 def read_path(tgt, index, path, adc):
     if adc in SOFT_ADCS:
         for _ in range(4):
-            tgt.step('TRIGGER_TEMP', index)
+            tgt.step('TRIGGER_TEMP', index, adc)
             time.sleep(0.01)
     return tgt.step('READ', index, path)
 
@@ -944,7 +1001,7 @@ def check_injection(r, tgt, mux, values):
     for k, sn in enumerate(r.ov['sensors']):
         adc = ADC.get(sn['default_adc'])
         if adc is None:
-            th.line(f'L0-SHD-22.{k + 1:02d}', 'INFO', f'[{r.tag}] injected reads of {sn["name"]}', 'a default ADC',
+            r.info(f'L0-SHD-22.{k + 1:02d}', f'injected reads of {sn["name"]}', 'a default ADC',
                     'no default-adc: not read (its pin is read through the Spin API by L0-TKD)')
             continue
         slot = sum(1 for g in groups.values() if adc in g)
@@ -975,8 +1032,12 @@ def check_injection(r, tgt, mux, values):
             exp_txt = (f'raw mean = DAC code ±({INJ_TOL_V * 1000:.0f} mV + {INJ_TOL_REL:.0%}) at '
                        f'{", ".join(map(str, DAC_CODES))}; values within that band converted with the overlay\'s '
                        'parameters; dataValid DATA_IS_OK')
+            if SPIN_TO_MCU[pin] == INJECT_DAC_PIN:
+                r.info(f'L0-SHD-22.{k + 1:02d}', text, 'an injection path',
+                        f'no-injection-path: the sensor pin is the injecting DAC output ({INJECT_DAC_PIN})')
+                continue
             if SPIN_TO_MCU[pin] not in PIN_TO_ROUTE:
-                th.line(f'L0-SHD-22.{k + 1:02d}', 'INFO', f'[{r.tag}] {text}', 'an injection path',
+                r.info(f'L0-SHD-22.{k + 1:02d}', text, 'an injection path',
                         'no-injection-path: the MUX does not reach this pin')
                 continue
             bad, got = inject_one(r, tgt, mux, sn, values[sn['name']], adc, pin)
@@ -989,6 +1050,34 @@ def check_injection(r, tgt, mux, values):
             tgt.step('POWER_STOP', j)
 
 
+def check_own_temp(r, tgt):
+    """L0-SHD-23: setOwnverterTempMeas selects the thermistor on the two mux pins the overlay declares (Sensors.h:
+    TEMP_1 IN1 = T IN2 = F, TEMP_2 IN1 = F IN2 = T, TEMP_3 IN1 = T IN2 = T)."""
+    sn = next((x for x in r.ov['sensors'] if len(x['mux_pins']) == 2), None)
+    text = 'setOwnverterTempMeas(TEMP_1 / TEMP_2 / TEMP_3): the temperature mux pins'
+    if r.ov['family'] != 'OWNVERTER' or sn is None:
+        r.info('L0-SHD-23', text, 'an Ownverter overlay with mux-spin-pin-1/2',
+                'not an Ownverter temperature mux: not run')
+        return
+    th.openocd('reset run', check=False)
+    if tgt.wait_boot() is None:
+        r.line('L0-SHD-23', False, text, '', 'firmware did not boot again')
+        return
+    tgt.step('DEFAULT_SENSORS', 2)  # configures the mux pins as outputs
+    p1, p2 = sn['mux_pins']
+    res, bad = [], []
+    for t, (l1, l2) in enumerate(((1, 0), (0, 1), (1, 1))):
+        tgt.step('OWN_TEMP', t)
+        st = pins_state([p1, p2])
+        got = None if st is None else (st[p1][1], st[p2][1])
+        res.append(f'TEMP_{t + 1}: pins {p1}/{p2} at {got}')
+        if got != (l1, l2):
+            bad.append(f'TEMP_{t + 1} {got}')
+    r.line('L0-SHD-23', not bad, text + f' ({sn["name"]})',
+           f'pins {p1} ({SPIN_TO_MCU[p1]}) / {p2} ({SPIN_TO_MCU[p2]}) (mux-spin-pin-1/2): TEMP_1 (1, 0), TEMP_2 (0, 1), '
+           'TEMP_3 (1, 1)', ('; '.join(bad) + ' | ' if bad else 'as expected: ') + '; '.join(res))
+
+
 def check_ngnd(r, tgt, rep):
     if not r.ov['ngnd'] and not rep['has_ngnd']:
         r.line('L0-SHD-07', True, 'shield.ngnd turnOn / turnOff on the declared pin',
@@ -999,9 +1088,53 @@ def check_ngnd(r, tgt, rep):
            'NGND declared but not checked yet in this tracer bullet (#108)')
 
 
+def run_env(env, mux, out, rigol_mho):
+    """One overlay: flash its build, then every check. @return True when every judged criterion passes."""
+    set_env(env)
+    sfx = SFX[env]
+    tag = shield_name_of(env)
+    flash_log = os.path.join(out, f'target_shield_{env}_flash.log')
+    mux.disable_all()  # before the shield firmware boots: no MUX route joins two of its pins
+    rc = th.flash(env, flash_log)
+    tag = shield_name_of(env)
+    if rc != 0:
+        th.line(sid('L0-SHD-01', sfx), 'FAIL', f'[{tag}] env {env} builds, flashes and answers over SWD',
+                'pio upload exit 0', f'exit {rc}, see {os.path.basename(flash_log)}')
+        blocked('flash failed', None, tag, sfx)
+        return False
+    ov = overlay()
+    r = Run(ov, tag, sfx)
+    tgt = Target()
+    rep = check_boot(r, tgt)
+    if rep is None:
+        blocked('firmware did not answer', ov, tag, sfx)
+        return False
+    check_boot_pins(r)
+    scope = rigol_mho.RigolScope(rigol_mho.open_transport())
+    try:
+        check_init(r, tgt)
+        probes = Probes(scope)
+        check_legs(r, tgt, probes)
+        values = sensor_values(tgt, rep['sensor_count'])
+        check_sensors(r, tgt, values)
+        check_override(r, tgt, values)  # before spin.data.start(): Sensors.h forbids it after
+        check_ngnd(r, tgt, rep)
+        # one boot each: enabling twice would enable every sensor twice
+        check_mapping(r, tgt, 'a', 2 if ov['family'] == 'OWNVERTER' else 1)
+        check_mapping(r, tgt, 'b', 0)
+        check_power(r, tgt, probes)  # a fresh boot again: every shield.power call
+        check_injection(r, tgt, mux, values)  # and again: DAC through the MUX, then the MUX off
+        check_own_temp(r, tgt)
+    finally:
+        th.openocd('reset run', check=False)  # leave the CUT with no output running
+        mux.disable_all()
+        scope.display_only(1, 2, 3, 4)
+        scope.close()
+    return r.good
+
+
 def main():
     t0 = time.monotonic()
-    tag = shield_name()
     if '--run' not in sys.argv and os.environ.get('CORE_TARGET') != '1':
         return blocked('on-target: run tests/run_all.sh --l0 --target (reflashes the CUT, needs the SPOC bench)')
     import rigol_mho
@@ -1011,48 +1144,19 @@ def main():
     if not mux_port:
         return blocked('MUX Spin not found (bash tests/common/spoc_preflight.sh)')
     out = os.environ.get('CORE_TEST_OUT') or tempfile.mkdtemp(prefix='target_shield_')
-    flash_log = os.path.join(out, 'target_shield_flash.log')
+    envs = [e for e in ENVS if not os.environ.get('SHD_ENVS') or e in os.environ['SHD_ENVS'].split(',')]
     mux = MuxController(mux_port)
     mux.connect()
-    mux.disable_all()  # before the Twist firmware boots: no MUX route joins two of its pins
+    good = True
     try:
-        rc = th.flash(ENV, flash_log)
-        tag = shield_name()
-        if rc != 0:
-            th.line('L0-SHD-01', 'FAIL', f'[{tag}] env SHD builds, flashes and answers over SWD', 'pio upload exit 0',
-                    f'exit {rc}, see {os.path.basename(flash_log)}')
-            return 1
-        ov = overlay()
-        r = Run(ov, tag)
-        tgt = Target()
-        rep = check_boot(r, tgt)
-        if rep is None:
-            blocked('firmware did not answer', ov, tag)
-            return 1
-        check_boot_pins(r)
-        scope = rigol_mho.RigolScope(rigol_mho.open_transport())
-        try:
-            check_init(r, tgt)
-            probes = Probes(scope)
-            check_legs(r, tgt, probes)
-            values = sensor_values(tgt, rep['sensor_count'])
-            check_sensors(r, tgt, values)
-            check_override(r, tgt, values)  # before spin.data.start(): Sensors.h forbids it after
-            check_ngnd(r, tgt, rep)
-            check_mapping(r, tgt, 'a', 1)  # one boot each: enabling twice would enable every sensor twice
-            check_mapping(r, tgt, 'b', 0)
-            check_power(r, tgt, probes)  # a fresh boot again: every shield.power call
-            check_injection(r, tgt, mux, values)  # and again: DAC through the MUX, then the MUX off
-        finally:
-            th.openocd('reset run', check=False)  # leave the CUT with no output running
-            scope.display_only(1, 2, 3, 4)
-            scope.close()
+        for env in envs:
+            good &= run_env(env, mux, out, rigol_mho)
     finally:
         mux.disable_all()
         mux.close()
-    th.line('L0-SHD-08', 'INFO', f'[{tag}] module duration (flash, steps, scope)', 'recorded',
-            f'{time.monotonic() - t0:.0f} s')
-    return 0 if r.good else 1
+    th.line('L0-SHD-08', 'INFO', f'[{", ".join(shield_name_of(e) for e in envs)}] module duration (flashes, steps, '
+            'scope)', 'recorded', f'{time.monotonic() - t0:.0f} s')
+    return 0 if good else 1
 
 
 if __name__ == '__main__':

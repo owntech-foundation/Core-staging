@@ -33,9 +33,12 @@
  *  - READ (16, arg0 = sensor, arg1 = path): 0 getRawValues (count into ret0, mean raw into ret1, float bits);
  *    1 getValues (count into ret0, mean value into ret2); 2 peekLatestValue into ret3, getLatestValue into ret4 and
  *    its dataValid into x[1];
- *  - TRIGGER_TEMP (17, arg0 = sensor): triggerTwistTempMeas (software-triggered ADCs);
+ *  - TRIGGER_TEMP (17, arg0 = sensor, arg1 = adc_t): triggerTwistTempMeas on a Twist, otherwise
+ *    spin.data.triggerAcquisition(adc) (software-triggered ADCs);
  *  - ADC_CONFIG (18, arg0 = adc_t, arg1 = 1 PWM trigger and discontinuous mode 1, 0 software trigger): what
- *    enableDefaultSensors() sets, for a sensor enabled alone.
+ *    enableDefaultSensors() sets, for a sensor enabled alone;
+ *  - OWN_TEMP (19, arg0 = ownverter_temp_sensor_t): setOwnverterTempMeas, on an Ownverter only.
+ * DEFAULT_SENSORS takes arg0 = 2 for enableDefaultOwnverterSensors, on an Ownverter only.
  * The firmware judges nothing: the host reads the pins, the HRTIM registers and the scope, and computes every
  * expected value from the compiled devicetree.
  * Only on a bare Spin such as the SPOC CUT: it starts the legs' PWM outputs and drives the driver pins.
@@ -72,6 +75,7 @@ enum step_t : uint32_t {
 	STEP_READ = 16,
 	STEP_TRIGGER_TEMP = 17,
 	STEP_ADC_CONFIG = 18,
+	STEP_OWN_TEMP = 19,
 };
 
 enum power_call_t : uint32_t {
@@ -257,6 +261,12 @@ static void run_step(uint32_t step)
 			break;
 		}
 #endif
+#ifdef CONFIG_SHIELD_OWNVERTER
+		if (g_shd_report.arg[0] == 2U) {
+			shield.sensors.enableDefaultOwnverterSensors();
+			break;
+		}
+#endif
 		shield.sensors.enableDefaultSensors();
 		break;
 	case STEP_DATA_START:
@@ -309,6 +319,13 @@ static void run_step(uint32_t step)
 	case STEP_TRIGGER_TEMP:
 #ifdef CONFIG_SHIELD_TWIST
 		shield.sensors.triggerTwistTempMeas(static_cast<sensor_t>(g_shd_report.arg[0]));
+#else
+		spin.data.triggerAcquisition(static_cast<adc_t>(g_shd_report.arg[1]));
+#endif
+		break;
+	case STEP_OWN_TEMP:
+#ifdef CONFIG_SHIELD_OWNVERTER
+		shield.sensors.setOwnverterTempMeas(static_cast<ownverter_temp_sensor_t>(g_shd_report.arg[0]));
 #endif
 		break;
 	case STEP_ADC_CONFIG: {
