@@ -4,7 +4,9 @@
 # any other workflow. The campaign runs on main with the PR's head SHA merged onto it. A maintainer reads the PR's diff (firmware, but also build scripts, tests/ and Python: building
 # is executing), then either adds the label `spoc-run` or runs
 #   gh workflow run spoc.yml -R owntech-foundation/Core-staging -f pr=<N> -f sha=<reviewed head SHA>
-# The job then waits on the environment `spoc-bench` until Luiz approves it, and runs the exact SHA reviewed.
+# The `target` job looks up where the PR's head lives. A head on a branch of this repository runs at once
+# (environment `spoc-bench`, no reviewer: whoever may label or dispatch here may already push here). A head on a
+# fork waits on the environment `spoc-bench-fork` until Luiz approves it. Either way the job runs the exact SHA.
 # The record goes to the job summary, the campaign folder to an artifact, and a verdict comment to the PR.
 # Setup of the bench host: tests/runner/README.md.
 name: SPOC bench
@@ -29,10 +31,35 @@ on:
 permissions: {}
 
 jobs:
-  bench:
+  # Where the PR's head lives, read on a GitHub-hosted machine with a read-only token.
+  target:
     if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'spoc-run'
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    outputs:
+      environment: ${{ steps.where.outputs.environment }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number || inputs.pr }}
+      SHA: ${{ github.event.pull_request.head.sha || inputs.sha }}
+    steps:
+      - name: Same repository or fork
+        id: where
+        run: |
+          [[ "$PR" =~ ^[0-9]+$ ]] || { echo "::error::pr must be a number"; exit 1; }
+          read -r head head_sha < <(gh api "repos/$GH_REPO/pulls/$PR" --jq '"\(.head.repo.full_name // "-") \(.head.sha)"')
+          # No reviewer only for the current head of a branch here; any other SHA (e.g. a fork's commit given to a
+          # dispatch) waits for approval.
+          if [ "$head" = "$GH_REPO" ] && [ "$SHA" = "$head_sha" ]; then env=spoc-bench; else env=spoc-bench-fork; fi
+          echo "PR #$PR head $head ${head_sha:0:7}, run SHA ${SHA:0:7}: environment $env" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "environment=$env" >> "$GITHUB_OUTPUT"
+
+  bench:
+    needs: target
     runs-on: [self-hosted, linux, spoc]
-    environment: spoc-bench
+    environment: ${{ needs.target.outputs.environment }}
     permissions:
       contents: read
     timeout-minutes: 90

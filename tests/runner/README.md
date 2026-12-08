@@ -13,7 +13,9 @@ test campaign on the exact commit of a pull request that a maintainer has review
    ```sh
    gh workflow run spoc.yml -R owntech-foundation/Core-staging -f pr=<N> -f sha=<full head SHA>
    ```
-3. The job waits on the environment **`spoc-bench`**. Approve it from the run page (required reviewer: Luiz).
+3. A PR whose head is a branch of this repository runs at once (environment **`spoc-bench`**, no reviewer: whoever
+   may label or dispatch here may already push here). A PR from a fork waits on the environment
+   **`spoc-bench-fork`**: approve it from the run page (required reviewer: Luiz).
 4. The record appears on the run page (job summary). The campaign folder, with `report.html` and its figures, is
    in the run's artifacts. A comment on the PR gives the verdict and is updated on every run. The label is then
    removed, so a later push needs a fresh review and label.
@@ -82,7 +84,8 @@ swapped. PlatformIO's own `99-platformio-udev.rules` still opens the Spins to ev
 that is left for the dedicated bench.
 
 Settings on the repository (already applied on Core-staging): fork PRs need approval for **all outside contributors**,
-the environment `spoc-bench` (required reviewer Luiz, administrators cannot bypass, branch `main` only) and the
+the environments `spoc-bench` (no reviewer, branch `main` only) and `spoc-bench-fork` (required reviewer Luiz,
+administrators cannot bypass, branch `main` only), and the
 label `spoc-run`.
 
 **Working on the bench by hand**: take the lock (above), or stop the service
