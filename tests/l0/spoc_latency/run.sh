@@ -13,7 +13,7 @@
 ##
 ## @par Usage
 ##   bash tests/l0/spoc_latency/run.sh --run      # campaign of its own (Twist 1.4.2)
-## @flashes-cut (nightly tier: only with --nightly or --run)
+## @flashes-cut (supervised: only with --supervised or --run, the probes moved by hand)
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../../.." && pwd)
 run=${CORE_TARGET:-0}
@@ -32,8 +32,8 @@ if [ "$run" != 1 ]; then
     blocked "not requested: reflashes the CUT; run tests/run_all.sh --l0 --target or $0 --run"
     exit 0
 fi
-if [ "${CORE_NIGHTLY:-0}" != 1 ] && [ "${asked:-0}" != 1 ]; then
-    blocked "nightly tier: run tests/run_all.sh --l0 --target --nightly or $0 --run"
+if [ "${CORE_SUPERVISED:-0}" != 1 ] && [ "${asked:-0}" != 1 ]; then
+    blocked "supervised: probes on CH1 (PA8) and CH4 (PC1) by hand; run tests/run_all.sh --l0 --target --supervised or $0 --run"
     exit 0
 fi
 py=python3; [ -x "$repo/.venv/bin/python" ] && py="$repo/.venv/bin/python"

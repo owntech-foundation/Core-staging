@@ -230,26 +230,36 @@ def main():
                  'no trip', f"{q['level_mV']:.0f} mV against {q['threshold_mV']:.1f} mV: "
                  + ('TRIPPED: ' + q['text'] if q['fault'] else 'no trip'))
 
-        # 06 glitch filter of the comparator path (second pin, from the MUX injector's pulse mode)
-        rep['06'] = glitch_sweep(b, man, c1, c2, zero1)
-        thr2 = c2['threshold_mV'] / 1000
-        bit = 1 << (c2['path']['flt'] - 1)
-        rows = [r for r in rep['06'] if r.get('above_ns') is not None]
-        short = [r for r in rows if r['above_ns'] <= FILTER_NS - FILTER_MARGIN_NS]
-        long_ = [r for r in rows if r['above_ns'] >= FILTER_NS + FILTER_MARGIN_NS]
-        quiet = [r['above_ns'] for r in rows if not r['tripped'] & bit]
-        trips = [r['above_ns'] for r in rows if r['tripped'] & bit]
-        ok = (bool(short) and bool(long_) and all(not r['tripped'] & bit for r in short)
-              and all(r['tripped'] & bit for r in long_))
-        line('L0-EDG-06', judge(ok),
-             f"{s2} comparator (COMP{c2['path']['comp']} -> FLT{c2['path']['flt']}) "
-             f"against pulses above its {c2['threshold_mV']:.0f} mV threshold (filter {FILTER_NS} ns)",
-             f'no trip up to {FILTER_NS - FILTER_MARGIN_NS} ns above the threshold, a trip from '
-             f'{FILTER_NS + FILTER_MARGIN_NS} ns',
-             f"{len(rows)} pulses; longest without a trip {max(quiet) if quiet else 'none'} ns, shortest with one "
-             f"{min(trips) if trips else 'none'} ns (time above {thr2:.2f} V on CH3)"
-             + ('' if all(not (r['tripped'] & ~bit & 0x3F) for r in rows) else
-                '; the watchdog caught some pulses too (no filter, sampled every PWM period)'))
+        # 06 glitch filter of the comparator path (second pin, from the MUX injector's pulse mode). It times each
+        # pulse on scope CH3 = SPOC BNC3, the injector node. Since Core-staging#16 scope CH3 is the direct probe on
+        # PB12, so the case runs only when BNC3 is put back on CH3 for it (SPOC_CH3_INJECTOR=1).
+        if os.environ.get('SPOC_CH3_INJECTOR') != '1':
+            line('L0-EDG-06', 'BLOCKED', 'Comparator glitch filter against pulses above the threshold',
+                 f'no trip up to {FILTER_NS - FILTER_MARGIN_NS} ns, a trip from {FILTER_NS + FILTER_MARGIN_NS} ns',
+                 'scope CH3 is the PB12 direct probe (Core-staging#16), not SPOC BNC3: put BNC3 on CH3 and run '
+                 'with SPOC_CH3_INJECTOR=1')
+            rep['06'] = []
+        else:
+            rep['06'] = glitch_sweep(b, man, c1, c2, zero1)
+        if rep['06']:
+            thr2 = c2['threshold_mV'] / 1000
+            bit = 1 << (c2['path']['flt'] - 1)
+            rows = [r for r in rep['06'] if r.get('above_ns') is not None]
+            short = [r for r in rows if r['above_ns'] <= FILTER_NS - FILTER_MARGIN_NS]
+            long_ = [r for r in rows if r['above_ns'] >= FILTER_NS + FILTER_MARGIN_NS]
+            quiet = [r['above_ns'] for r in rows if not r['tripped'] & bit]
+            trips = [r['above_ns'] for r in rows if r['tripped'] & bit]
+            ok = (bool(short) and bool(long_) and all(not r['tripped'] & bit for r in short)
+                  and all(r['tripped'] & bit for r in long_))
+            line('L0-EDG-06', judge(ok),
+                 f"{s2} comparator (COMP{c2['path']['comp']} -> FLT{c2['path']['flt']}) "
+                 f"against pulses above its {c2['threshold_mV']:.0f} mV threshold (filter {FILTER_NS} ns)",
+                 f'no trip up to {FILTER_NS - FILTER_MARGIN_NS} ns above the threshold, a trip from '
+                 f'{FILTER_NS + FILTER_MARGIN_NS} ns',
+                 f"{len(rows)} pulses; longest without a trip {max(quiet) if quiet else 'none'} ns, shortest with one "
+                 f"{min(trips) if trips else 'none'} ns (time above {thr2:.2f} V on CH3)"
+                 + ('' if all(not (r['tripped'] & ~bit & 0x3F) for r in rows) else
+                    '; the watchdog caught some pulses too (no filter, sampled every PWM period)'))
 
         # 03 second fault within the repeat window of a clear: trip 1 on the first pin (CUT DAC), trip 2 on the
         # second pin from the MUX injector right after the clear returns (two writes on the MUX's own port: the
