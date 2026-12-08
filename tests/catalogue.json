@@ -2432,6 +2432,127 @@
    "status_note": "Inputs show nothing on the scope by themselves: they need a driven source, the loopbacks L0-IOM-20..23 (supervised until #16)."
   },
   {
+   "tab": "task_data",
+   "level": "L0",
+   "conditions": "CUT (bare Spin on the ST-Link) flashed with env CTR (tests/firmware/critical_restart: HRTIM 200 kHz, unit A initialised, no output, no pin driven); on-chip measurements over SWD, no scope or MUX",
+   "source": "`tests/l0/target_critical_restart/run.py`, `tests/firmware/critical_restart/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-CTR-00",
+   "title": "Critical task restart test failure before a reported criterion must fail the campaign",
+   "criterion": "Reported only when target_critical_restart exits non-zero without reporting a FAIL itself.",
+   "reports_only_failures": true
+  },
+  {
+   "tab": "task_data",
+   "level": "L0",
+   "conditions": "CUT (bare Spin on the ST-Link) flashed with env CTR (tests/firmware/critical_restart: HRTIM 200 kHz, unit A initialised, no output, no pin driven); on-chip measurements over SWD, no scope or MUX",
+   "source": "`tests/l0/target_critical_restart/run.py`, `tests/firmware/critical_restart/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-CTR-01",
+   "title": "Critical task restart test firmware builds and flashes over the ST-Link",
+   "criterion": "`pio run -e CTR -t upload` exits 0",
+   "tier": "per-PR",
+   "target_tier": "per-PR"
+  },
+  {
+   "tab": "task_data",
+   "level": "L0",
+   "conditions": "CUT (bare Spin on the ST-Link) flashed with env CTR (tests/firmware/critical_restart: HRTIM 200 kHz, unit A initialised, no output, no pin driven); on-chip measurements over SWD, no scope or MUX",
+   "source": "`tests/l0/target_critical_restart/run.py`, `tests/firmware/critical_restart/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-CTR-02",
+   "title": "createCritical() accepts the first definition",
+   "criterion": "returns 0: TIM6 1000 us (.a), HRTIM 100 us (.b)",
+   "tier": "per-PR",
+   "target_tier": "per-PR",
+   "covers": [
+    "task.createCritical"
+   ]
+  },
+  {
+   "tab": "task_data",
+   "level": "L0",
+   "conditions": "CUT (bare Spin on the ST-Link) flashed with env CTR (tests/firmware/critical_restart: HRTIM 200 kHz, unit A initialised, no output, no pin driven); on-chip measurements over SWD, no scope or MUX",
+   "source": "`tests/l0/target_critical_restart/run.py`, `tests/firmware/critical_restart/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-CTR-03",
+   "title": "The first critical task runs at its period, on-chip",
+   "criterion": "runs against uptime over 2 s = 1000 us (.a), 100 us (.b), ±1 %",
+   "tier": "per-PR",
+   "target_tier": "per-PR",
+   "covers": [
+    "task.createCritical",
+    "task.startCritical"
+   ]
+  },
+  {
+   "tab": "task_data",
+   "level": "L0",
+   "conditions": "CUT (bare Spin on the ST-Link) flashed with env CTR (tests/firmware/critical_restart: HRTIM 200 kHz, unit A initialised, no output, no pin driven); on-chip measurements over SWD, no scope or MUX",
+   "source": "`tests/l0/target_critical_restart/run.py`, `tests/firmware/critical_restart/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-CTR-04",
+   "title": "stopCritical() stops the critical task",
+   "criterion": "0 runs in 1 s (.a, .b)",
+   "tier": "per-PR",
+   "target_tier": "per-PR",
+   "covers": [
+    "task.stopCritical"
+   ]
+  },
+  {
+   "tab": "task_data",
+   "level": "L0",
+   "conditions": "CUT (bare Spin on the ST-Link) flashed with env CTR (tests/firmware/critical_restart: HRTIM 200 kHz, unit A initialised, no output, no pin driven); on-chip measurements over SWD, no scope or MUX",
+   "source": "`tests/l0/target_critical_restart/run.py`, `tests/firmware/critical_restart/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-CTR-05",
+   "title": "createCritical() after stopCritical() defines the task again",
+   "criterion": "acknowledged and returns 0: TIM6 500 us (.a; panicked before the fix), HRTIM 200 us (.b)",
+   "tier": "per-PR",
+   "target_tier": "per-PR",
+   "covers": [
+    "task.stopCritical",
+    "task.createCritical"
+   ]
+  },
+  {
+   "tab": "task_data",
+   "level": "L0",
+   "conditions": "CUT (bare Spin on the ST-Link) flashed with env CTR (tests/firmware/critical_restart: HRTIM 200 kHz, unit A initialised, no output, no pin driven); on-chip measurements over SWD, no scope or MUX",
+   "source": "`tests/l0/target_critical_restart/run.py`, `tests/firmware/critical_restart/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-CTR-06",
+   "title": "The restarted critical task runs at its new period, on-chip",
+   "criterion": "runs against uptime over 2 s = 500 us (.a), 200 us (.b), ±1 %",
+   "tier": "per-PR",
+   "target_tier": "per-PR",
+   "covers": [
+    "task.createCritical",
+    "task.startCritical"
+   ]
+  },
+  {
+   "tab": "task_data",
+   "level": "L0",
+   "conditions": "CUT (bare Spin on the ST-Link) flashed with env CTR (tests/firmware/critical_restart: HRTIM 200 kHz, unit A initialised, no output, no pin driven); on-chip measurements over SWD, no scope or MUX",
+   "source": "`tests/l0/target_critical_restart/run.py`, `tests/firmware/critical_restart/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-CTR-07",
+   "title": "The board keeps running after the restart",
+   "criterion": "uptime stamp advances by at least 1 s in 1.5 s (.a, .b)",
+   "tier": "per-PR",
+   "target_tier": "per-PR"
+  },
+  {
    "tab": "bench",
    "level": "L0",
    "conditions": "SPOC bench: CUT flashed with env DAC (tests/firmware/dac, shield config twist, no PWM); MUX routes PA6 (mux1 input 6) to CH1; MHO984 0.5 V/div, ×10",

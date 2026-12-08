@@ -65,6 +65,7 @@ object_code() {
         target_smoke) echo TGT-00 ;;
         spoc_cal) echo CAL-01 ;;
         target_critical_task) echo CTK-00 ;;
+        target_critical_restart) echo CTR-00 ;;
         target_io) echo IOM-00 ;;
         target_communication) echo COM-00 ;;
         target_data_dispatch) echo ADD-00 ;;
