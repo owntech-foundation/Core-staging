@@ -117,6 +117,12 @@ static void spin_calls()
 	g_fsink = spin.data.getLatestValue(35, &valid);
 	g_fsink = spin.data.convertValue(35, 2048);
 	g_sink = spin.data.stop();
+	g_sink = spin.data.ensureChannel(ADC_2, 1);
+	g_sink = spin.data.getAdcChannelRank(ADC_2, 1);
+	g_fsink = spin.data.peekAdcChannel(ADC_2, 1);
+	g_sink = spin.data.peekAdcRaw(ADC_2, 0);
+	g_sink = spin.data.startUnattended();
+	g_sink = spin.data.startedUnattended();
 
 	/* spin.metaData (MetaDataAPI) */
 	char text[SPIN_SERIAL_LEN + 1] = {0};
@@ -281,6 +287,20 @@ static void safety_calls()
 	safety.disableSafetyApi();
 	g_sink = safety.storeThreshold(V1_LOW);
 	g_sink = safety.retrieveThreshold(V1_LOW);
+
+	/* ADR 0009 API */
+	char text[96];
+	g_sink = safety.getFault();
+	g_sink = safety.clearFault();
+	g_sink = safety.rebootRequired();
+	g_sink = safety.getFaultDescription(text, sizeof(text));
+	g_sink = safety.setTripThreshold(V1_LOW, 0.0F, 30.0F);
+	g_sink = safety.setSafeState(0, SAFETY_SAFE_OPEN);
+	g_sink = safety.isDevelopmentMode();
+#if SAFETY_DEVELOPMENT_MODE
+	/* Production builds refuse disarm() at compile time (L0-API covers the refusal). */
+	g_sink = safety.disarm();
+#endif
 }
 #endif
 
