@@ -67,7 +67,7 @@ NVS_SIZE = 0x1000
 DATA_PIN = 51          # PA2: ADC1 channel 3, not a Twist sensor
 ADC_1 = 1
 NOT_ADC_PIN = 3        # a Spin GND pin: no ADC channel
-DOC_PIN_NOT_FOUND = -5000  # DataAPI.h store/retrieveConversionParametersFromMemory "-5000: pin not found"
+DOC_PIN_NOT_FOUND = -2  # DataAPI.h store/retrieveConversionParametersFromMemory "-2 (ERROR_CHANNEL_NOT_FOUND): no ADC channel"
 V_HIGH_DT_GAIN = 0x3CF57710  # twist_v1_4_2.overlay default-gain of V_HIGH (offset 0)
 
 BOOT_TIMEOUT_S = 30.0
@@ -459,7 +459,7 @@ def unknown_pin(b):
     r2, _ = b.step('DATA_RETRIEVE', NOT_ADC_PIN)
     return line(f'{cid}.a', r1[0] == DOC_PIN_NOT_FOUND and r2[0] == DOC_PIN_NOT_FOUND,
                 f'store/retrieveConversionParameters…(pin {NOT_ADC_PIN}, no ADC channel)',
-                f'{DOC_PIN_NOT_FOUND} "pin not found" (DataAPI.h)', f'{r1[0]}, {r2[0]}')
+                f'{DOC_PIN_NOT_FOUND} ERROR_CHANNEL_NOT_FOUND (DataAPI.h)', f'{r1[0]}, {r2[0]}')
 
 
 # ----------------------------------------------------------------------------------------------------------- partition

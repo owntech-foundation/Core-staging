@@ -459,8 +459,11 @@ int8_t DataAPI::retrieveConversionParametersFromMemory(uint8_t pin_num)
 		return ERROR_CHANNEL_NOT_FOUND;
 	}
 
-	return data_conversion_retrieve_channel_parameters_from_nvs(adc_num,
-																channel_num);
+	int8_t ret = data_conversion_retrieve_channel_parameters_from_nvs(adc_num,
+																	  channel_num);
+	/* The NVS layer returns -2 for a version mismatch: give it its own code,
+	 * so that -2 means only "pin not found" here, as in every DataAPI call. */
+	return (ret == -2) ? ERROR_NVS_VERSION_MISMATCH : ret;
 }
 
 void DataAPI::configureDiscontinuousMode(adc_t adc_number,

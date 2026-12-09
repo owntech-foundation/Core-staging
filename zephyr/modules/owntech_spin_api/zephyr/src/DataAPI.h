@@ -90,6 +90,8 @@ static const uint8_t CHANNELS_PER_ADC = 19;
 const float32_t NO_VALUE = -10000;
 #define ERROR_CHANNEL_OFF -5
 #define ERROR_CHANNEL_NOT_FOUND -2
+/* retrieveConversionParametersFromMemory(): NVS data from another version */
+#define ERROR_NVS_VERSION_MISMATCH -6
 
 const uint8_t DATA_IS_OK      = 0;
 const uint8_t DATA_IS_OLD     = 1;
@@ -558,7 +560,7 @@ public:
 	 * 
 	 * - `-1`: There was an error,
 	 * 
-	 * - `-5000`: pin not found.
+	 * - `-2` (`ERROR_CHANNEL_NOT_FOUND`): the pin has no ADC channel.
 	 */
 	int8_t storeConversionParametersInMemory(uint8_t pin_number);
 
@@ -573,14 +575,14 @@ public:
 	 * 
 	 * - `-1`: persistent memory is empty
 	 * 
-	 * - `-2`: persistent memory contains data, but its version doesn't match 
-	 *         current version
+	 * - `-2` (`ERROR_CHANNEL_NOT_FOUND`): the pin has no ADC channel
 	 * 
 	 * - `-3`: data in persistent memory is corrupted
 	 * 
 	 * - `-4`: persistent memory contains data, but not for the requested pin
 	 * 
-	 * - `-5000`: pin not found.
+	 * - `-6` (`ERROR_NVS_VERSION_MISMATCH`): persistent memory contains data,
+	 *         but its version doesn't match the current version
 	 */
 	int8_t retrieveConversionParametersFromMemory(uint8_t pin_number);
 

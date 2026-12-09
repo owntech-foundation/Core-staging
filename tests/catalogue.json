@@ -3185,22 +3185,14 @@
    "harness": "tests/run_all.sh --l0 --target --nightly",
    "id": "L0-NVS-12",
    "title": "Store/retrieve on a pin with no ADC channel",
-   "criterion": "storeConversionParametersInMemory / retrieveConversionParametersFromMemory(3) return -5000 \"pin not found\" (DataAPI.h)",
+   "criterion": "storeConversionParametersInMemory / retrieveConversionParametersFromMemory(3) return -2 ERROR_CHANNEL_NOT_FOUND (DataAPI.h)",
    "covers": [
     "spin.data.storeConversionParametersInMemory",
     "spin.data.retrieveConversionParametersFromMemory"
    ],
    "depth": "effect",
    "tier": "nightly",
-   "target_tier": "nightly",
-   "known_failure": {
-    "issue": "#42",
-    "url": "https://github.com/owntech-foundation/Core-staging/issues/42",
-    "criteria": [
-     "L0-NVS-12"
-    ],
-    "note": "DataAPI.h documents -5000 (pin not found) for store/retrieveConversionParameters..., but they return int8_t: the code returns ERROR_CHANNEL_NOT_FOUND = -2, which retrieve also uses for a version mismatch"
-   }
+   "target_tier": "nightly"
   },
   {
    "tab": "nvs",
@@ -3252,15 +3244,7 @@
    ],
    "depth": "effect",
    "tier": "nightly",
-   "target_tier": "nightly",
-   "known_failure": {
-    "issue": "#42",
-    "url": "https://github.com/owntech-foundation/Core-staging/issues/42",
-    "criteria": [
-     "L0-NVS-16.a"
-    ],
-    "note": "nvs_storage.h documents 0 on success for nvs_storage_store_data; it returns nvs_write()'s byte count (16 for 16 B). Wrappers test < 0, so only direct callers following the docs are misled"
-   }
+   "target_tier": "nightly"
   },
   {
    "tab": "nvs",
