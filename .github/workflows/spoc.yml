@@ -8,12 +8,19 @@
 # (environment `spoc-bench`, no reviewer: whoever may label or dispatch here may already push here). A head on a
 # fork waits on the environment `spoc-bench-fork` until Luiz approves it. Either way the job runs the exact SHA.
 # The record goes to the job summary, the campaign folder to an artifact, and a verdict comment to the PR.
+#
+# Nightly tier (Core-staging#13, #91): a schedule runs `--l0 --target --nightly` on main as it is (no PR, nothing
+# merged), at 01:00 UTC = 02:00 Paris in winter (03:00 in summer: GitHub cron is UTC only), and only when main
+# changed since the last scheduled campaign. It needs no approval: the code is already merged. A FAIL opens, or
+# comments on, the one open issue titled "Nightly FAIL"; a PASS closes it.
 # Setup of the bench host: tests/runner/README.md.
 name: SPOC bench
 
 on:
   pull_request_target:
     types: [labeled]
+  schedule:
+    - cron: '0 1 * * *'
   workflow_dispatch:
     inputs:
       pr:
@@ -33,12 +40,14 @@ permissions: {}
 jobs:
   # Where the PR's head lives, read on a GitHub-hosted machine with a read-only token.
   target:
-    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'spoc-run'
+    if: github.event_name != 'pull_request_target' || github.event.label.name == 'spoc-run'
     runs-on: ubuntu-latest
     permissions:
       pull-requests: read
+      actions: read
     outputs:
       environment: ${{ steps.where.outputs.environment }}
+      run: ${{ steps.where.outputs.run }}
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -48,6 +57,21 @@ jobs:
       - name: Same repository or fork
         id: where
         run: |
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            # The newest earlier scheduled campaign that reached the bench; skip if main has not moved since.
+            last=$(gh api "repos/$GH_REPO/actions/workflows/spoc.yml/runs?event=schedule&status=completed&per_page=20" \
+                     --jq '[.workflow_runs[] | select(.id != '"$GITHUB_RUN_ID"' and (.conclusion == "success" or .conclusion == "failure"))][0].head_sha // ""')
+            if [ "$last" = "$GITHUB_SHA" ]; then
+              echo "Nightly: main \`${GITHUB_SHA:0:7}\` already had its nightly campaign; nothing to run." | tee -a "$GITHUB_STEP_SUMMARY"
+              echo "run=false" >> "$GITHUB_OUTPUT"
+            else
+              echo "Nightly: main \`${GITHUB_SHA:0:7}\` (last nightly on \`${last:0:7}\`): environment spoc-bench" | tee -a "$GITHUB_STEP_SUMMARY"
+              echo "run=true" >> "$GITHUB_OUTPUT"
+            fi
+            echo "environment=spoc-bench" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "run=true" >> "$GITHUB_OUTPUT"
           [[ "$PR" =~ ^[0-9]+$ ]] || { echo "::error::pr must be a number"; exit 1; }
           read -r head head_sha < <(gh api "repos/$GH_REPO/pulls/$PR" --jq '"\(.head.repo.full_name // "-") \(.head.sha)"')
           # No reviewer only for the current head of a branch here; any other SHA (e.g. a fork's commit given to a
@@ -58,12 +82,13 @@ jobs:
 
   bench:
     needs: target
+    if: needs.target.outputs.run == 'true'
     runs-on: [self-hosted, linux, spoc]
     environment: ${{ needs.target.outputs.environment }}
     permissions:
       contents: read
     # The nightly tier reflashes the CUT many times (Safety API: CPU-dead, latency, timing, every board).
-    timeout-minutes: ${{ inputs.campaign == '--l0 --target --nightly' && 240 || 90 }}
+    timeout-minutes: ${{ (github.event_name == 'schedule' || inputs.campaign == '--l0 --target --nightly') && 240 || 90 }}
     concurrency:
       group: spoc-bench
       queue: max
@@ -73,18 +98,18 @@ jobs:
       pr: ${{ steps.target.outputs.pr }}
       sha: ${{ steps.target.outputs.sha }}
     env:
-      PR: ${{ github.event.pull_request.number || inputs.pr }}
-      SHA: ${{ github.event.pull_request.head.sha || inputs.sha }}
-      CAMPAIGN: ${{ inputs.campaign || '--l0 --target' }}
+      PR: ${{ github.event.pull_request.number || inputs.pr || 'nightly' }}
+      SHA: ${{ github.event.pull_request.head.sha || inputs.sha || github.sha }}
+      CAMPAIGN: ${{ github.event_name == 'schedule' && '--l0 --target --nightly' || inputs.campaign || '--l0 --target' }}
       ACTOR: ${{ github.actor }}
     steps:
       - name: Check the inputs
         id: target
         run: |
-          [[ "$PR" =~ ^[0-9]+$ ]] || { echo "::error::pr must be a number"; exit 1; }
+          [[ "$PR" =~ ^[0-9]+$ ]] || [ "$GITHUB_EVENT_NAME/$PR" = schedule/nightly ] || { echo "::error::pr must be a number"; exit 1; }
           [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::sha must be a full 40-character commit SHA"; exit 1; }
           case "$CAMPAIGN" in "--l0 --target"|"--l0 --target --nightly"|"--l0") ;; *) echo "::error::unknown campaign"; exit 1 ;; esac
-          echo "pr=$PR" >> "$GITHUB_OUTPUT"
+          [ "$PR" = nightly ] || echo "pr=$PR" >> "$GITHUB_OUTPUT"
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
 
       # The campaign runs on what merging would give: main plus the reviewed SHA. A PR branched from Core (no
@@ -113,6 +138,7 @@ jobs:
           echo "/.bench-main/" >> .git/info/exclude
 
       - name: Merge the reviewed SHA onto main
+        if: github.event_name != 'schedule'
         run: |
           base=$(git rev-parse HEAD)
           git fetch -q --no-tags origin "$SHA"
@@ -190,7 +216,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: spoc-campaign-pr${{ env.PR }}-${{ env.SHA }}
+          name: spoc-campaign-${{ env.PR == 'nightly' && 'nightly' || format('pr{0}', env.PR) }}-${{ env.SHA }}
           path: tests/out/
           if-no-files-found: warn
 
@@ -236,3 +262,35 @@ jobs:
           fi
           # A new run needs a fresh label, added after the next review.
           gh api -X DELETE "repos/$GH_REPO/issues/$PR/labels/spoc-run" > /dev/null 2>&1 || true
+
+  # Nightly tier: one open "Nightly FAIL" issue while main fails its nightly campaign (#13, #91).
+  nightly-issue:
+    needs: bench
+    if: always() && github.event_name == 'schedule' && needs.bench.result != 'skipped'
+    runs-on: ubuntu-latest   # the write token never reaches the bench host
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERDICT: ${{ needs.bench.outputs.verdict || 'NO RECORD' }}
+      SUMMARY: ${{ needs.bench.outputs.summary }}
+      RESULT: ${{ needs.bench.result }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Open, update or close the Nightly FAIL issue
+        run: |
+          title="Nightly FAIL"
+          id=$(gh api "repos/$GH_REPO/issues?state=open&per_page=100" --paginate \
+                 --jq ".[] | select(.pull_request == null and .title == \"$title\") | .number" | head -1)
+          line=$(printf 'Nightly campaign on main `%s`: **%s** (job %s). %s\n\nRecord in the [run summary](%s); campaign folder in its artifacts.' \
+            "${GITHUB_SHA:0:7}" "$VERDICT" "$RESULT" "${SUMMARY:-No record: see the run log.}" "$RUN_URL")
+          if [ "$VERDICT" = PASS ] && [ "$RESULT" = success ]; then
+            [ -z "$id" ] && { echo "PASS, no open Nightly FAIL issue"; exit 0; }
+            gh issue comment "$id" --body "$line"
+            gh issue close "$id" --reason completed
+          elif [ -n "$id" ]; then
+            gh issue comment "$id" --body "$line"
+          else
+            gh issue create --title "$title" --body "$(printf '%s\n\nA feature graduates only after a nightly PASS on a main commit that contains it (Core-staging#13). This issue closes at the next nightly PASS.' "$line")"
+          fi

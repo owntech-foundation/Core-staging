@@ -14,7 +14,7 @@ if [ "${GITHUB_WORKFLOW_REF:-}" != "$allowed" ]; then
     exit 1
 fi
 case "${GITHUB_EVENT_NAME:-}" in
-    pull_request_target|workflow_dispatch) ;;
+    pull_request_target|workflow_dispatch|schedule) ;;   # schedule: the nightly tier on main (#91)
     *) echo "spoc-runner: refused event '${GITHUB_EVENT_NAME:-unset}'" >&2; exit 1 ;;
 esac
 echo "spoc-runner: $GITHUB_WORKFLOW_REF on $GITHUB_EVENT_NAME by ${GITHUB_ACTOR:-?}"
