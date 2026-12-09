@@ -42,7 +42,23 @@ def flash(env, log_path):
         if f.read() != dts_before:
             with open(dts, 'w') as g:
                 g.write(dts_before)
+    if r.returncode == 0:
+        clear_safety_record()
     return r.returncode
+
+
+# The Safety API latches a fault in the TAMP backup registers (safety_supervision.c), which survive a reset and a
+# reflash. A test that injected a fault would leave the next test's firmware with its outputs refused until
+# clearFault(), so every flash starts from a clean record: backup-domain write access (RCC_APB1ENR1.PWREN,
+# PWR_CR1.DBP), TAMP_BKP0R = 0 (the record's magic word), then a reset.
+TAMP_BKP0R, PWR_CR1, RCC_APB1ENR1 = 0x40002500, 0x40007000, 0x40021058
+
+
+def clear_safety_record():
+    """@brief Invalidates the Safety API's fault record on the CUT and resets it. @return True if done."""
+    r = openocd('reset halt', f'mmw {RCC_APB1ENR1:#x} 0x10000000 0', f'mmw {PWR_CR1:#x} 0x100 0',
+                f'mww {TAMP_BKP0R:#x} 0', 'reset run', check=False)
+    return r.returncode == 0
 
 
 def symbol(env, name):

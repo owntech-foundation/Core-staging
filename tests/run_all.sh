@@ -76,11 +76,21 @@ object_code() {
         target_data_dispatch) echo ADD-00 ;;
         target_timing) echo TIM-00 ;;
         target_data_pins) echo PAD-00 ;;
-        target_safety_report) echo SAF-00 ;;
         target_hrtim_reinit) echo HRI-00 ;;
         target_pwm) echo PWM-00 ;;
         target_metadata_nvs) echo NVS-00 ;;
         target_task_data) echo TKD-00 ;;
+        safety_allocation) echo ALC-00 ;;
+        safety_api) echo API-00 ;;
+        safety_supervision) echo SUP-00 ;;
+        safety_comparator) echo CMP-00 ;;
+        safety_inverted) echo INV-00 ;;
+        safety_timing) echo TOV-00 ;;
+        spoc_trip) echo TRP-01 ;;
+        spoc_dead) echo CPU-01 ;;
+        spoc_edge) echo EDG-01 ;;
+        spoc_latency) echo LAT-01 ;;
+        spoc_adc) echo ADC-00 ;;
         l1) echo INT-00 ;;
         *) echo "$1" | tr '[:lower:]' '[:upper:]' ;;
     esac
