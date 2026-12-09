@@ -3,6 +3,19 @@ config OWNTECH_SAFETY_API
 	default y
 	depends on OWNTECH_SHIELD_API
 
+config HEAP_MEM_POOL_ADD_SIZE_OWNTECH_SAFETY
+	int
+	default 8192 if OWNTECH_SAFETY_API
+	default 0
+	help
+		System heap the Safety API needs (Zephyr takes the largest of
+		HEAP_MEM_POOL_SIZE and the sum of the HEAP_MEM_POOL_ADD_SIZE_*
+		requests). It starts data acquisition for its ADC watchdogs:
+		per-channel and DMA buffers on top of every sensor's conversion
+		parameters. With Core's 4096 B, a Twist ran out (ADC1, ADC2 and
+		ADC4 got no converted-value buffer, the NVS calibration could not
+		be stored: L0-TRP-04, 2026-12-09). RAM use was 43 %.
+
 config OWNTECH_SAFETY_SUPERVISION
 	bool
 	default y if OWNTECH_HRTIM_DRIVER

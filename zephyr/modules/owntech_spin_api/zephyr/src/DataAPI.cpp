@@ -135,7 +135,11 @@ int8_t DataAPI::startUnattended()
 	 * (Ownverter ADC1: 5 channels, 20-slot buffer, 20 conversions per 100 us
 	 * task; luizvilla/Core#23). UNATTENDED_DMA_DEPTH covers task periods up
 	 * to UNATTENDED_DMA_DEPTH - 1 PWM periods; the task warns beyond. */
-	setRepetitionsBetweenDispatches(UNATTENDED_DMA_DEPTH);
+	/* Dispatch multiplies the repetitions by its margin (data_dispatch.cpp):
+	 * divide it out, so the buffer stays UNATTENDED_DMA_DEPTH conversions.
+	 * At 4 x 64 the buffers of a Twist no longer fit the 4 KB heap: ADC2 and
+	 * ADC4 got no converted-value buffer (L0-TRP-04, 2026-12-09). */
+	setRepetitionsBetweenDispatches(UNATTENDED_DMA_DEPTH / DATA_DISPATCH_MARGIN_TICKS);
 	int8_t rc = start();
 	DataAPI::is_unattended = (rc == 0);
 	return rc;

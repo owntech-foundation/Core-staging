@@ -31,6 +31,7 @@
 
 /* Stdlib */
 #include <string.h>
+#include <zephyr/sys/printk.h>
 
 /* OwnTech API */
 #include "../DataAPI.h"
@@ -217,6 +218,13 @@ void data_conversion_set_conversion_parameters_linear(
 
 	conversion_parameters[adc_index][channel_index] =
 							(float32_t*)k_malloc(2*sizeof(float32_t));
+	if (conversion_parameters[adc_index][channel_index] == nullptr)
+	{
+		printk("data: ADC%u channel %u: no memory for its conversion "
+			   "parameters (enlarge CONFIG_HEAP_MEM_POOL_SIZE)\n",
+			   (unsigned)adc_num, (unsigned)channel_num);
+		return;
+	}
 
 	conversion_parameters[adc_index][channel_index][0] = gain;
 	conversion_parameters[adc_index][channel_index][1] = offset;
@@ -242,6 +250,13 @@ void data_conversion_set_conversion_parameters_therm(
 
 	conversion_parameters[adc_index][channel_index] =
 									(float32_t*)k_malloc(4*sizeof(float32_t));
+	if (conversion_parameters[adc_index][channel_index] == nullptr)
+	{
+		printk("data: ADC%u channel %u: no memory for its conversion "
+			   "parameters (enlarge CONFIG_HEAP_MEM_POOL_SIZE)\n",
+			   (unsigned)adc_num, (unsigned)channel_num);
+		return;
+	}
 
 	conversion_parameters[adc_index][channel_index][0] = r0;
 	conversion_parameters[adc_index][channel_index][1] = b;
