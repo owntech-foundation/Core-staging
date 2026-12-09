@@ -152,6 +152,28 @@
    "harness": "tests/run_all.sh --l0"
   },
   {
+   "id": "L0-FWK-07",
+   "tab": "framework",
+   "level": "L0",
+   "title": "The graduation report script reproduces the pilot report",
+   "criterion": "graduation_report.py on the pilot's trimmed records and facts (Core#176, Staging #31): exit 0; the six sections, Fixes #174, small fix, +30 −3, run 45773042775, campaign 25 / 8 before and 33 / 0 after, 119 covered / 76 gaps, and the 8 L0-CTK rows failing before and passing after",
+   "conditions": "Host only (fixtures in tests/l0/framework_selftest/fixtures/graduation_pilot, no network)",
+   "source": "`tests/l0/framework_selftest/run.sh`, `tests/common/graduation_report.py`; Core-staging#93",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0"
+  },
+  {
+   "id": "L0-FWK-08",
+   "tab": "framework",
+   "level": "L0",
+   "title": "The graduation report is refused when the gate is not met",
+   "criterion": "graduation_report.py exits 2 with the reason on stderr for: a public call with no matrix row; an own test that does not fail before; a failed labelled run; no labelled run; a feature with no nightly PASS containing it; a platform change with a pass→fail; a calibration change without production data; an unmerged Staging PR",
+   "conditions": "Host only (the pilot fixtures, edited)",
+   "source": "`tests/l0/framework_selftest/run.sh`, `tests/common/graduation_report.py`; Core-staging#13, #93",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0"
+  },
+  {
    "id": "L0-TGT-00",
    "tab": "target",
    "level": "L0",
