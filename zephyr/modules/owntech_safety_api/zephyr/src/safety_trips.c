@@ -52,6 +52,7 @@
 #include <soc.h>
 #include <stm32_ll_hrtim.h>
 
+#include "hrtim.h"   /* hrtim_master_run_for_adc_triggers() */
 #include "safety_supervision.h"
 #include "safety_trips.h"
 #include "safety_states.h"
@@ -645,6 +646,12 @@ void adc_safety_before_start(uint8_t adc_num)
 	bool hw_trigger = (a->CFGR & ADC_CFGR_EXTEN) != 0U;
 	if (LL_HRTIM_GetADCTrigSrc(HRTIM1, trig) == 0U) {
 		LL_HRTIM_SetADCTrigSrc(HRTIM1, trig, LL_HRTIM_ADCTRIG_SRC13_MPER);
+	}
+	/* With no PWM set up yet, nothing counts: run the master so the ADC
+	 * converts (and the application's software reads keep getting values,
+	 * L0-COM-22). The first PWM set-up reprograms it at its frequency. */
+	if (hw_trigger && LL_HRTIM_GetADCTrigSrc(HRTIM1, trig) == LL_HRTIM_ADCTRIG_SRC13_MPER) {
+		hrtim_master_run_for_adc_triggers();
 	}
 	for (size_t i = 0; i < SAFETY_WATCHDOG_TRIPS; i++) {
 		const struct watchdog_trip *w = &awds[i];

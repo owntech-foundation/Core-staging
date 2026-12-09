@@ -506,6 +506,11 @@ void _init_master()
     /* HRTIM clock initialization */
     _clk_init();
 
+    /* The master may already count for the ADC triggers
+     * (hrtim_master_run_for_adc_triggers()): the prescaler is written with
+     * the counter stopped. */
+    LL_HRTIM_TIM_CounterDisable(HRTIM1, LL_HRTIM_TIMER_MASTER);
+
     /* At start-up, it is mandatory to initialize first the prescaler
      * bitfields before writing the compare and period registers. */
     timerMaster.pwm_conf.frequency =
@@ -537,6 +542,32 @@ void _init_master()
     LL_HRTIM_TIM_CounterEnable(HRTIM1, LL_HRTIM_TIMER_MASTER);
 
     timerMaster.pwm_conf.unit_on = UNIT_ON;
+}
+
+void hrtim_master_run_for_adc_triggers(void)
+{
+    if ( (timerMaster.pwm_conf.unit_on == UNIT_ON) ||
+         LL_HRTIM_TIM_IsCounterEnabled(HRTIM1, LL_HRTIM_TIMER_MASTER) )
+    {
+        return;
+    }
+
+    _clk_init();
+
+    /* 10 kHz, not the PWM default (200 kHz): data acquisition may dispatch
+     * with one DMA interrupt per sequence, and 200 kHz of them starve the
+     * CPU (ADR 0009; L0-COM-20 stopped answering). The master stays "not
+     * initialized" for the driver, so the first timing unit set-up
+     * reprograms it at the application's frequency, as without this call. */
+    uint32_t period = (hrtim_get_apb2_clock() / 10000U) * 32U;   /* in t_hrck */
+    uint32_t ckpsc = (_msb(period) > 15) ? _msb(period) - 15 : 0;
+    period >>= ckpsc;
+
+    LL_HRTIM_TIM_SetPrescaler(HRTIM1, LL_HRTIM_TIMER_MASTER, ckpsc);
+    LL_HRTIM_TIM_SetCounterMode(HRTIM1, LL_HRTIM_TIMER_MASTER,
+                                LL_HRTIM_MODE_CONTINUOUS);
+    LL_HRTIM_TIM_SetPeriod(HRTIM1, LL_HRTIM_TIMER_MASTER, period);
+    LL_HRTIM_TIM_CounterEnable(HRTIM1, LL_HRTIM_TIMER_MASTER);
 }
 
 /* Public functions */

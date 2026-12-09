@@ -330,6 +330,15 @@ void hrtim_tu_cmp_set(hrtim_tu_number_t tu_number,
 void hrtim_master_cmp_set(hrtim_cmp_t cmp, uint16_t value);
 
 /**
+ * @brief   Runs the master timer counter, outputs untouched, so that ADCs
+ *          triggered by its period convert before any PWM is set up (the
+ *          Safety API's ADC watchdogs, ADR 0009). The driver still sees the
+ *          master as not initialized: the first timing unit set-up programs
+ *          it at the application's frequency. No-op if it already runs.
+ */
+void hrtim_master_run_for_adc_triggers(void);
+
+/**
  * @brief   Sets up a dead time in nano second for given complementary
  *          outputs.
  *
