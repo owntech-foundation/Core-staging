@@ -15,6 +15,11 @@ test campaign on the exact commit of a pull request that a maintainer has review
    ```
    A dispatch can run the nightly tier too (`-f campaign='--l0 --target --nightly'`, job timeout 4 h instead of 90 min),
    e.g. once on a large feature before it merges.
+
+**Nightly tier** (#91): every night at 01:00 UTC (02:00 Paris in winter, 03:00 in summer) the schedule runs
+`--l0 --target --nightly` on `main` as it is, with no PR and no approval, only if `main` changed since the last
+scheduled campaign. A FAIL opens, or comments on, the open issue **"Nightly FAIL"**; the next PASS closes it. A bench
+fault gets one rerun by dispatch (`-f campaign='--l0 --target --nightly'`), as for a PR.
 3. A PR whose head is a branch of this repository runs at once (environment **`spoc-bench`**, no reviewer: whoever
    may label or dispatch here may already push here). A PR from a fork waits on the environment
    **`spoc-bench-fork`**: approve it from the run page (required reviewer: Luiz).
@@ -77,7 +82,7 @@ replays every device on the computer and can restart the desktop session.
 |---|---|
 | user `spoc-runner`: groups `plugdev` and `dialout`, no `sudo` and no `docker` (both give root) | home `/var/lib/spoc-runner` |
 | udev rules: group access and stable names `/dev/spoc-scope`, `/dev/spoc-stlink`, `/dev/spoc-cut`, `/dev/spoc-mux`, keyed on serial numbers | [`99-spoc-bench.rules`](99-spoc-bench.rules) → `/etc/udev/rules.d/` |
-| pre-job hook: fails every job that is not `spoc.yml@refs/heads/main` on `pull_request_target` or `workflow_dispatch` | [`job_started.sh`](job_started.sh) → `/usr/local/lib/spoc-runner/`, root-owned |
+| pre-job hook: fails every job that is not `spoc.yml@refs/heads/main` on `pull_request_target`, `workflow_dispatch` or `schedule` | [`job_started.sh`](job_started.sh) → `/usr/local/lib/spoc-runner/`, root-owned |
 | PlatformIO, the test venv, a copy of Core-CUT (branch `Core-CUT` of the private SPOC_Software repository, cloned from a local checkout, with no credentials) | `~spoc-runner/.platformio`, `venv`, `Core-CUT` |
 | the runner (label `spoc`), its `.env` (hook, `SPOC_CUT_DIR`, `SPOC_VENV`, `RIGOL_USBTMC`), the systemd service | `~spoc-runner/actions-runner` |
 
