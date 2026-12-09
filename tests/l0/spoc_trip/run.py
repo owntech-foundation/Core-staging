@@ -19,6 +19,7 @@
 ##   .venv/bin/python tests/l0/spoc_trip/run.py --out DIR --env SAFETY_L0_TWIST --shield twist:1_4_2
 import argparse
 import json
+import struct
 import os
 import subprocess
 import sys
@@ -84,8 +85,49 @@ def build_and_flash(env, out, flash=True):
         fh.write(r.stdout[-20000:] + r.stderr[-20000:])
     if r.returncode != 0 or (flash and 'Verified OK' not in r.stdout + r.stderr):
         raise RuntimeError(f'build or flash of {env} failed (build_{env}.log)')
+    if flash:
+        check_running_image(os.path.join(REPO, '.pio', 'build', env, 'firmware.mcuboot.bin'))
     man = os.path.join(REPO, '.pio', 'build', env, 'zephyr', 'safety', 'protection-manifest.json')
     return json.load(open(man))
+
+
+SLOT0 = 0x08010000   # spin.dts: slot0_partition; pio upload writes slot 1, MCUboot swaps it in at the next boot
+
+
+def image_sha256(image):
+    """The SHA-256 TLV (type 0x10) of an MCUboot image file, and its offset from the image start."""
+    hdr, img = struct.unpack('<HxxI', image[8:16])
+    o, end = hdr + img + 4, hdr + img + struct.unpack('<HH', image[hdr + img:hdr + img + 4])[1]
+    while o < end:
+        typ, length = struct.unpack('<HH', image[o:o + 4])
+        if typ == 0x10:
+            return o + 4, image[o + 4:o + 4 + length]
+        o += 4 + length
+    raise RuntimeError('no SHA-256 TLV in the image')
+
+
+def check_running_image(path, wait_s=40):
+    """Raises unless slot 0 holds the flashed image once MCUboot has swapped it in. MCUboot erases an image it
+    refuses (one over its swap limit, for example) and boots the previous one: the cases would then run against
+    another firmware (the Ownverter test image did, 2026-12-09)."""
+    off, want = image_sha256(open(path, 'rb').read())
+    ocd = os.path.expanduser('~/.platformio/packages/tool-openocd')
+    addr = f'{SLOT0 + off:#010x}'
+    got = b''
+    deadline = time.time() + wait_s
+    while time.time() < deadline:
+        time.sleep(5)
+        r = subprocess.run([os.path.join(ocd, 'bin', 'openocd'), '-d1', '-s', os.path.join(ocd, 'openocd', 'scripts'),
+                            '-f', 'interface/stlink.cfg', '-f', 'target/stm32g4x.cfg',
+                            '-c', 'init', '-c', f'mdw {addr} 8', '-c', 'exit'],   # one -c per command: a
+                           capture_output=True, text=True, timeout=30)       # single 'init; mdw' prints nothing
+        words = [w for ln in (r.stdout + r.stderr).splitlines() if ln.startswith(addr + ':')
+                 for w in ln.split(':', 1)[1].split()]
+        got = b''.join(int(w, 16).to_bytes(4, 'little') for w in words)
+        if got == want:
+            return
+    raise RuntimeError(f'the CUT does not run the flashed image {os.path.basename(path)} (slot 0 hash '
+                       f'{got.hex()[:16] or "unread"}, image {want.hex()[:16]}): MCUboot refused it (too large?)')
 
 
 def reset_cut():
@@ -534,7 +576,12 @@ def main():
 
     prod = production_manifest(args.shield, args.out,
                                os.path.join(REPO, args.draft) if args.draft else None)
-    man = build_and_flash(args.env, args.out, flash=not args.no_flash)
+    try:
+        man = build_and_flash(args.env, args.out, flash=not args.no_flash)
+    except RuntimeError as e:
+        line(f'L0-TRP-01.{BOARD}.flash', 'FAIL', f'Test build {args.env} built, flashed and running on the CUT',
+             'slot 0 holds the flashed image', str(e))
+        return 1
     reset_cut()   # a fresh boot: the arming self-tests run once, at the first data start, with the pins held
     time.sleep(5)
     with open(os.path.join(args.out, 'test_manifest.json'), 'w') as fh:
