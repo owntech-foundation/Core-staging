@@ -1,0 +1,47 @@
+@@	L0-FWK-01	PASS	catalogue.json loads and is consistent	catalogue.py exit 0	Framework 4 tests implemented 4 partial 0 planned 0 blocked 0
+@@	L0-FWK-02	INFO	host Python	-	3.12.3
+@@	L0-FWK-03	PASS	review page dependencies	numpy and matplotlib in .venv	numpy 2.5.5 matplotlib 3.11.2
+@@	L0-CAL-01	PASS	Bench answers: CUT, MUX and scope	all three	RIGOL TECHNOLOGIES,MHO984,MHO9B280300263,00.01.00; CUT and MUX over ThingSet
+@@	L0-CAL-02.a	PASS	CH1 divider compensation (trim)	95-105 %	99.7 %
+@@	L0-CAL-03.a	PASS	CH1 scope FREQuency, median and spread of 5	1000 Hz ±0.1%, spread <= 0.1%	1000 Hz (min 1000, max 1000)
+@@	L0-CAL-04.a	PASS	CH1 scope PDUTy, median and spread of 5	0.5 ±0.005, spread <= 0.005	0.5 (min 0.4999, max 0.5001)
+@@	L0-CAL-05.a	PASS	CH1 amplitude VTOP - VBASe (×10 probe setting)	3.3 V ±5%, level spread <= 50 mV	3.379 V (VTOP 3.391, VBASe 0.012, spread 17 mV)
+@@	L0-CAL-06.a	INFO	CH1 gain against CH1 (recorded for the campaign)	recorded	1.0000
+@@	L0-CAL-02.b	PASS	CH2 divider compensation (trim)	95-105 %	98.5 %
+@@	L0-CAL-03.b	PASS	CH2 scope FREQuency, median and spread of 5	1000 Hz ±0.1%, spread <= 0.1%	1000 Hz (min 1000, max 1000)
+@@	L0-CAL-04.b	PASS	CH2 scope PDUTy, median and spread of 5	0.5 ±0.005, spread <= 0.005	0.5 (min 0.4999, max 0.5001)
+@@	L0-CAL-05.b	PASS	CH2 amplitude VTOP - VBASe (×10 probe setting)	3.3 V ±5%, level spread <= 50 mV	3.328 V (VTOP 3.340, VBASe 0.012, spread 17 mV)
+@@	L0-CAL-06.b	INFO	CH2 gain against CH1 (recorded for the campaign)	recorded	0.9848
+@@	L0-CAL-02.c	PASS	CH3 divider compensation (trim)	95-105 %	98.6 %
+@@	L0-CAL-03.c	PASS	CH3 scope FREQuency, median and spread of 5	1000 Hz ±0.1%, spread <= 0.1%	1000 Hz (min 1000, max 1000)
+@@	L0-CAL-04.c	PASS	CH3 scope PDUTy, median and spread of 5	0.5 ±0.005, spread <= 0.005	0.5 (min 0.5, max 0.5001)
+@@	L0-CAL-05.c	PASS	CH3 amplitude VTOP - VBASe (×10 probe setting)	3.3 V ±5%, level spread <= 50 mV	3.345 V (VTOP 3.357, VBASe 0.012, spread 17 mV)
+@@	L0-CAL-06.c	INFO	CH3 gain against CH1 (recorded for the campaign)	recorded	0.9899
+@@	L0-CAL-02.d	PASS	CH4 divider compensation (trim)	95-105 %	101.1 %
+@@	L0-CAL-03.d	PASS	CH4 scope FREQuency, median and spread of 5	1000 Hz ±0.1%, spread <= 0.1%	1000 Hz (min 1000, max 1000)
+@@	L0-CAL-04.d	PASS	CH4 scope PDUTy, median and spread of 5	0.5 ±0.005, spread <= 0.005	0.5 (min 0.5, max 0.5)
+@@	L0-CAL-05.d	PASS	CH4 amplitude VTOP - VBASe (×10 probe setting)	3.3 V ±5%, level spread <= 50 mV	3.379 V (VTOP 3.357, VBASe -0.023, spread 0 mV)
+@@	L0-CAL-06.d	INFO	CH4 gain against CH1 (recorded for the campaign)	recorded	1.0000
+@@	L0-CAL-07.b	INFO	Skew CH1 → CH2, rising (50 % crossings from the waveforms, 5 single captures, 20 ns/div)	recorded; 1 GSa/s, crossings interpolated	0.765 ns (min 0.644, max 0.823; 5 valid of 5 captures)
+@@	L0-CAL-08.b	INFO	Skew CH1 → CH2, falling (same method)	recorded	0.417 ns (min 0.36, max 0.534; 5 valid of 5 captures)
+@@	L0-CAL-07.c	INFO	Skew CH1 → CH3, rising (50 % crossings from the waveforms, 5 single captures, 20 ns/div)	recorded; 1 GSa/s, crossings interpolated	0.722 ns (min 0.689, max 0.756; 5 valid of 5 captures)
+@@	L0-CAL-08.c	INFO	Skew CH1 → CH3, falling (same method)	recorded	0.587 ns (min 0.573, max 0.63; 5 valid of 5 captures)
+@@	L0-CAL-07.d	INFO	Skew CH1 → CH4, rising (50 % crossings from the waveforms, 5 single captures, 20 ns/div)	recorded; 1 GSa/s, crossings interpolated	0.771 ns (min 0.751, max 0.838; 5 valid of 5 captures)
+@@	L0-CAL-08.d	INFO	Skew CH1 → CH4, falling (same method)	recorded	0.609 ns (min 0.57, max 0.648; 5 valid of 5 captures)
+@@	L0-CTK-01	PASS	env CTK builds and flashes over the ST-Link	pio upload exit 0	exit 0, see target_critical_task_flash.log
+@@	L0-CTK-02.a1	FAIL	createCritical(5000 us, source_hrtim) is refused	returns -1	returns 0 (accepted)
+@@	L0-CTK-06.a1	INFO	period actually run after createCritical(5000 us, source_hrtim)	recorded	1159.9 us (3570 runs in 4 s)
+@@	L0-CTK-02.a2	PASS	createCritical(1285 us, source_hrtim) is refused	returns -1	returns -1
+@@	L0-CTK-03.a	FAIL	createCritical(1280 us, source_hrtim) is accepted	returns 0	returns -1 (a task accepted earlier in this boot still runs)
+@@	L0-CTK-04.a	FAIL	source_hrtim task period on-chip (1280 us)	1280 us ±1%	1159.6 us (3571 runs in 4 s)
+@@	L0-CTK-05.a	FAIL	source_hrtim task period on PA6 (1280 us)	1280 us ±1%	1159.7 us (median of 5 FREQuency readings)
+@@	L0-CTK-02.b1	FAIL	createCritical(10000 us, source_tim6) is refused	returns -1	returns 0 (accepted)
+@@	L0-CTK-06.b1	INFO	period actually run after createCritical(10000 us, source_tim6)	recorded	3448.0 us (1201 runs in 4 s)
+@@	L0-CTK-02.b2	PASS	createCritical(6554 us, source_tim6) is refused	returns -1	returns -1
+@@	L0-CTK-03.b	FAIL	createCritical(6553 us, source_tim6) is accepted	returns 0	returns -1 (a task accepted earlier in this boot still runs)
+@@	L0-CTK-04.b	FAIL	source_tim6 task period on-chip (6553 us)	6553 us ±1%	3445.1 us (1202 runs in 4 s)
+@@	L0-CTK-05.b	FAIL	source_tim6 task period on PA6 (6553 us)	6553 us ±1%	3450.2 us (median of 5 FREQuency readings)
+@@	L0-TGT-01	PASS	env SMOKE builds and flashes over the ST-Link	pio upload exit 0	exit 0, see target_smoke_flash.log
+@@	L0-TGT-02	PASS	report struct read over SWD	magic 0x534d4b31, layout 1, within 30 s	magic 0x534d4b31, layout 1 at 0x20001ad8, 8.4 s after the upload
+@@	L0-TGT-03	PASS	firmware runs: background task advances	>= 50 ticks in 2 s	212 ticks, uptime +2141 ms
+@@	L0-TGT-04	INFO	MCU DBGMCU_IDCODE	-	0x20036469

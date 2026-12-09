@@ -1,0 +1,39 @@
+{
+ "_doc": "Facts of the pilot graduation (Core#176, Staging #31), as gathered by graduation_report.py --dump-facts, trimmed. Self-test L0-FWK-07/08.",
+ "change_class": "fix",
+ "feature": "Critical task: refuse periods the source cannot produce (Core#174)",
+ "closes": [174],
+ "core_pr": null,
+ "staging_prs": [{
+  "number": 31, "title": "Critical task: refuse periods the source cannot produce (Core#174) + L0-CTK",
+  "state": "MERGED", "merged_at": "2026-11-26",
+  "merge_commit": "53c561f2ae100c80fe41fadb07619f21a50e7a29",
+  "head": "d29fb61595ddef6253c65cfae330c5101a25faa0", "author": "Luiz Villa",
+  "commits": ["fe93c16", "d29fb61595ddef6253c65cfae330c5101a25faa0"],
+  "files": [
+   {"path": "tests/catalogue.json", "additions": 78, "deletions": 0},
+   {"path": "tests/l0/target_critical_task/run.py", "additions": 191, "deletions": 0},
+   {"path": "zephyr/modules/owntech_task_api/zephyr/public_api/TaskAPI.h", "additions": 4, "deletions": 3},
+   {"path": "zephyr/modules/owntech_task_api/zephyr/src/uninterruptible_synchronous_task.cpp", "additions": 26, "deletions": 0}
+  ],
+  "checks": [{"name": "build", "conclusion": "SUCCESS", "url": ""}, {"name": "bench", "conclusion": "SUCCESS", "url": ""}]
+ }],
+ "labelled_runs": [{
+  "pr": 31, "run_id": 45773042775,
+  "url": "https://github.com/owntech-foundation/Core-staging/actions/runs/45773042775",
+  "sha": "d29fb61595ddef6253c65cfae330c5101a25faa0", "conclusion": "success",
+  "event": "pull_request_target", "created": "2026-11-26", "campaign": "run-45773042775"
+ }],
+ "nightly": [],
+ "before": "before",
+ "after": "after",
+ "own": ["L0-CTK"],
+ "no_behaviour_change": false,
+ "production_data": null,
+ "exceptions": [],
+ "supervised": [],
+ "not_decided": ["reaching longer periods in another way (a software divider on the HRTIM, TIM6's prescaler), and whether an application that ignores the return code should fail louder"],
+ "author": "Luiz Villa",
+ "catalogue": "catalogue.json",
+ "coverage": {"ok": true, "calls": 195, "covered": 119, "gaps": 76, "missing": []}
+}

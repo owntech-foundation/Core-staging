@@ -85,4 +85,53 @@ else
     line L0-FWK-05 FAIL "a campaign stops after a failed or blocked L0-CAL" "later tests not run and listed in the record" "$bad"
     rc=1
 fi
+# L0-FWK-07: the graduation report script reproduces the pilot's report (Core#176) from its records (#93).
+fx="$repo/tests/l0/framework_selftest/fixtures/graduation_pilot"
+work=$(mktemp -d)
+if python3 "$repo/tests/common/graduation_report.py" --facts "$fx/facts.json" --out "$work/report.md" >"$work/err" 2>&1; then
+    miss=
+    for want in "## 1. Header" "## 2. Gate applied" "## 3. Own tests: before and after" "## 4. Coverage and timing" \
+                "## 5. Departures" "## 6. Sign-off" "Fixes #174." "small fix" "(+30 −3)" "run 45773042775" \
+                "**FAIL** 25 / 8" "**PASS** 33 / 0" "119 covered, 76 gaps"; do
+        grep -qF -- "$want" "$work/report.md" || miss="$miss [$want]"
+    done
+    rows=$(grep -c '^| L0-CTK-0[2-5]\..* \*\*FAIL\*\* | .* PASS |$' "$work/report.md")
+    [ "$rows" = 8 ] || miss="$miss [8 before-FAIL/after-PASS rows: $rows]"
+    if [ -z "$miss" ]; then
+        line L0-FWK-07 PASS "graduation report reproduces the pilot (Core#176)" "six sections, the pilot's facts, 8 FAIL→PASS rows" "as expected"
+    else
+        line L0-FWK-07 FAIL "graduation report reproduces the pilot (Core#176)" "six sections, the pilot's facts, 8 FAIL→PASS rows" "missing:$miss"
+        rc=1
+    fi
+else
+    line L0-FWK-07 FAIL "graduation report reproduces the pilot (Core#176)" "exit 0" "$(tail -1 "$work/err")"
+    rc=1
+fi
+# L0-FWK-08: the script refuses a report when the gate is not met (exit 2, reason on stderr).
+bad=
+refuse() {  # <reason expected on stderr> <python edit of the facts dict f>
+    python3 - "$fx/facts.json" "$work/facts.json" "$2" <<'PY'
+import json, sys
+f = json.load(open(sys.argv[1])); exec(sys.argv[3]); json.dump(f, open(sys.argv[2], "w"))
+PY
+    for d in before after run-45773042775 catalogue.json; do ln -sfn "$fx/$d" "$work/$d"; done
+    python3 "$repo/tests/common/graduation_report.py" --facts "$work/facts.json" >/dev/null 2>"$work/err"
+    got=$?
+    [ "$got" = 2 ] && grep -qF -- "$1" "$work/err" || bad="$bad [$1: exit $got]"
+}
+refuse "no matrix row" 'f["coverage"].update(ok=False, missing=["spin.x.y"])'
+refuse "does not fail before" 'f["before"] = "after"'
+refuse "is not a PASS" 'f["labelled_runs"][0]["conclusion"] = "failure"'
+refuse "no labelled SPOC run" 'f["labelled_runs"] = []'
+refuse "no nightly PASS" 'f["change_class"] = "feature"'
+refuse "pass→fail" 'f.update(change_class="platform", before="after", after="before")'
+refuse "production-data" 'f.update(change_class="calibration")'
+refuse "is not merged" 'f["staging_prs"][0]["state"] = "OPEN"'
+rm -rf "$work"
+if [ -z "$bad" ]; then
+    line L0-FWK-08 PASS "graduation report refused when the gate is not met" "exit 2 with the reason, 8 cases" "as expected"
+else
+    line L0-FWK-08 FAIL "graduation report refused when the gate is not met" "exit 2 with the reason, 8 cases" "$bad"
+    rc=1
+fi
 exit $rc
