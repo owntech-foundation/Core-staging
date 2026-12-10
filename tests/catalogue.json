@@ -2626,16 +2626,7 @@
    ],
    "depth": "effect",
    "tier": "per-PR",
-   "target_tier": "per-PR",
-   "known_failure": {
-    "issue": "#43",
-    "url": "https://github.com/owntech-foundation/Core-staging/issues/43",
-    "criteria": [
-     "L0-COM-03.a",
-     "L0-COM-03.b"
-    ],
-    "note": "Rs485Communication::configure() sets the baud rate from the speed, then calls init_usrBaudrate(10625000) again: SPEED_2M and SPEED_5M give 10.625 Mbit/s (BRR 16), measured 2026-12-02"
-   }
+   "target_tier": "per-PR"
   },
   {
    "tab": "communication",
