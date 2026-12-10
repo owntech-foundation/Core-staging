@@ -141,8 +141,8 @@ def main():
     flash_log = os.path.join(out, 'target_timing_flash.log')
     rc = th.flash(ENV, flash_log)
     if rc != 0:
-        th.line('L0-TIM-01', 'FAIL', 'env TIM builds, flashes and runs', 'pio upload exit 0, state DONE',
-                f'upload exit {rc}, see {os.path.basename(flash_log)}')
+        th.line('L0-TIM-01', th.flash_verdict(rc), 'env TIM builds, flashes and runs', 'pio upload exit 0, state DONE',
+                th.flash_result(rc, flash_log))
         blocked('flash failed')
         return 1
     addr, size = th.symbol(ENV, 'g_tim_report')

@@ -542,8 +542,8 @@ def main():
     try:
         rc = th.flash(ENV, os.path.join(out, 'target_metadata_nvs_flash1.log'))
         if rc != 0:
-            th.line('L0-NVS-01', 'FAIL', 'env NVS builds and flashes over the ST-Link', 'pio upload exit 0',
-                    f'exit {rc}, see target_metadata_nvs_flash1.log')
+            th.line('L0-NVS-01', th.flash_verdict(rc), 'env NVS builds and flashes over the ST-Link', 'pio upload exit 0',
+                    th.flash_result(rc, os.path.join(out, 'target_metadata_nvs_flash1.log')))
             blocked('flash failed', [c for c, _ in CASES[1:12]])
             good = False
         else:

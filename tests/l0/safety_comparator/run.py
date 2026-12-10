@@ -45,7 +45,7 @@ def main():
         print(f'== build and flash env {ENV}', flush=True)
         rc = th.flash(ENV, os.path.join(a.out, 'build.txt'))
         if rc != 0:
-            th.line('L0-CMP-00', 'FAIL', 'SAFETY_COMP build or flash', 'exit 0', f'exit {rc}, see build.txt')
+            th.line('L0-CMP-00', th.flash_verdict(rc), 'SAFETY_COMP build or flash', 'exit 0', th.flash_result(rc, os.path.join(a.out, 'build.txt')))
             return 1
     p = th.Protocol(ENV, 'g_safety_cmp_report', 'g_safety_cmp_cmd', FIELDS, 0x31504D43)
     # Start from a fresh boot: a self-test fault latched by a previous run (FROZEN) is cleared only by a reboot.

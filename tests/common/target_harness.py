@@ -26,8 +26,52 @@ def elf(env):
     return os.path.join(REPO, '.pio', 'build', env, 'firmware.elf')
 
 
+# A build that fails because PlatformIO could not clone a library (GitHub or DNS down) is a bench fault, not a
+# firmware fault (Core-staging#131): flash() retries it once, and reports NETWORK_RC if the clone fails again, so the
+# caller reports BLOCKED (flash_verdict) instead of a new FAIL.
+NETWORK_RC = 75   # EX_TEMPFAIL
+NETWORK_SIGNS = ("VCSBaseException: VCS: Could not process command ['git', 'clone'",)
+NETWORK_RETRY_S = 30
+
+
+def network_failure(log_path):
+    """@brief True when the build log shows a library clone that failed (network), see NETWORK_SIGNS."""
+    try:
+        with open(log_path, errors='replace') as f:
+            text = f.read()
+    except OSError:
+        return False
+    return any(sign in text for sign in NETWORK_SIGNS)
+
+
+def flash_verdict(rc):
+    """@brief Verdict of a build-and-flash criterion: PASS, BLOCKED when a library clone failed twice, else FAIL."""
+    return 'PASS' if rc == 0 else 'BLOCKED' if rc == NETWORK_RC else 'FAIL'
+
+
+def flash_result(rc, log_path):
+    """@brief Measured text of a build-and-flash criterion."""
+    log = os.path.basename(log_path)
+    if rc == NETWORK_RC:
+        return f'a library clone failed twice (network, Core-staging#131), see {log}'
+    return f'exit {rc}, see {log}'
+
+
 def flash(env, log_path):
-    """@brief Builds and flashes env over the ST-Link; restores zephyr/CMakeLists.txt's board lines. @return rc."""
+    """@brief Builds and flashes env over the ST-Link; restores zephyr/CMakeLists.txt's board lines. A failed library
+    clone is retried once (the first log is kept as <log>.try1). @return rc, NETWORK_RC when the clone failed twice."""
+    rc = _flash_once(env, log_path)
+    if rc != 0 and network_failure(log_path):
+        os.replace(log_path, log_path + '.try1')
+        print(f'{env}: a library clone failed (network); retrying in {NETWORK_RETRY_S} s', flush=True)
+        time.sleep(NETWORK_RETRY_S)
+        rc = _flash_once(env, log_path)
+        if rc != 0 and network_failure(log_path):
+            return NETWORK_RC
+    return rc
+
+
+def _flash_once(env, log_path):
     # A fresh build folder needs Kconfig/ before Zephyr's CMake runs (Kconfig.modules).
     os.makedirs(os.path.join(REPO, '.pio', 'build', env, 'Kconfig'), exist_ok=True)
     # The envs' pre-scripts (owntech/scripts/pre_stlink.py, pre_usb.py) rewrite the console line of the tracked

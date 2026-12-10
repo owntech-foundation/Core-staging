@@ -25,6 +25,9 @@ import sys
 import tempfile
 import time
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'common'))
+import target_harness as th  # noqa: E402
+
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
 ENV = 'SAFETY_SUP'
 ELF = os.path.join(REPO, '.pio', 'build', ENV, 'firmware.elf')
@@ -169,10 +172,21 @@ def main():
 
     if not a.no_flash:
         print(f'== build and flash env {ENV}', flush=True)
-        with open(os.path.join(a.out, 'build.txt'), 'w') as f:
-            r = subprocess.run([PIO, 'run', '-e', ENV, '-t', 'upload'], cwd=REPO, stdout=f, stderr=subprocess.STDOUT)
-        if r.returncode != 0:
-            line('L0-SUP-00', 'FAIL', 'SAFETY_SUP build or flash', 'exit 0', f'exit {r.returncode}, see build.txt')
+        build_log = os.path.join(a.out, 'build.txt')
+
+        def build():
+            with open(build_log, 'w') as f:
+                return subprocess.run([PIO, 'run', '-e', ENV, '-t', 'upload'], cwd=REPO, stdout=f,
+                                      stderr=subprocess.STDOUT).returncode
+        rc = build()
+        if rc != 0 and th.network_failure(build_log):   # a library clone failed: once more (Core-staging#131)
+            os.replace(build_log, build_log + '.try1')
+            time.sleep(th.NETWORK_RETRY_S)
+            rc = build()
+            if rc != 0 and th.network_failure(build_log):
+                rc = th.NETWORK_RC
+        if rc != 0:
+            line('L0-SUP-00', th.flash_verdict(rc), 'SAFETY_SUP build or flash', 'exit 0', th.flash_result(rc, build_log))
             return 1
     addr, size = symbol('g_safety_sup_report')
     if size != REPORT.size:
