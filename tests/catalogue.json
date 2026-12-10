@@ -2237,15 +2237,7 @@
    ],
    "depth": "signal",
    "tier": "per-PR",
-   "target_tier": "per-PR",
-   "known_failure": {
-    "issue": "#40",
-    "url": "https://github.com/owntech-foundation/Core-staging/issues/40",
-    "criteria": [
-     "L0-IOM-15"
-    ],
-    "note": "usart1SwapRxTx sets SWAP on LPUART1 (PA2/PA3), not on USART1 that usart1Init/ReadChar/WriteChar drive (UartHAL.cpp); TX stays on PB6. The O2 boot hook _swap_usart1_tx_rx (hardware_auto_configuration.cpp) has the same mismatch"
-   }
+   "target_tier": "per-PR"
   },
   {
    "tab": "io",

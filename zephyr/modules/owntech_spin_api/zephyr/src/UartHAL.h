@@ -61,8 +61,10 @@ public:
 	void usart1WriteChar(char data);
 
 	/**
-	 * @brief This function swaps the USART RX and TX pins. It should be called
-	 * 		  in conjunction with a board version setup.
+	 * @brief This function swaps the RX and TX pins of USART1, the UART that
+	 * 		  usart1Init(), usart1ReadChar() and usart1WriteChar() use: TX moves
+	 * 		  to PB7 and RX to PB6. It should be called in conjunction with a
+	 * 		  board version setup.
 	 */
 	void usart1SwapRxTx();
 
