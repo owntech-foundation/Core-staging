@@ -1655,6 +1655,15 @@ void hrtim_PeriodicEvent_configure(hrtim_tu_t tu, uint32_t repetition,
     LL_HRTIM_TIM_SetRepetition(HRTIM1, tu, repetition - 1);
 }
 
+/* Master period event: a zero-latency interrupt must be connected with
+ * IRQ_DIRECT_CONNECT (Zephyr asserts it), and must never ask the kernel to
+ * reschedule (returns 0). */
+ISR_DIRECT_DECLARE(_hrtim_master_isr)
+{
+    _hrtim_callback();
+    return 0;
+}
+
 void hrtim_PeriodicEvent_en(hrtim_tu_t tu)
 {
     int i = _tu_index(tu);
@@ -1681,11 +1690,15 @@ void hrtim_PeriodicEvent_en(hrtim_tu_t tu)
         LL_HRTIM_EnableIT_SYNC(HRTIM1);
     }
 
-    IRQ_CONNECT(HRTIM_IRQ_NUMBER,
-                HRTIM_IRQ_PRIO,
-                _hrtim_callback,
-                NULL,
-                HRTIM_IRQ_FLAGS);
+    /* The master's period event runs the critical task: a zero-latency
+     * interrupt, as with source_tim6, so that no kernel critical section
+     * delays its start (up to 30 us at 50 us with Zephyr 4.4.2,
+     * Core-staging#127). The slave units' period events (spin.pwm user
+     * callbacks, which may call the kernel) stay kernel interrupts. */
+    IRQ_DIRECT_CONNECT(HRTIM_IRQ_NUMBER,
+                       HRTIM_IRQ_PRIO,
+                       _hrtim_master_isr,
+                       IRQ_ZERO_LATENCY);
 
     irq_enable(HRTIM_IRQ_NUMBER);
 }
