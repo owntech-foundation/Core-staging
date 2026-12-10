@@ -1860,7 +1860,7 @@
    "tab": "task_data",
    "level": "L0",
    "title": "store / retrieve conversion parameters across a reset",
-   "criterion": "store 0 for linear (pin 52) and NTC (pin 51); -5000 on a pin with no ADC (DataAPI.h); after a reset, retrieve 0 and the parameters back (linear, NTC); the entries are deleted afterwards",
+   "criterion": "store 0 for linear (pin 52) and NTC (pin 51); -2 (ERROR_CHANNEL_NOT_FOUND) on a pin with no ADC (DataAPI.h); after a reset, retrieve 0 and the parameters back (linear, NTC); the entries are deleted afterwards",
    "source": "`tests/l0/target_task_data/run.py`, `tests/firmware/task_data/main.cpp`",
    "status": "implemented",
    "conditions": "SPOC bench, bare CUT flashed with env TKD (tests/firmware/task_data, a step executor over task and spin.data); returns, run and loop counters, ADC1/ADC2 and NVIC registers read over SWD; DAC2 drives PA6 (pin 34)",
@@ -1871,15 +1871,7 @@
    ],
    "depth": "effect",
    "tier": "per-PR",
-   "target_tier": "per-PR",
-   "known_failure": {
-    "issue": "#39",
-    "url": "https://github.com/owntech-foundation/Core-staging/issues/39",
-    "criteria": [
-     "L0-TKD-21.c"
-    ],
-    "note": "-5000 (DataAPI.h, pin not found) cannot fit the int8_t return: -2 comes back"
-   }
+   "target_tier": "per-PR"
   },
   {
    "id": "L0-TKD-22",

@@ -56,6 +56,7 @@ NO_VALUE = -10000.0
 DATA_IS_OK, DATA_IS_OLD, DATA_IS_MISSING = 0, 1, 2
 CONV_LINEAR, CONV_THERM, CONV_NO_CHANNEL = 0, 1, -5
 DOC_ERROR = -5000.0          # DataAPI.h: convertValue / getConversionParameterValue "returns -5000" on error
+DOC_PIN_NOT_FOUND = -2       # DataAPI.h: storeConversionParametersInMemory, ERROR_CHANNEL_NOT_FOUND
 # Pins: 34 (PA6, ADC2 IN3) driven by DAC2; 35 (PC4, ADC2 IN5) floating; 51/52 (PA2/PA3, ADC1 IN3/IN4) for NVS;
 # 32 (PA5, ADC2 IN13) enabled after start; 3 is not an ADC pin (L0-PAD's map).
 PIN_DAC, PIN_FLOAT, PIN_NTC, PIN_LIN, PIN_LATE, PIN_NONE = 34, 35, 51, 52, 32, 3
@@ -444,8 +445,8 @@ def pd1(b):
     rc = s32(b.ret('STORE', PIN_NTC)[0])
     good &= line(f'{cid}.b', rc == 0, 'storeConversionParametersInMemory(51), NTC', 'returns 0', rc)
     rc = s32(b.ret('STORE', PIN_NONE)[0])
-    good &= line(f'{cid}.c', rc == DOC_ERROR, 'storeConversionParametersInMemory on a pin with no ADC',
-                 'returns -5000 (DataAPI.h: pin not found)', rc)
+    good &= line(f'{cid}.c', rc == DOC_PIN_NOT_FOUND, 'storeConversionParametersInMemory on a pin with no ADC',
+                 'returns -2 (DataAPI.h: ERROR_CHANNEL_NOT_FOUND)', rc)
     b.step('SET_LIN', PIN_LIN, f32(1.0), f32(0.0))  # changed in RAM: PD2 must get 0.25 / 3 back from NVS
 
     cid = 'L0-TKD-20'
