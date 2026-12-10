@@ -50,6 +50,32 @@ def judge(ok):
     return 'PASS' if ok else 'FAIL'
 
 
+RETRIES = 3   # an invalid reading is measured again up to 3 times (decision of 2026-12-03, Core-staging#13 and #90)
+
+INVALID = f'invalid after {RETRIES} retries'
+
+
+def retried(measure, retries=RETRIES):
+    """Calls measure() until it gives a value (not None), at most 1 + retries times. @return (value or None, retries
+    used). A scope that answers invalid now and then does not fail the calibration; one that stays invalid blocks it."""
+    value = measure()
+    used = 0
+    while value is None and used < retries:
+        used += 1
+        value = measure()
+    return value, used
+
+
+def verdict(value, ok):
+    """PASS or FAIL on a valid value; BLOCKED when the value is still invalid after the retries (the bench cannot be
+    trusted, and a BLOCKED L0-CAL stops the campaign as a FAIL does)."""
+    return 'BLOCKED' if value is None else judge(ok)
+
+
+def retries_text(n):
+    return f'; retried {n} time{"s" if n > 1 else ""}' if n else ''
+
+
 class BenchState(Exception):
     """The bench is not wired as L0-CAL needs it: (criterion, what is wrong)."""
 
@@ -126,12 +152,20 @@ def channel_case(scope, mux, ch):
     trim.route_alone(mux, ch)
     scope.set_timebase(200e-6)
     scope.set_edge_trigger(ch, 1.65, sweep='AUTO')
-    scope.single()
-    t, v = scope.waveform(ch)
-    scope.run()
-    comp = waveform.compensation_pct(t, v)
-    meas = {item: scope.measure_series(item, ch, n=N) for item in ('FREQuency', 'PDUTy', 'VTOP', 'VBASe')}
-    return {'channel': ch, 'pin': probes.PROBES.get(ch, trim.CUT_PIN), 'compensation_pct': comp, 'measure': meas, 'wave': {'t': t, 'v': v}}
+    capture = {}
+
+    def compensation():
+        scope.single()
+        capture['t'], capture['v'] = scope.waveform(ch)
+        scope.run()
+        return waveform.compensation_pct(capture['t'], capture['v'])
+    comp, comp_retries = retried(compensation)
+    meas = {}
+    for item in ('FREQuency', 'PDUTy', 'VTOP', 'VBASe'):
+        stats, used = retried(lambda: scope.measure_series(item, ch, n=N))
+        meas[item] = stats and dict(stats, retries=used)
+    return {'channel': ch, 'pin': probes.PROBES.get(ch, trim.CUT_PIN), 'compensation_pct': comp,
+            'compensation_retries': comp_retries, 'measure': meas, 'wave': {'t': capture['t'], 'v': capture['v']}}
 
 
 def mid_crossing(t, v, rising):
@@ -185,15 +219,16 @@ def target_snapshot(idn):
 def fmt(s, unit='', scale=1.0, digits=4):
     if s is None:
         return 'invalid'
-    skipped = 0
+    skipped = retries = 0
     if isinstance(s, dict):
-        skipped = s.get('invalid', 0)
+        skipped, retries = s.get('invalid', 0), s.get('retries', 0)
         s = (s['median'], s['min'], s['max'])
     text = f'{s[0] * scale:.{digits}g} {unit} (min {s[1] * scale:.{digits}g}, max {s[2] * scale:.{digits}g}'
     if len(s) > 3:
         text += f'; {s[3]} valid of {s[4]} captures'
     if skipped:
         text += f'; {skipped} invalid reading{"s" if skipped > 1 else ""} skipped'
+    text += retries_text(retries)
     return (text + ')').replace('  ', ' ')
 
 
@@ -237,26 +272,29 @@ def main():
     for i, c in enumerate(chans):
         ch, m, L = c['channel'], c['measure'], letters[i]
         comp = c['compensation_pct']
-        line(f'L0-CAL-02.{L}', judge(comp is not None and trim.TRIMMED[0] <= comp <= trim.TRIMMED[1]),
-             f'CH{ch} ({c["pin"]}) compensation (trim)', '95-105 %', 'invalid' if comp is None else f'{comp:.1f} %')
+        cr = c['compensation_retries']
+        line(f'L0-CAL-02.{L}', verdict(comp, comp is not None and trim.TRIMMED[0] <= comp <= trim.TRIMMED[1]),
+             f'CH{ch} ({c["pin"]}) compensation (trim)', '95-105 %',
+             (INVALID if comp is None else f'{comp:.1f} %' + retries_text(cr)))
         f = m['FREQuency']
         ok = f is not None and abs(f['median'] - F_NOM) <= F_TOL * F_NOM and f['max'] - f['min'] <= F_TOL * F_NOM
-        line(f'L0-CAL-03.{L}', judge(ok), f'CH{ch} scope FREQuency, median and spread of {N}',
-             f'{F_NOM:g} Hz ±{F_TOL:.1%}, spread <= {F_TOL:.1%}', fmt(f, 'Hz'))
+        line(f'L0-CAL-03.{L}', verdict(f, ok), f'CH{ch} scope FREQuency, median and spread of {N}',
+             f'{F_NOM:g} Hz ±{F_TOL:.1%}, spread <= {F_TOL:.1%}', fmt(f, 'Hz') if f else INVALID)
         d = m['PDUTy']
         ok = d is not None and abs(d['median'] - D_NOM) <= D_TOL and d['max'] - d['min'] <= D_TOL
-        line(f'L0-CAL-04.{L}', judge(ok), f'CH{ch} scope PDUTy, median and spread of {N}',
-             f'{D_NOM} ±{D_TOL}, spread <= {D_TOL}', fmt(d))
+        line(f'L0-CAL-04.{L}', verdict(d, ok), f'CH{ch} scope PDUTy, median and spread of {N}',
+             f'{D_NOM} ±{D_TOL}, spread <= {D_TOL}', fmt(d) if d else INVALID)
         top, base = m['VTOP'], m['VBASe']
         amp = None if top is None or base is None else top['median'] - base['median']
         spread = None if amp is None else max(top['max'] - top['min'], base['max'] - base['min'])
         ok = amp is not None and abs(amp - V_HIGH) <= AMP_TOL * V_HIGH and spread <= LEVEL_SPREAD
-        line(f'L0-CAL-05.{L}', judge(ok), f'CH{ch} amplitude VTOP - VBASe (×10 probe setting)',
+        line(f'L0-CAL-05.{L}', verdict(amp, ok), f'CH{ch} amplitude VTOP - VBASe (×10 probe setting)',
              f'{V_HIGH} V ±{AMP_TOL:.0%}, level spread <= {LEVEL_SPREAD * 1e3:.0f} mV',
-             'invalid' if amp is None else f'{amp:.3f} V (VTOP {top["median"]:.3f}, VBASe {base["median"]:.3f}, '
+             INVALID if amp is None else f'{amp:.3f} V (VTOP {top["median"]:.3f}, VBASe {base["median"]:.3f}, '
                                            f'spread {spread * 1e3:.0f} mV'
                                            + (f'; {k} invalid skipped' if (k := top.get('invalid', 0)
-                                                                            + base.get('invalid', 0)) else '') + ')')
+                                                                            + base.get('invalid', 0)) else '')
+                                           + retries_text(top.get('retries', 0) + base.get('retries', 0)) + ')')
         c['amplitude_V'] = amp
         if ch == 1:
             amp1 = amp
