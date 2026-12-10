@@ -463,7 +463,7 @@ void PowerAPI::disconnectDriver(leg_t leg)
     for (int8_t i = startIndex; i < endIndex; i++)
     {
         if(dt_pin_driver[i] != 0) {
-            spin.gpio.setPin(dt_pin_driver[i]);
+            spin.gpio.resetPin(dt_pin_driver[i]);
         }
     }
 }
