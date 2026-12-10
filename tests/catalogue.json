@@ -152,6 +152,17 @@
    "harness": "tests/run_all.sh --l0"
   },
   {
+   "id": "L0-FWK-12",
+   "tab": "framework",
+   "level": "L0",
+   "title": "The harness runs OpenOCD 3.1200.0, wherever PlatformIO installed it",
+   "criterion": "openocd_dir.py on stand-in package folders: 3.1200.0 is picked as tool-openocd@3.1200.0 when tool-openocd holds 3.1200.7, and as tool-openocd when it holds 3.1200.0; without 3.1200.0, tool-openocd; SPOC_OPENOCD_DIR overrides",
+   "conditions": "Host only",
+   "source": "`tests/l0/framework_selftest/run.sh`, `tests/common/openocd_dir.py`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0"
+  },
+  {
    "id": "L0-TGT-00",
    "tab": "target",
    "level": "L0",

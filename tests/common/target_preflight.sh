@@ -23,8 +23,10 @@ for arg in "$@"; do
 done
 PIO=${PIO:-$HOME/.platformio/penv/bin/pio}
 PKG=${PLATFORMIO_PACKAGES_DIR:-$HOME/.platformio/packages}
-OPENOCD="$PKG/tool-openocd/bin/openocd"
-OCD_ARGS=(-d0 -s "$PKG/tool-openocd/openocd/scripts" -f interface/stlink.cfg -f target/stm32g4x.cfg)
+# The harness's OpenOCD: version 3.1200.0, by its package.json (tests/common/openocd_dir.py).
+OCD_DIR=$(python3 "$repo/tests/common/openocd_dir.py" || echo "$PKG/tool-openocd")
+OPENOCD="$OCD_DIR/bin/openocd"
+OCD_ARGS=(-d0 -s "$OCD_DIR/openocd/scripts" -f interface/stlink.cfg -f target/stm32g4x.cfg)
 NM="$PKG/toolchain-gccarmnoneeabi/bin/arm-none-eabi-nm"
 missing=0
 ok() { echo "OK $1"; }

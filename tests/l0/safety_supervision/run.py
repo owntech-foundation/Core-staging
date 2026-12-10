@@ -30,8 +30,10 @@ ENV = 'SAFETY_SUP'
 ELF = os.path.join(REPO, '.pio', 'build', ENV, 'firmware.elf')
 PIO = os.path.expanduser(os.environ.get('PIO', '~/.platformio/penv/bin/pio'))
 PKG = os.path.expanduser(os.environ.get('PLATFORMIO_PACKAGES_DIR', '~/.platformio/packages'))
-OPENOCD = os.path.join(PKG, 'tool-openocd', 'bin', 'openocd')
-OPENOCD_SCRIPTS = os.path.join(PKG, 'tool-openocd', 'openocd', 'scripts')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'common'))
+from openocd_dir import openocd_dir  # noqa: E402
+OPENOCD = os.path.join(openocd_dir(PKG), 'bin', 'openocd')
+OPENOCD_SCRIPTS = os.path.join(openocd_dir(PKG), 'openocd', 'scripts')
 NM = os.path.join(PKG, 'toolchain-gccarmnoneeabi', 'bin', 'arm-none-eabi-nm')
 
 # Mirrors tests/firmware/safety_supervision/main.cpp
