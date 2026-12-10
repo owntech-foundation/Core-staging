@@ -152,6 +152,17 @@
    "harness": "tests/run_all.sh --l0"
   },
   {
+   "id": "L0-FWK-09",
+   "tab": "framework",
+   "level": "L0",
+   "title": "The build refuses a firmware image that MCUboot would refuse at boot",
+   "criterion": "mcuboot_size.py on two signed images of the sizes measured on the CUT: 221,040 B fits, 221,324 B is refused; the usable size of the 0x37800 B slot is 221,184 B (slot minus the trailer sectors and one spare sector)",
+   "conditions": "Host only",
+   "source": "`tests/l0/framework_selftest/run.sh`, `owntech/scripts/mcuboot_size.py`; Core-staging#130",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0"
+  },
+  {
    "id": "L0-TGT-00",
    "tab": "target",
    "level": "L0",
