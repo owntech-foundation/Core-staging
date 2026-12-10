@@ -152,6 +152,17 @@
    "harness": "tests/run_all.sh --l0"
   },
   {
+   "id": "L0-FWK-11",
+   "tab": "framework",
+   "level": "L0",
+   "title": "An invalid L0-CAL scope reading is measured again up to 3 times, then BLOCKED",
+   "criterion": "spoc_cal retry with a stand-in measurement: invalid twice then valid gives PASS with 'retried 2 times' in the result; invalid 4 times (1 + 3 retries) gives BLOCKED",
+   "conditions": "Host only",
+   "source": "`tests/l0/framework_selftest/run.sh`, `tests/l0/spoc_cal/run.py`; Core-staging#90, decision in Core-staging#13",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0"
+  },
+  {
    "id": "L0-TGT-00",
    "tab": "target",
    "level": "L0",
