@@ -67,6 +67,36 @@ The CUT with no power board under it, on the SPOC bench as wired.
 Every test that covers Core's API, each placed in a tier; a gate selects from it.
 _Avoid_: test suite (alone)
 
+**Shield binding**:
+The schema of a shield's description: which properties a shield node has, their types, and which are required.
+_Avoid_: overlay YAML
+
+**Overlay structure**:
+Whether a shield's overlay matches its bindings and declares everything the API reads (each leg, sensor and pin).
+_Avoid_: overlay YAML, overlay schema
+
+**Overlay contents**:
+The values in a shield's overlay (gains, offsets, thermistor constants, dead times, frequency limits); they are proven only by data from the real board.
+_Avoid_: calibration (alone)
+
+**Test level**:
+Where the code under test runs: L0 on the SPOC bench (real chip, no power stage), L1 in simulation, L2 on a real, powered converter on an automated power bench (supply, load, meters).
+_Avoid_: level of evidence (for the scope)
+
+**Test scope**:
+What a test checks at its level, e.g. at L0 each API call on its own (API unit), modules that share a resource while one of them changes (interdependency), or a new overlay's structure against the API (overlay); at L1 an average model or a switched model; at L2 each part of a shield on its own or the converter's control against its design (function). A test is named by its level and its scope.
+_Avoid_: design test, D test (for L1 average model)
+
+**Shared resource**:
+Something more than one module depends on: a setting (a hardware value or a quantity derived from it, such as the HRTIM master period or the dispatch period), a budget (a finite pool such as RAM, stack or CPU time per period), or a configuration choice (an overlay value or an init-time mode).
+
+**Interdependency**:
+A dependency of one module on a shared resource that another module or the user can change; it is at risk when the change can break the module silently.
+_Avoid_: module pair, coupling
+
+**Configuration constraint**:
+A limit one configuration choice puts on another (e.g. current mode allows only left-aligned modulation); it is refused, documented, tested, or silent.
+
 **Tier**:
 When and where a test runs, set by what the test needs: build-only (compiles on GitHub's machines, no hardware), per-PR (on the bench for every labelled PR, unattended), nightly (on the bench once a night on Staging's main: too long or wearing for every PR), or supervised (with a person at the bench).
 
