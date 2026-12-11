@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-11
 ---
 
@@ -7,7 +7,7 @@ date: 2026-12-11
 
 Each on-target module builds its firmware on the runner, and PlatformIO clones the libraries (`control_library`, `examples`, `scopemimicry`) from GitHub for each build. When GitHub or DNS fails for a moment, the build fails. The test then reported a new `FAIL`, but nothing was wrong with the firmware (runs `48172072440`, `48182105267`, `48452026630`, `48642729012`). The harness now builds once more after 30 s. If the clone fails again, the build criterion is `BLOCKED` (the bench failed, not the code), with the reason. A compile error is still `FAIL`. A `BLOCKED` build does not fail the campaign. The record lists the modules that did not run, and the graduation report counts them as not run.
 
-Proposed in Core-staging#147. Merging that PR accepts it.
+Decided by Luiz Villa on 2026-12-11, in Core-staging#147.
 
 ## Considered options
 
