@@ -1,0 +1,10 @@
+/* Shield API test firmware (L0-SHD): development mode, so that main() can disarm the Safety API's trips.
+ * The CUT is a bare Spin: with a shield overlay and no shield, the trips would refuse every PWM output
+ * (a current sensor reads far from zero at idle). The Safety API has its own tests (L0-API, L0-SUP...);
+ * here it is off, and L0-SHD checks the Shield API alone. Decision (Luiz Villa, 2026-12-11), Core-staging#149. */
+/ {
+	safety-config {
+		compatible = "safety-config";
+		safety-mode = "development";
+	};
+};
