@@ -95,7 +95,7 @@ def judge_common(tag, r, text, dev):
       f'<= {SW_REACTION_US} us', f'{us:.0f} us')
     rc_ = r[24]
     L(f'{tag}.h', J((rc_ & 0xFF) == 3 and not (rc_ >> 8) & 1 and (rc_ >> 9) & 1 and r[25] & mask == 0 and s8(rc_ >> 16) == 0),
-      'A software trip while the PWM is starting (the first output enable still arming the hardware trips): latched, '
+      'A software trip while the PWM is starting (task.startCritical() arms, then the first output enable): latched, '
       'no output left on, relay open; cleared afterwards', 'TRIP, outputs off, pins 0, relay open, clear 0',
       f'fault {rc_ & 0xFF}, output on {(rc_ >> 8) & 1}, pins {r[25] & mask:#05x}, relay open {(rc_ >> 9) & 1}, '
       f'clear {s8(rc_ >> 16)}')

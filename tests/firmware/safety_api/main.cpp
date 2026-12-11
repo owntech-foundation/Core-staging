@@ -350,11 +350,13 @@ static void case_sw_trip_after_reboot(void)
 	int rc = safety.setChannelThresholdMin(&vh, &x, 1);
 	safety.setChannelWatch(&vh, 1);
 	task.createCritical(control_task, 100, source_tim6);
-	task.startCritical(true);   /* data acquisition with dispatch, before the first PWM output */
-
-	/* Phase A: the check trips while the first output enable is still arming
-	 * the hardware trips (milliseconds): no output may be left on. */
+	/* Phase A: the check trips while the PWM is starting: no output may be
+	 * left on, and the trip opens the relay. task.startCritical() arms the
+	 * Safety API (ADR 0017), and the check may trip as soon as data arrives,
+	 * before the first output enable: the relay is closed before, so that the
+	 * trip finds it closed whenever it comes. */
 	relay_close();
+	task.startCritical(true);   /* data acquisition with dispatch, before the first PWM output */
 	for (auto u : units) {
 		spin.pwm.startDualOutput(u);
 	}
