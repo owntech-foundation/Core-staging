@@ -42,16 +42,27 @@ Each campaign writes `tests/out/<date>_<sha>_<time>_<id>/` with one log per test
 | [`l0/framework_selftest/`](l0/framework_selftest/README.md) | L0-FWK: the framework checks itself, without hardware |
 | [`l0/target_smoke/`](l0/target_smoke/README.md) | L0-TGT: build → flash → SWD read on a Spin through an ST-Link |
 | [`l0/target_critical_task/`](l0/target_critical_task/README.md) | L0-CTK: `createCritical()` refuses periods its source cannot produce and runs accepted ones at their period (Core#174) |
+| [`l0/target_critical_restart/`](l0/target_critical_restart/README.md) | L0-CTR: a critical task stopped, defined again and restarted runs at its new period, and the board keeps running (TIM6 and HRTIM) |
 | [`l0/target_io/`](l0/target_io/README.md) | L0-IOM: the IO module of the API regression suite: `spin.gpio/led/dac/comp/timer/uart` at effect depth over SWD, GPIO/LED/DAC levels and the UART frame on the scope through the MUX, loopbacks supervised until #16 (Core-staging#40). Folds in L0-DAC (the analog bus DAC, Core#168) under its IDs |
 | [`l0/target_data_dispatch/`](l0/target_data_dispatch/README.md) | L0-ADD: ADC data dispatch under a critical task, on the chip (Core#161, #162, #173, #175) |
 | [`l0/target_timing/`](l0/target_timing/README.md) | L0-TIM: cycles per call of the Core API hot-path calls and critical-task timing, on the chip; reference run on `main` and `pre-zephyr-4.4` (Core-staging#37) |
 | [`l0/target_data_pins/`](l0/target_data_pins/README.md) | L0-PAD: DataAPI pin-to-ADC resolution on every Spin pin, on the chip (Core-staging#50) |
-| [`l0/target_safety_report/`](l0/target_safety_report/README.md) | L0-SAF: the Safety error thread reports the channel that tripped, and only it (Core-staging#47), on the chip |
 | [`l0/target_pwm/`](l0/target_pwm/README.md) | L0-PWM: the PWM module of the API regression suite: every `spin.pwm` call at effect depth over SWD, outputs/frequency/phase/convention on the scope through the MUX, latency to effect, Core#167 low duty (Core-staging#38). The pattern later modules copy |
 | [`l0/target_metadata_nvs/`](l0/target_metadata_nvs/README.md) | L0-NVS: the MetaData / NVS module of the API regression suite: the 15 `spin.metaData` calls and the NVS store/retrieve paths across ST-Link resets and reflashes; backs the CUT's NVS up and writes it back (Core-staging#42). Nightly tier (`--nightly`) |
 | [`l0/target_task_data/`](l0/target_task_data/README.md) | L0-TKD: the Task and Data module of the API regression suite: every `task` and `spin.data` call at effect depth on the chip; folds in L0-CTK, L0-ADD, L0-PAD and L0-TIM (Core-staging#39) |
 | [`l0/target_shield/`](l0/target_shield/README.md) | L0-SHD: the Shield module of the API regression suite, tracer bullet with Twist 1.4.2: legs (driver pin, HRTIM outputs, overlay frequency on the direct probes), every sensor's conversion with the overlay's own parameters, NGND; expected values from the compiled devicetree; checks the chain, not the values (Core-staging#106) |
 | [`l0/target_hrtim_reinit/`](l0/target_hrtim_reinit/README.md) | L0-HRI: an up-down HRTIM unit initialised again keeps its period and switching frequency (Core#172) |
+| `l0/safety_allocation/` | L0-ALC: the Safety API's protection allocation on synthetic boards, and every shield devicetree builds in strict mode with its committed protection table (ADR 0009), no hardware |
+| [`l0/safety_api/`](l0/safety_api/README.md) | L0-API: the one Safety API: development-only calls do not compile in production (no hardware); safe states, tighten-only thresholds, NVS thresholds, the software check and development mode on the CUT |
+| `l0/safety_supervision/` | L0-SUP, L0-STK: CPU supervision (fatal-error handler, watchdog, system fault, stack guard) on a bare Spin, per-PR |
+| `l0/safety_comparator/` | L0-CMP, L0-AWD, L0-SST: comparator and ADC-watchdog paths armed, self-tested and locked; start-up self-tests; per-PR |
+| `l0/safety_inverted/` | L0-INV: a sensor whose counts fall as the value rises (#43), per-PR |
+| `l0/spoc_trip/` | L0-TRP: every limit, bound and path of the manifest trips at its threshold on the SPOC bench; Twist per-PR, Ownverter, inverted and NVS calibration nightly |
+| `l0/safety_timing/` | L0-TOV: the Safety API's cost per control period and jitter against Core main, nightly |
+| `l0/spoc_dead/` | L0-CPU: the protection with the CPU dead (lockup, halted CPU), nightly |
+| `l0/spoc_edge/` | L0-EDG: edge cases of the hardware trips (glitch filter, both bounds), nightly |
+| `l0/spoc_latency/` | L0-LAT: trip latency and dead time on the direct probes, nightly |
+| `l0/spoc_adc/` | L0-ADC: ADC offset and sample instant of the CUT, nightly |
 | [`l0/spoc_cal/`](l0/spoc_cal/README.md) | L0-CAL: SPOC bench calibration (trim, cable check, gain and skew record) on the SPOC bench with the MHO984 |
 | [`runner/`](runner/README.md) | The self-hosted runner that runs campaigns on the SPOC bench for pull requests: setup, hook, udev rules |
 | [`catalogue.json`](catalogue.json) | Every test, defined once |
