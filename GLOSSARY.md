@@ -79,5 +79,9 @@ Each API call, the test that covers it and its tier, or the reason it is a gap.
 **Known failure**:
 A test that fails on the baseline as well as on the change: a bug that was already there, tracked by its own ticket.
 
+**Blocked**:
+A test result: the test could not run because the bench or its tools failed (a missing wire, a lost network), not the code under test; the campaign counts it as not run.
+_Avoid_: skipped, fail (for a bench fault)
+
 **Reference run**:
 A repeated timing measurement whose mean and spread later timing results are compared against.
