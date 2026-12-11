@@ -51,6 +51,7 @@
 #include "ShieldAPI.h"
 #include "SpinAPI.h"
 #include "TaskAPI.h"
+#include "safety_mode.h"
 
 static constexpr uint32_t REPORT_MAGIC = 0x53484431U; /* "SHD1" */
 static constexpr uint32_t REPORT_LAYOUT = 3U;
@@ -366,6 +367,8 @@ void loop_background_task()
 
 int main(void)
 {
+	/* The Safety API is not under test here (app.overlay): its trips stay unarmed, before any PWM output. */
+	(void)safety_disarm();
 	g_shd_report.layout = REPORT_LAYOUT;
 	g_shd_report.sensor_count = SENSOR_COUNT;
 	g_shd_report.has_ngnd = SHD_HAS_NGND;
