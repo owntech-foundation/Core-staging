@@ -116,8 +116,11 @@ def main():
             log['cases'].append(dict(e, case=f"{env} {e.get('case', '?')}", boots=e.get('boots', 0),
                                      status=e.get('status', '?')))
         if r is None:
-            L('L0-API-00' if env == 'SAFETY_API' else 'L0-API-06', 'FAIL', f'{env} build, flash or protocol', 'all '
-              'cases acknowledged', f'see build_{env}.txt and report.json')
+            net = any(e.get('status') == f'exit {th.NETWORK_RC}' for e in entries)
+            L('L0-API-00' if env == 'SAFETY_API' else 'L0-API-06', 'BLOCKED' if net else 'FAIL',
+              f'{env} build, flash or protocol', 'all cases acknowledged',
+              th.flash_result(th.NETWORK_RC, os.path.join(a.out, f'build_{env}.txt')) if net else
+              f'see build_{env}.txt and report.json')
             res[env] = None
             continue
         log['results'][env], log['text'][env] = r, text

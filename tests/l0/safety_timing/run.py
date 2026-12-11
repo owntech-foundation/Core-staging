@@ -23,6 +23,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', 'common'))
 import target_harness as th  # noqa: E402
@@ -57,9 +58,18 @@ def flash(name, env, out):
     # old V1_LOW/V2_LOW limits once, and its software check tripped in every S1 run).
     shutil.rmtree(os.path.join(th.REPO, '.pio', 'build', env), ignore_errors=True)
     if env == 'TOV_BEFORE':
-        with open(log, 'w') as f:
-            return subprocess.run(['bash', os.path.join(HERE, 'build_before.sh'), '--flash'], stdout=f,
-                                  stderr=subprocess.STDOUT).returncode
+        def build_before():
+            with open(log, 'w') as f:
+                return subprocess.run(['bash', os.path.join(HERE, 'build_before.sh'), '--flash'], stdout=f,
+                                      stderr=subprocess.STDOUT).returncode
+        rc = build_before()
+        if rc != 0 and th.network_failure(log):   # a library clone failed: once more (Core-staging#131)
+            os.replace(log, log + '.try1')
+            time.sleep(th.NETWORK_RETRY_S)
+            rc = build_before()
+            if rc != 0 and th.network_failure(log):
+                return th.NETWORK_RC
+        return rc
     return th.flash(env, log)
 
 
@@ -109,7 +119,8 @@ def main():
     for name, env, cases in BUILDS:
         rc = flash(name, env, a.out)
         if rc != 0:
-            L('L0-TOV-00', 'FAIL', f'{name} (env {env}) build or flash', 'exit 0', f'exit {rc}, see build_{env}.txt')
+            L('L0-TOV-00', th.flash_verdict(rc), f'{name} (env {env}) build or flash', 'exit 0',
+              th.flash_result(rc, os.path.join(a.out, f'build_{env}.txt')))
             continue
         p = th.Protocol(env, 'g_tov_report', 'g_tov_cmd', FIELDS, MAGIC)
         th.openocd('reset run', check=False)

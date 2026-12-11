@@ -458,8 +458,8 @@ def main():
     flash_log = os.path.join(out, 'target_communication_flash.log')
     rc = th.flash(ENV, flash_log)
     if rc != 0:
-        th.line('L0-COM-01', 'FAIL', 'env COM builds and flashes over the ST-Link', 'pio upload exit 0',
-                f'exit {rc}, see {os.path.basename(flash_log)}')
+        th.line('L0-COM-01', th.flash_verdict(rc), 'env COM builds and flashes over the ST-Link', 'pio upload exit 0',
+                th.flash_result(rc, flash_log))
         blocked('flash failed', [c for c, _ in CASES[1:]])
         return 1
     b = Bench()

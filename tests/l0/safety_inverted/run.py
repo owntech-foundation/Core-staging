@@ -64,7 +64,7 @@ def main():
         print(f'== build and flash env {ENV}', flush=True)
         rc = th.flash(ENV, os.path.join(a.out, 'build.txt'))
         if rc != 0:
-            th.line('L0-INV-00', 'FAIL', 'SAFETY_INV build or flash', 'exit 0', f'exit {rc}, see build.txt')
+            th.line('L0-INV-00', th.flash_verdict(rc), 'SAFETY_INV build or flash', 'exit 0', th.flash_result(rc, os.path.join(a.out, 'build.txt')))
             return 1
     man_path = os.path.join(REPO, '.pio', 'build', ENV, 'zephyr', 'safety', 'protection-manifest.json')
     man = json.load(open(man_path)) if os.path.exists(man_path) else {}

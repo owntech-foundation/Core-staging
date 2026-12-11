@@ -43,7 +43,7 @@ def main():
     out = os.environ.get('CORE_TEST_OUT') or tempfile.mkdtemp(prefix='target_smoke_')
     flash_log = os.path.join(out, 'target_smoke_flash.log')
     rc = th.flash(ENV, flash_log)
-    result(0, th.judge(rc == 0), f'exit {rc}, see {os.path.basename(flash_log)}')
+    result(0, th.flash_verdict(rc), th.flash_result(rc, flash_log))
     if rc != 0:
         result(1, 'BLOCKED', 'flash failed')
         result(2, 'BLOCKED', 'flash failed')
@@ -83,7 +83,7 @@ def main():
     rc = th.flash('STLink', stlink_log)
     with open(stlink_log, errors='replace') as f:
         hla = "doesn't support 'hla_swd'" in f.read()
-    th.line('L0-TGT-05', th.judge(rc == 0), 'env STLink (upload_protocol = stlink) builds and uploads over the ST-Link',
+    th.line('L0-TGT-05', th.flash_verdict(rc), 'env STLink (upload_protocol = stlink) builds and uploads over the ST-Link',
             'pio upload exit 0', f'exit {rc}' + (", OpenOCD rejects 'hla_swd'" if hla else '') +
             f', see {os.path.basename(stlink_log)}')
     return 0 if ok and rc == 0 else 1

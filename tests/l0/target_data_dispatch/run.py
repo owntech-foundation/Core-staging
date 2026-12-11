@@ -235,8 +235,8 @@ def main():
     out = os.environ.get('CORE_TEST_OUT') or tempfile.mkdtemp(prefix='target_add_')
     flash_log = os.path.join(out, 'target_data_dispatch_flash.log')
     rc = th.flash(ENV, flash_log)
-    th.line('L0-ADD-01', th.judge(rc == 0), 'env ADD builds and flashes over the ST-Link', 'pio upload exit 0',
-            f'exit {rc}, see {os.path.basename(flash_log)}')
+    th.line('L0-ADD-01', th.flash_verdict(rc), 'env ADD builds and flashes over the ST-Link', 'pio upload exit 0',
+            th.flash_result(rc, flash_log))
     if rc != 0:
         blocked('flash failed')
         return 1

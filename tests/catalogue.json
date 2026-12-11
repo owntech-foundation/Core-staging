@@ -152,6 +152,17 @@
    "harness": "tests/run_all.sh --l0"
   },
   {
+   "id": "L0-FWK-10",
+   "tab": "framework",
+   "level": "L0",
+   "title": "A build that fails on a library clone is retried once, then reported BLOCKED",
+   "criterion": "target_harness.flash with a stand-in for pio: a clone that fails once is retried and passes (first log kept as .try1); a clone that fails twice gives BLOCKED; a compile error gives FAIL, without a retry",
+   "conditions": "Host only",
+   "source": "`tests/l0/framework_selftest/run.sh`, `tests/common/target_harness.py`; Core-staging#131",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0"
+  },
+  {
    "id": "L0-TGT-00",
    "tab": "target",
    "level": "L0",
