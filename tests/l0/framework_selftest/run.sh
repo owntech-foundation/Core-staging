@@ -85,4 +85,34 @@ else
     line L0-FWK-05 FAIL "a campaign stops after a failed or blocked L0-CAL" "later tests not run and listed in the record" "$bad"
     rc=1
 fi
+
+# L0-FWK-12: the harness runs OpenOCD 3.1200.0 wherever PlatformIO put it (tests/common/openocd_dir.py): with
+# 3.1200.7 its first SWD write to the running CUT fails (L0-NVS-01 on the SPOC bench, 2026-12-10).
+fwk12=$(cd "$repo/tests/common" && python3 - <<'PY'
+import contextlib, io, json, os, tempfile
+import openocd_dir as o
+os.environ.pop('SPOC_OPENOCD_DIR', None)
+def pkg(d, layout):
+    for name, ver in layout.items():
+        os.makedirs(os.path.join(d, name))
+        json.dump({'version': ver}, open(os.path.join(d, name, 'package.json'), 'w'))
+got = []
+for layout, want in (({'tool-openocd': '3.1200.7', 'tool-openocd@3.1200.0': '3.1200.0'}, 'tool-openocd@3.1200.0'),
+                     ({'tool-openocd': '3.1200.0', 'tool-openocd@3.1200.7': '3.1200.7'}, 'tool-openocd'),
+                     ({'tool-openocd': '3.1200.7'}, 'tool-openocd')):
+    with tempfile.TemporaryDirectory() as d:
+        pkg(d, layout)
+        with contextlib.redirect_stderr(io.StringIO()):
+            got.append(os.path.basename(o.openocd_dir(d)) == want)
+os.environ['SPOC_OPENOCD_DIR'] = '/x/openocd'
+got.append(o.openocd_dir('/nowhere') == '/x/openocd')
+print('ok' if all(got) else str(got))
+PY
+)
+if [ "$fwk12" = ok ]; then
+    line L0-FWK-12 PASS "the harness picks OpenOCD 3.1200.0 by its version" "3.1200.0 found as tool-openocd or tool-openocd@3.1200.0; SPOC_OPENOCD_DIR wins" "as expected"
+else
+    line L0-FWK-12 FAIL "the harness picks OpenOCD 3.1200.0 by its version" "3.1200.0 found as tool-openocd or tool-openocd@3.1200.0; SPOC_OPENOCD_DIR wins" "$fwk12"
+    rc=1
+fi
 exit $rc

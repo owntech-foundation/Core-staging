@@ -50,7 +50,6 @@ void Rs485Communication::configure(uint8_t *transmission_buffer,
             init_usrBaudrate(10625000);
             break;
     }
-    init_usrBaudrate(10625000);
 
     dma_channel_init_tx();
     dma_channel_init_rx();
