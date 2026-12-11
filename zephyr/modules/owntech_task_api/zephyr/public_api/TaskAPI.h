@@ -123,6 +123,11 @@ public:
 	 *        Thus, make sure all ADC configuration has been carried
 	 *        out before starting the uninterruptible task.
 	 *
+	 *        With the Safety API, this call also arms it, in the calling
+	 *        thread, before the task runs (ADR 0017). Call it before the
+	 *        first PWM output, and call safety.disarm() (development mode)
+	 *        before it.
+	 *
 	 * @param manage_data_acquisition Set to false if you want
 	 *        the Scheduling module to not be in charge of Data
 	 *        Acquisition scheduling. If set to false, Data Acquisition

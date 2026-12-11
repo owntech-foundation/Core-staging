@@ -57,6 +57,10 @@ _Avoid_: upstreaming (for this step), promotion
 **Graduation report**:
 The campaign report a human reads to decide on graduation.
 
+**Arming**:
+The Safety API's start: CPU supervision, then the comparator and ADC-watchdog trips, after which they are locked until the next reset. It happens in `task.startCritical()`, or at the first PWM output if no critical task starts (ADR 0017).
+_Avoid_: enabling the safety, activation
+
 **Sign-off**:
 A human's validation of a graduation report; may be the author's own, stated in the report.
 

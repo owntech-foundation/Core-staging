@@ -557,13 +557,26 @@ static void arm(void)
 	armed = true;
 }
 
-/**
- * Called by the HRTIM driver before it enables any output (strong override of
- * its weak default). Arms CPU supervision the first time, and refuses while a
- * fault is latched.
- */
-bool hrtim_safety_output_enable_allowed(void)
+/* An output enable came from an interrupt before the Safety API was armed:
+ * refused there (no print, no NVS read in an interrupt), reported by the next
+ * call from a thread. */
+static volatile bool refused_in_isr;
+static bool refused_in_isr_reported;
+
+static void report_refused_in_isr(void)
 {
+	if (refused_in_isr && !refused_in_isr_reported) {
+		refused_in_isr_reported = true;
+		printk("safety: PWM refused: an output was enabled from an interrupt (the critical task?) before "
+		       "the Safety API was armed. Start the critical task with task.startCritical() before the "
+		       "first PWM output, or enable the first output from a thread (ADR 0017).\n");
+	}
+}
+
+/* Arms what is not armed yet, in thread context: 0 armed or disarmed, -1 refused. */
+static int arm_from_thread(void)
+{
+	report_refused_in_isr();
 	if (latched != SAFETY_FAULT_NONE) {
 		if (!latched_reported) {
 			char text[128];
@@ -572,16 +585,44 @@ bool hrtim_safety_output_enable_allowed(void)
 			printk("safety: PWM refused, fault latched: %s. Clear it with "
 			       "safety.clearFault() once the cause is gone, or a power cycle.\n", text);
 		}
-		return false;
+		return -1;
 	}
 	if (!armed) {
 		arm();
 	}
 	if (disarmed) {
-		return true;   /* development mode: safety_disarm() was called (CPU supervision stays armed) */
+		return 0;   /* development mode: safety_disarm() was called (CPU supervision stays armed) */
 	}
 	if (!safety_trips_armed() && safety_trips_arm() != 0) {
-		return false;   /* safety_trips_arm() printed why */
+		return -1;   /* safety_trips_arm() printed why */
+	}
+	return 0;
+}
+
+int safety_supervision_arm_before_critical_task(void)
+{
+	return arm_from_thread();
+}
+
+/**
+ * Called by the HRTIM driver before it enables any output (strong override of
+ * its weak default). Refuses while a fault is latched. From a thread, arms
+ * what is not armed yet (an application with no critical task). From an
+ * interrupt, which is where most applications enable their first output (the
+ * critical task, a zero-latency interrupt), it only checks: arming prints and
+ * reads NVS, so it must have happened in task.startCritical() (ADR 0017).
+ */
+bool hrtim_safety_output_enable_allowed(void)
+{
+	if (!k_is_in_isr()) {
+		return arm_from_thread() == 0;
+	}
+	if (latched != SAFETY_FAULT_NONE) {
+		return false;
+	}
+	if (!armed || (!disarmed && !safety_trips_armed())) {
+		refused_in_isr = true;
+		return false;
 	}
 	return true;
 }
