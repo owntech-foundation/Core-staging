@@ -36,6 +36,7 @@ from spoc import boards  # noqa: E402
 from spoc.injector import Injector  # noqa: E402
 from mux_controller import MuxController, PIN_TO_ROUTE  # noqa: E402
 from thingset import ThingSetShell  # noqa: E402
+from openocd_dir import openocd_dir  # noqa: E402
 
 PIO = os.path.expanduser(os.environ.get('PIO', '~/.platformio/penv/bin/pio'))
 MUX_FW = 'owntech-foundation/SPOC_Software mux-injector fe04fe3'
@@ -111,7 +112,7 @@ def check_running_image(path, wait_s=40):
     refuses (one over its swap limit, for example) and boots the previous one: the cases would then run against
     another firmware (the Ownverter test image did, 2026-12-09)."""
     off, want = image_sha256(open(path, 'rb').read())
-    ocd = os.path.expanduser('~/.platformio/packages/tool-openocd')
+    ocd = openocd_dir()
     addr = f'{SLOT0 + off:#010x}'
     got = b''
     deadline = time.time() + wait_s
@@ -131,7 +132,7 @@ def check_running_image(path, wait_s=40):
 
 
 def reset_cut():
-    ocd = os.path.expanduser('~/.platformio/packages/tool-openocd')
+    ocd = openocd_dir()
     subprocess.run([os.path.join(ocd, 'bin', 'openocd'), '-d0', '-s', os.path.join(ocd, 'openocd', 'scripts'),
                     '-f', 'interface/stlink.cfg', '-f', 'target/stm32g4x.cfg', '-c', 'init; reset run; exit'],
                    capture_output=True, timeout=30)

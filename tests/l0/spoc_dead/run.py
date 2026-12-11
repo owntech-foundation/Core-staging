@@ -42,8 +42,10 @@ from mux_controller import MuxController, PIN_TO_ROUTE  # noqa: E402
 
 PIO = trip.PIO
 PKG = os.path.expanduser(os.environ.get('PLATFORMIO_PACKAGES_DIR', '~/.platformio/packages'))
-OPENOCD = os.path.join(PKG, 'tool-openocd', 'bin', 'openocd')
-OPENOCD_SCRIPTS = os.path.join(PKG, 'tool-openocd', 'openocd', 'scripts')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'common'))
+from openocd_dir import openocd_dir  # noqa: E402
+OPENOCD = os.path.join(openocd_dir(PKG), 'bin', 'openocd')
+OPENOCD_SCRIPTS = os.path.join(openocd_dir(PKG), 'openocd', 'scripts')
 NM = os.path.join(PKG, 'toolchain-gccarmnoneeabi', 'bin', 'arm-none-eabi-nm')
 
 HRTIM_ISR, HRTIM_OENR = 0x40016B88, 0x40016B94
