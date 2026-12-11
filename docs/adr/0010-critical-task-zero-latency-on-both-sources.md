@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-11
 ---
 
@@ -7,7 +7,7 @@ date: 2026-12-11
 
 The critical task can be started by the HRTIM (the default) or by TIM6. On TIM6 it was already a zero-latency interrupt. On the HRTIM it was a kernel interrupt, so the kernel's critical sections delayed its start. On the SPOC bench, a 50 µs task jittered by 21 µs on `main` (Zephyr 4.4.2) and sometimes skipped a period (#127). We make the HRTIM interrupt that starts the critical task zero-latency too. As a result, one rule now holds on both sources: **the critical task makes no kernel call**. `TaskAPI.h` already states this rule, and it is the reason the critical task exists. With the change, the jitter is 1.4–2.3 µs (Core-staging#151).
 
-Proposed in Core-staging#151. Merging that PR accepts it.
+Decided by Luiz Villa on 2026-12-11, in Core-staging#151.
 
 ## Considered options
 
