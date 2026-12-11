@@ -199,8 +199,8 @@
 			sensor-name = "I3_LOW";
 			default-adc = "ADC_1";
 			default-order = <2>;
-			default-gain = <0x3d3851ec>;
-			default-offset = <0xc2b867f0>;
+			default-gain = <0x3ba3d70a>; /* 0.005: current sensor, same scaling as I1_LOW/I2_LOW */
+			default-offset = <0xc1200000>; /* -10.0 */
 			sensor-conv-type = "LINEAR";
 			v3-low-adc1 {
 				io-channels = <&adc1 14>;
@@ -302,6 +302,7 @@
 			threshold-name = "V1_LOW_TD";
 			threshold-high = <0x428c0000>; /* 70.0 */
 			threshold-low = <0xc1200000>; /* -10.0 */
+			exception = "legacy board: every HRTIM fault input is taken by higher-priority limits (ADR 0009); software path only";
 			status = "okay";
 		};
 
@@ -311,6 +312,7 @@
 			threshold-name = "V2_LOW_TD";
 			threshold-high = <0x428c0000>; /* 70.0 */
 			threshold-low = <0xc1200000>; /* -10.0 */
+			exception = "legacy board: every HRTIM fault input is taken by higher-priority limits (ADR 0009); software path only";
 			status = "okay";
 		};
 
@@ -320,6 +322,7 @@
 			threshold-name = "V3_LOW_TD";
 			threshold-high = <0x428c0000>; /* 70.0 */
 			threshold-low = <0xc1200000>; /* -10.0 */
+			exception = "legacy board: every HRTIM fault input is taken by higher-priority limits (ADR 0009); software path only";
 			status = "okay";
 		};
 
@@ -329,6 +332,7 @@
 			threshold-name = "V_HIGH_TD";
 			threshold-high = <0x42c80000>; /* 100.0 */
 			threshold-low = <0x41200000>; /* 10.0 */
+			priority = <15>; /* high-side overvoltage first among voltages (ADR 0009) */
 			status = "okay";
 		};
 
@@ -349,6 +353,7 @@
 			threshold-name = "I2_LOW_TD";
 			threshold-high = <0x40e00000>; /* 7.0 */
 			threshold-low = <0xc0e00000>; /* -7.0 */
+			exception = "legacy board: no free watchdog on its default ADC (ADC2) for the low bound (ADR 0009); software path only";
 			status = "okay";
 		};
 

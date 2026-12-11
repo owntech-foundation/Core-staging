@@ -205,6 +205,66 @@ public:
 	bool started();
 
 	/**
+	 * @brief Enables an ADC channel for acquisition unless it is already
+	 *        enabled (a channel enabled twice would break the rank mapping).
+	 *        Used by the Safety API for the channels its ADC watchdogs watch.
+	 *
+	 * @param adc_number ADC_1 to ADC_5
+	 * @param channel_num ADC channel number
+	 * @return 0 if the channel is (now) enabled, -1 if acquisition has
+	 *         already started or the parameters are invalid.
+	 */
+	int8_t ensureChannel(adc_t adc_number, uint8_t channel_num);
+
+	/**
+	 * @brief Starts acquisition with the DMA only: externally-triggered
+	 *        dispatch and no DMA interrupt, so the ADCs and the DMA run with no
+	 *        CPU involvement. Values are dispatched only if someone calls the
+	 *        dispatch (the scheduler does when it starts acquisition itself).
+	 *        Used by the Safety API when the first PWM output comes before
+	 *        data acquisition (its ADC watchdogs need conversions).
+	 *
+	 * @return 0 if started, -1 if already started.
+	 */
+	int8_t startUnattended();
+
+	/** DMA buffer depth of startUnattended(), in conversions per ADC: task
+	 *  periods up to 63 PWM periods (the heap is 4 KB: 512 did not fit). */
+	static const uint32_t UNATTENDED_DMA_DEPTH = 64;
+
+	/**
+	 * @brief @return true while acquisition runs as started by
+	 *        startUnattended(): nobody dispatches yet. The control task takes
+	 *        the dispatch over when it starts (ADR 0009, luizvilla/Core#23).
+	 */
+	bool startedUnattended();
+
+	/**
+	 * @brief Latest converted value of an ADC channel, without any lock (safe
+	 *        in an interrupt). Used by the Safety API's plausibility checks.
+	 *
+	 * @param adc_number ADC_1 to ADC_5
+	 * @param channel_num ADC channel number
+	 * @return the value in the channel's unit, or NO_VALUE if none was acquired.
+	 */
+	float32_t peekAdcChannel(adc_t adc_number, uint8_t channel_num);
+
+	/**
+	 * @brief Rank of a channel in its ADC's acquisition sequence, for
+	 *        peekAdcRaw(). Constant once acquisition has started.
+	 * @return the rank (1 or more), 0 if the channel is not acquired.
+	 */
+	uint8_t getAdcChannelRank(adc_t adc_number, uint8_t channel_num);
+
+	/**
+	 * @brief Latest raw sample at a sequence rank, without lock or conversion
+	 *        (safe in an interrupt, a few cycles). Used by the Safety API's
+	 *        frozen-sensor check, which only compares samples.
+	 * @return the raw ADC value, or 0xFFFF if none was acquired.
+	 */
+	uint16_t peekAdcRaw(adc_t adc_number, uint8_t rank);
+
+	/**
 	 * @brief Stops the module if it is started.
 	 *
 	 * @note  The module can be started again with start(). Buffers obtained
@@ -213,10 +273,10 @@ public:
 	 * @note  A critical task may still be running: its data.get*() and
 	 *        data.peek*() calls then return no value.
 	 *
-	 * @return `0` if everything went well, `-1` if there was an error.
-	 *         
-	 * 		   Error is triggered when trying to stop Data API while it was not 
-	 * 		   started.
+	 * @return `0` if everything went well, `-1` if Data API was not started,
+	 *         `-2` if the Safety API refuses: an armed ADC watchdog protects a
+	 *         limit with the PWM outputs on, and it sees only what the ADC
+	 *         converts. Stop the PWM first (ADR 0009).
 	 */
 	int8_t stop();
 
@@ -733,6 +793,7 @@ private:
 
 private:
 	static bool is_started;
+	static bool is_unattended;
 	static bool adcInitialized;
 	static uint8_t channels_ranks[ADC_COUNT][CHANNELS_PER_ADC];
 	static uint8_t current_rank[ADC_COUNT];
