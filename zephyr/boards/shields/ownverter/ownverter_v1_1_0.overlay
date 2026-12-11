@@ -72,8 +72,8 @@
 			sensor-name = "V1_LOW";
 			default-adc = "ADC_1";
 			default-order = <0>;
-			default-gain = <0x3d3851ec>;
-			default-offset = <0xc2b867f0>;
+			default-gain = <0x3cf5ec81>; /* 0.03002, mean of the production calibrations of three v1.1.1 boards */
+			default-offset = <0xbca3d70a>; /* -0.02 */
 			sensor-conv-type = "LINEAR";
 			v1-low-adc1 {
 				io-channels = <&adc1 6>;
@@ -91,8 +91,8 @@
 			sensor-name = "V2_LOW";
 			default-adc = "ADC_1";
 			default-order = <1>;
-			default-gain = <0x3d3851ec>;
-			default-offset = <0xc2b867f0>;
+			default-gain = <0x3cf5ec81>; /* 0.03002, mean of the production calibrations of three v1.1.1 boards */
+			default-offset = <0xbca3d70a>; /* -0.02 */
 			sensor-conv-type = "LINEAR";
 			v2-low-adc1 {
 				io-channels = <&adc1 1>;
@@ -110,8 +110,8 @@
 			sensor-name = "V3_LOW";
 			default-adc = "ADC_2";
 			default-order = <2>;
-			default-gain = <0x3d3851ec>;
-			default-offset = <0xc2b867f0>;
+			default-gain = <0x3cf5ec81>; /* 0.03002, mean of the production calibrations of three v1.1.1 boards */
+			default-offset = <0xbca3d70a>; /* -0.02 */
 			sensor-conv-type = "LINEAR";
 			v3-low-adc2 {
 				io-channels = <&adc2 4>;
@@ -161,8 +161,8 @@
 			sensor-name = "I1_LOW";
 			default-adc = "ADC_2";
 			default-order = <0>;
-			default-gain = <0x3ba3d70a>;
-			default-offset = <0xc1200000>;
+			default-gain = <0x3c1bcfd5>; /* 0.00951, mean of the production calibrations of three v1.1.1 boards */
+			default-offset = <0xc19ef5c3>; /* -19.87 */
 			sensor-conv-type = "LINEAR";
 			i1-low-adc1 {
 				io-channels = <&adc1 7>;
@@ -180,8 +180,8 @@
 			sensor-name = "I2_LOW";
 			default-adc = "ADC_2";
 			default-order = <1>;
-			default-gain = <0x3ba3d70a>;
-			default-offset = <0xc1200000>;
+			default-gain = <0x3c1bcfd5>; /* 0.00951, mean of the production calibrations of three v1.1.1 boards */
+			default-offset = <0xc19ef5c3>; /* -19.87 */
 			sensor-conv-type = "LINEAR";
 			i2-low-adc1 {
 				io-channels = <&adc1 2>;
@@ -199,8 +199,8 @@
 			sensor-name = "I3_LOW";
 			default-adc = "ADC_1";
 			default-order = <2>;
-			default-gain = <0x3d3851ec>;
-			default-offset = <0xc2b867f0>;
+			default-gain = <0x3c1bcfd5>; /* 0.00951, mean of the production calibrations of three v1.1.1 boards */
+			default-offset = <0xc19ef5c3>; /* -19.87 */
 			sensor-conv-type = "LINEAR";
 			v3-low-adc1 {
 				io-channels = <&adc1 14>;
@@ -218,8 +218,8 @@
 			sensor-name = "I_HIGH";
 			default-adc = "ADC_2";
 			default-order = <3>;
-			default-gain = <0x3ba3d70a>;
-			default-offset = <0xc1200000>;
+			default-gain = <0xbc19ae92>; /* -0.00938, mean of the production calibrations of three v1.1.1 boards; negative: I_HIGH reads +I, like a calibrated board (Core-staging#17) */
+			default-offset = <0x419dd70a>; /* +19.73 */
 			sensor-conv-type = "LINEAR";
 			i-high-adc1 {
 				io-channels = <&adc1 9>;
@@ -302,6 +302,7 @@
 			threshold-name = "V1_LOW_TD";
 			threshold-high = <0x428c0000>; /* 70.0 */
 			threshold-low = <0xc1200000>; /* -10.0 */
+			exception = "legacy board: every HRTIM fault input is taken by higher-priority limits (ADR 0009); software path only";
 			status = "okay";
 		};
 
@@ -311,6 +312,7 @@
 			threshold-name = "V2_LOW_TD";
 			threshold-high = <0x428c0000>; /* 70.0 */
 			threshold-low = <0xc1200000>; /* -10.0 */
+			exception = "legacy board: every HRTIM fault input is taken by higher-priority limits (ADR 0009); software path only";
 			status = "okay";
 		};
 
@@ -320,6 +322,7 @@
 			threshold-name = "V3_LOW_TD";
 			threshold-high = <0x428c0000>; /* 70.0 */
 			threshold-low = <0xc1200000>; /* -10.0 */
+			exception = "legacy board: every HRTIM fault input is taken by higher-priority limits (ADR 0009); software path only";
 			status = "okay";
 		};
 
@@ -329,6 +332,7 @@
 			threshold-name = "V_HIGH_TD";
 			threshold-high = <0x42c80000>; /* 100.0 */
 			threshold-low = <0x41200000>; /* 10.0 */
+			priority = <15>; /* high-side overvoltage first among voltages (ADR 0009) */
 			status = "okay";
 		};
 
@@ -349,6 +353,7 @@
 			threshold-name = "I2_LOW_TD";
 			threshold-high = <0x40e00000>; /* 7.0 */
 			threshold-low = <0xc0e00000>; /* -7.0 */
+			exception = "legacy board: no free watchdog on its default ADC (ADC2) for the low bound (ADR 0009); software path only";
 			status = "okay";
 		};
 

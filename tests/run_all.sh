@@ -29,10 +29,14 @@
 ##                                    # manual step (hand-held probes); Luiz's computer only, never the runner
 ##   tests/run_all.sh --l0 --target --nightly      # also the nightly-tier modules (long: several reflashes, NVS
 ##                                    # writes); without it they report BLOCKED
+##   tests/run_all.sh --l0 --target --nightly --only=target_communication,spoc_trip
+##                                    # only these modules (folder names under tests/l0), to iterate on a fix
+##                                    # before a full campaign; on target spoc_cal always runs first
 set -uo pipefail
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
 levels=()
+only=""
 for arg in "$@"; do
     case "$arg" in
         --l0) levels+=(L0) ;;
@@ -40,6 +44,7 @@ for arg in "$@"; do
         --target) export CORE_TARGET=1 ;;
         --supervised) export CORE_SUPERVISED=1 ;;
         --nightly) export CORE_NIGHTLY=1 ;;
+        --only=*) only=",${arg#--only=}," ;;
         -h|--help) sed -n '/^## @brief/,/^##   .*--target/s/^## \{0,1\}//p' "$0"; exit 0 ;;
         *) echo "unknown option: $arg" >&2; exit 2 ;;
     esac
@@ -65,17 +70,28 @@ object_code() {
         target_smoke) echo TGT-00 ;;
         spoc_cal) echo CAL-01 ;;
         target_critical_task) echo CTK-00 ;;
+        target_critical_restart) echo CTR-00 ;;
         target_io) echo IOM-00 ;;
         target_communication) echo COM-00 ;;
         target_data_dispatch) echo ADD-00 ;;
         target_timing) echo TIM-00 ;;
         target_data_pins) echo PAD-00 ;;
-        target_safety_report) echo SAF-00 ;;
         target_hrtim_reinit) echo HRI-00 ;;
         target_pwm) echo PWM-00 ;;
         target_metadata_nvs) echo NVS-00 ;;
         target_task_data) echo TKD-00 ;;
         target_shield) echo SHD-00 ;;
+        safety_allocation) echo ALC-00 ;;
+        safety_api) echo API-00 ;;
+        safety_supervision) echo SUP-00 ;;
+        safety_comparator) echo CMP-00 ;;
+        safety_inverted) echo INV-00 ;;
+        safety_timing) echo TOV-00 ;;
+        spoc_trip) echo TRP-01 ;;
+        spoc_dead) echo CPU-01 ;;
+        spoc_edge) echo EDG-01 ;;
+        spoc_latency) echo LAT-01 ;;
+        spoc_adc) echo ADC-00 ;;
         l1) echo INT-00 ;;
         *) echo "$1" | tr '[:lower:]' '[:upper:]' ;;
     esac
@@ -115,6 +131,19 @@ for level in "${levels[@]}"; do
     shopt -s nullglob
     scripts=("$dir"/*/run.sh)
     shopt -u nullglob
+    if [ -n "$only" ]; then
+        # A targeted run: the named modules, plus the bench calibration on target (nothing measured without it
+        # can be trusted), as in a full campaign.
+        picked=()
+        for script in "${scripts[@]}"; do
+            name=$(basename "$(dirname "$script")")
+            if [[ "$only" == *",$name,"* ]] || { [ "${CORE_TARGET:-0}" = 1 ] && [ "$name" = spoc_cal ]; }; then
+                picked+=("$script")
+            fi
+        done
+        scripts=("${picked[@]}")
+        echo "== $level: targeted run (--only): $(for s in "${scripts[@]}"; do basename "$(dirname "$s")"; done | tr '\n' ' ')"
+    fi
     if [ ${#scripts[@]} -eq 0 ]; then
         echo "== $level: no test cases yet"
         continue
