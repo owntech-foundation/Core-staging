@@ -22,3 +22,63 @@ properties:
     type: int
     required: true
     description: The value of the low threshold below which the program will return an error code
+
+  protection:
+    type: string
+    required: false
+    default: "hardware"
+    enum:
+      - "hardware"
+      - "software"
+    description: |
+      ADR 0009. "hardware" (default): both bounds must get a hardware path (comparator or ADC watchdog to an HRTIM
+      fault input), assigned by the build. If the board cannot provide one, the build fails unless `exception`
+      states why software protection is acceptable. "software": the limit is only checked by the Safety API's
+      polling (for quantities that are not a hazard, e.g. a measurement range check).
+
+  exception:
+    type: string
+    required: false
+    description: |
+      Why this limit may fall back to the software path where no hardware path exists on this board (for example
+      "legacy board: sensor routed to a pin no comparator or free ADC watchdog reaches"). Shown in the protection
+      table. Without it, a hardware limit with no hardware path is a build error.
+
+  comparator-bound:
+    type: string
+    required: false
+    default: "high"
+    enum:
+      - "high"
+      - "low"
+    description: |
+      Which bound the comparator watches when the sensor pin reaches one (a comparator trips in one direction
+      only). The other bound gets an ADC-watchdog window if one is free.
+
+  priority:
+    type: int
+    required: false
+    description: |
+      Order in which the build serves limits when hardware channels are scarce: lower first. Default 10 for
+      currents (sensor names starting with I) and 20 otherwise. Give the hazard that matters most on this board
+      the lowest number (e.g. the DC bus overvoltage).
+
+  hardware-bounds:
+    type: string
+    required: false
+    enum:
+      - "both"
+      - "high"
+      - "low"
+    description: |
+      Which bounds need a hardware path. Default: both for a current (sensor name starting with I), the high bound
+      only otherwise: a low voltage limit is a range check, not a hazard (a boost output starts at 0 V), so a
+      hardware trip on it would stop the converter from starting. The other bound stays on the software path.
+
+  idle-band:
+    type: int
+    required: false
+    description: |
+      For a current sensor watched by an ADC watchdog: the largest reading allowed at idle (PWM off, when data
+      acquisition starts), in the sensor's unit, as an IEEE 754 float. Default: a quarter of the larger limit
+      magnitude. A reading outside it (sensor offset drift, broken sensor, current already flowing) refuses arming.

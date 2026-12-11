@@ -31,6 +31,7 @@
 
 /* Stdlib */
 #include <string.h>
+#include <zephyr/sys/printk.h>
 
 /* OwnTech API */
 #include "../DataAPI.h"
@@ -191,6 +192,15 @@ float32_t data_conversion_convert_raw_value(uint8_t adc_num,
 	}
 }
 
+/* Called when a channel's conversion parameters are set or stored. The Safety API warns when this changes the
+ * calibration of a sensor whose hardware limits are armed: they keep the boot calibration until the next boot
+ * (ADR 0009, luizvilla/Core#44). */
+extern "C" __attribute__((weak)) void data_conversion_parameters_changed(uint8_t adc_num, uint8_t channel_num)
+{
+	(void)adc_num;
+	(void)channel_num;
+}
+
 void data_conversion_set_conversion_parameters_linear(
 		uint8_t adc_num,
 		uint8_t channel_num,
@@ -208,9 +218,17 @@ void data_conversion_set_conversion_parameters_linear(
 
 	conversion_parameters[adc_index][channel_index] =
 							(float32_t*)k_malloc(2*sizeof(float32_t));
+	if (conversion_parameters[adc_index][channel_index] == nullptr)
+	{
+		printk("data: ADC%u channel %u: no memory for its conversion "
+			   "parameters (enlarge CONFIG_HEAP_MEM_POOL_SIZE)\n",
+			   (unsigned)adc_num, (unsigned)channel_num);
+		return;
+	}
 
 	conversion_parameters[adc_index][channel_index][0] = gain;
 	conversion_parameters[adc_index][channel_index][1] = offset;
+	data_conversion_parameters_changed(adc_num, channel_num);
 }
 
 void data_conversion_set_conversion_parameters_therm(
@@ -232,11 +250,19 @@ void data_conversion_set_conversion_parameters_therm(
 
 	conversion_parameters[adc_index][channel_index] =
 									(float32_t*)k_malloc(4*sizeof(float32_t));
+	if (conversion_parameters[adc_index][channel_index] == nullptr)
+	{
+		printk("data: ADC%u channel %u: no memory for its conversion "
+			   "parameters (enlarge CONFIG_HEAP_MEM_POOL_SIZE)\n",
+			   (unsigned)adc_num, (unsigned)channel_num);
+		return;
+	}
 
 	conversion_parameters[adc_index][channel_index][0] = r0;
 	conversion_parameters[adc_index][channel_index][1] = b;
 	conversion_parameters[adc_index][channel_index][2] = rdiv;
 	conversion_parameters[adc_index][channel_index][3] = t0;
+	data_conversion_parameters_changed(adc_num, channel_num);
 }
 
 conversion_type_t data_conversion_get_conversion_type(
