@@ -20,6 +20,7 @@
  */
 #include <stdint.h>
 #include <string.h>
+#include <soc.h>
 #include <zephyr/kernel.h>
 
 #include "SpinAPI.h"
@@ -61,6 +62,15 @@ static uint32_t float_bits(float32_t f)
 	return u;
 }
 
+/* Busy-wait on the DWT cycle counter: no kernel call (k_busy_wait() takes the SysTick driver's spinlock). */
+static void cycle_wait_us(uint32_t us)
+{
+	uint32_t start = DWT->CYCCNT;
+	uint32_t span = us * (SystemCoreClock / 1000000U);
+	while (DWT->CYCCNT - start < span) {
+	}
+}
+
 void task_dispatch()
 {
 	uint32_t runs = g_add_report.runs + 1U;
@@ -82,7 +92,7 @@ void task_dispatch()
 	g_add_report.saw = saw;
 	g_add_report.runs = runs;
 	if (g_add_report.late_every != 0U && runs % g_add_report.late_every == 0U) {
-		k_busy_wait(g_add_report.late_us);
+		cycle_wait_us(g_add_report.late_us);
 		g_add_report.late_count = g_add_report.late_count + 1U;
 	}
 }
@@ -150,6 +160,9 @@ void loop_background_task()
 
 int main(void)
 {
+	CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
+	DWT->CYCCNT = 0;
+	DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
 	g_add_report.layout = REPORT_LAYOUT;
 	spin.pwm.setFrequency(200000);
 	spin.pwm.initUnit(PWMA);
