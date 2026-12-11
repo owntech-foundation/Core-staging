@@ -31,6 +31,10 @@ The Spin under test, running the test firmware.
 **MUX**:
 The Spin routing CUT pins to the scope channels and injecting test signals.
 
+**Critical task**:
+The user's control code that Core runs at a fixed period, started by a timer (the HRTIM or TIM6) as a zero-latency interrupt: the kernel never delays it, and it makes no kernel call.
+_Avoid_: control task (alone), real-time task
+
 **Campaign**:
 One run of the test runner on one commit, producing a record and a review page.
 _Avoid_: test run, job

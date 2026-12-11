@@ -373,6 +373,29 @@ static inline uint32_t _period_ckpsc(uint32_t freq, timer_hrtim_t *tu,
 }
 
 /**
+ * @brief Busy-waits `us` microseconds on the DWT cycle counter, and turns the
+ *        counter on if it is off.
+ *
+ * `_hrtim_callback()` runs in a zero-latency interrupt: it must make no kernel
+ * call. `k_busy_wait()` takes the SysTick driver's spinlock, so from this
+ * interrupt it can preempt a holder of that lock and reboot the board
+ * (CONFIG_SPIN_VALIDATE assert, L0-ADD-02.b, ADR 0010).
+ */
+static inline void hrtim_cycle_wait_us(uint32_t us)
+{
+    if ((DWT->CTRL & DWT_CTRL_CYCCNTENA_Msk) == 0U)
+    {
+        CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
+        DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
+    }
+    uint32_t start = DWT->CYCCNT;
+    uint32_t span = us * (SystemCoreClock / 1000000U);
+    while ((DWT->CYCCNT - start) < span)
+    {
+    }
+}
+
+/**
  * @brief PRIVATE FUNCTION - Handle HRTIM synchronization events and user 
  *        callback triggering.
  *
@@ -416,7 +439,7 @@ void _hrtim_callback()
         synchronize its control task execution to master control task execution */
         LL_GPIO_SetPinMode(GPIOB, LL_GPIO_PIN_1, LL_GPIO_MODE_ALTERNATE);
 
-        k_busy_wait(1);
+        hrtim_cycle_wait_us(1);
 
         LL_GPIO_SetPinMode(GPIOB, LL_GPIO_PIN_1, LL_GPIO_MODE_OUTPUT);
     }
@@ -1655,6 +1678,15 @@ void hrtim_PeriodicEvent_configure(hrtim_tu_t tu, uint32_t repetition,
     LL_HRTIM_TIM_SetRepetition(HRTIM1, tu, repetition - 1);
 }
 
+/* Master period event: a zero-latency interrupt must be connected with
+ * IRQ_DIRECT_CONNECT (Zephyr asserts it), and must never ask the kernel to
+ * reschedule (returns 0). */
+ISR_DIRECT_DECLARE(_hrtim_master_isr)
+{
+    _hrtim_callback();
+    return 0;
+}
+
 void hrtim_PeriodicEvent_en(hrtim_tu_t tu)
 {
     int i = _tu_index(tu);
@@ -1681,11 +1713,15 @@ void hrtim_PeriodicEvent_en(hrtim_tu_t tu)
         LL_HRTIM_EnableIT_SYNC(HRTIM1);
     }
 
-    IRQ_CONNECT(HRTIM_IRQ_NUMBER,
-                HRTIM_IRQ_PRIO,
-                _hrtim_callback,
-                NULL,
-                HRTIM_IRQ_FLAGS);
+    /* The master's period event runs the critical task: a zero-latency
+     * interrupt, as with source_tim6, so that no kernel critical section
+     * delays its start (up to 30 us at 50 us with Zephyr 4.4.2,
+     * Core-staging#127). The slave units' period events (spin.pwm user
+     * callbacks, which may call the kernel) stay kernel interrupts. */
+    IRQ_DIRECT_CONNECT(HRTIM_IRQ_NUMBER,
+                       HRTIM_IRQ_PRIO,
+                       _hrtim_master_isr,
+                       IRQ_ZERO_LATENCY);
 
     irq_enable(HRTIM_IRQ_NUMBER);
 }

@@ -14,11 +14,13 @@
  *    its peek() must follow. Every late_every runs the task busy-waits late_us, so the next dispatch is late.
  *    The background task spins on a counter: what the dispatch leaves of the CPU.
  *  - mode 2, heap: pins 24 (ADC1, software-triggered) and 34 (ADC2, converting every PWM period), a 5 ms TIM6
- *    task: DMA buffers of 1000+ samples per ADC, more than the 4 KB heap holds for both. The board must keep running. TIM6 is a zero-latency interrupt: its task makes no
- *    kernel call, and run_ms is stamped by the background task.
+ *    task: DMA buffers of 1000+ samples per ADC, more than the 4 KB heap holds for both. The board must keep running.
+ * Both sources are zero-latency interrupts (TIM6, and the HRTIM since #127): the critical tasks make no kernel call
+ * but k_busy_wait(), and run_ms is stamped by the background task.
  */
 #include <stdint.h>
 #include <string.h>
+#include <soc.h>
 #include <zephyr/kernel.h>
 
 #include "SpinAPI.h"
@@ -60,6 +62,15 @@ static uint32_t float_bits(float32_t f)
 	return u;
 }
 
+/* Busy-wait on the DWT cycle counter: no kernel call (k_busy_wait() takes the SysTick driver's spinlock). */
+static void cycle_wait_us(uint32_t us)
+{
+	uint32_t start = DWT->CYCCNT;
+	uint32_t span = us * (SystemCoreClock / 1000000U);
+	while (DWT->CYCCNT - start < span) {
+	}
+}
+
 void task_dispatch()
 {
 	uint32_t runs = g_add_report.runs + 1U;
@@ -80,14 +91,13 @@ void task_dispatch()
 	spin.dac.setConstValue(2, 1, saw);
 	g_add_report.saw = saw;
 	g_add_report.runs = runs;
-	g_add_report.run_ms = k_uptime_get_32();
 	if (g_add_report.late_every != 0U && runs % g_add_report.late_every == 0U) {
-		k_busy_wait(g_add_report.late_us);
+		cycle_wait_us(g_add_report.late_us);
 		g_add_report.late_count = g_add_report.late_count + 1U;
 	}
 }
 
-/* A TIM6 critical task runs in a zero-latency interrupt: no kernel call here (k_uptime_get_32() races the
+/* A critical task runs in a zero-latency interrupt: no kernel call here (k_uptime_get_32() races the
  * kernel's timeout list and faults the board). The background task stamps the uptime instead. */
 void task_heap()
 {
@@ -144,14 +154,15 @@ void loop_background_task()
 		g_add_report.bg_count = g_add_report.bg_count + 1U;
 	}
 	g_add_report.bg_ms = k_uptime_get_32();
-	if (g_add_report.req_mode == 2U) {
-		g_add_report.run_ms = g_add_report.bg_ms; /* with runs, read live: one run of error in hundreds */
-	}
+	g_add_report.run_ms = g_add_report.bg_ms; /* with runs, read live: one run of error in hundreds */
 	task.suspendBackgroundMs(1);
 }
 
 int main(void)
 {
+	CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
+	DWT->CYCCNT = 0;
+	DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
 	g_add_report.layout = REPORT_LAYOUT;
 	spin.pwm.setFrequency(200000);
 	spin.pwm.initUnit(PWMA);
