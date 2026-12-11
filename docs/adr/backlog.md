@@ -147,4 +147,4 @@ Numbers continue after 0011. Status `accepted`, with the original date, because 
 | ADC conversions stopped, and a thread spinning under `irq_lock()`: not caught | Luiz | lv#23 |
 | TIM6 period range: a software divider or the prescaler | Luiz | Core-staging#18 |
 | OpenOCD ticket text | Luiz | #150 |
-| Merge Core's `main` back into Staging after each graduation | Luiz | ticket draft (ADR 0016 when decided) |
+| Merge Core's `main` back into Staging after each graduation | Luiz | #153 (ADR 0016 when decided) |
