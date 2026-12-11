@@ -212,7 +212,10 @@ int8_t nvs_storage_store_data(uint16_t data_id,
 
 	rc = nvs_write(&fs, data_id, data, data_size);
 
-	return rc;
+	/* nvs_write() returns the number of bytes written (0 when the same data
+	 * is already stored): 0 on success, as nvs_storage.h documents. The count
+	 * did not fit the int8_t return either (a 200-byte store read as -56). */
+	return (rc < 0) ? rc : 0;
 }
 
 int8_t nvs_storage_retrieve_data(uint16_t data_id,
