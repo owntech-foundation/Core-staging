@@ -373,6 +373,29 @@ static inline uint32_t _period_ckpsc(uint32_t freq, timer_hrtim_t *tu,
 }
 
 /**
+ * @brief Busy-waits `us` microseconds on the DWT cycle counter, and turns the
+ *        counter on if it is off.
+ *
+ * `_hrtim_callback()` runs in a zero-latency interrupt: it must make no kernel
+ * call. `k_busy_wait()` takes the SysTick driver's spinlock, so from this
+ * interrupt it can preempt a holder of that lock and reboot the board
+ * (CONFIG_SPIN_VALIDATE assert, L0-ADD-02.b, ADR 0010).
+ */
+static inline void hrtim_cycle_wait_us(uint32_t us)
+{
+    if ((DWT->CTRL & DWT_CTRL_CYCCNTENA_Msk) == 0U)
+    {
+        CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
+        DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
+    }
+    uint32_t start = DWT->CYCCNT;
+    uint32_t span = us * (SystemCoreClock / 1000000U);
+    while ((DWT->CYCCNT - start) < span)
+    {
+    }
+}
+
+/**
  * @brief PRIVATE FUNCTION - Handle HRTIM synchronization events and user 
  *        callback triggering.
  *
@@ -416,7 +439,7 @@ void _hrtim_callback()
         synchronize its control task execution to master control task execution */
         LL_GPIO_SetPinMode(GPIOB, LL_GPIO_PIN_1, LL_GPIO_MODE_ALTERNATE);
 
-        k_busy_wait(1);
+        hrtim_cycle_wait_us(1);
 
         LL_GPIO_SetPinMode(GPIOB, LL_GPIO_PIN_1, LL_GPIO_MODE_OUTPUT);
     }
