@@ -317,12 +317,24 @@ static void iwdg_timing_for_period(uint32_t period_us)
 	iwdg_rlr = IWDG_RELOAD_MAX;
 }
 
-static void iwdg_apply(void)
+/* Writes the prescaler and reload. The watchdog takes them a few LSI cycles
+ * later (IWDG_SR, RM0440 §33): about 0.75 ms measured from the start (L0-TOV-07.a,
+ * 2026-12-12). wait: in a thread, wait for any earlier update and for this one.
+ * Without it (at arming, possibly in the critical task), the watchdog runs on
+ * its reset values meanwhile (prescaler 4, reload 4095: about 0.5 s), which
+ * only delays a reset, and IWDG_SR is idle because the watchdog just started. */
+static void iwdg_apply(bool wait)
 {
+	if (wait) {
+		while (IWDG->SR != 0U) {
+		}
+	}
 	IWDG->KR = IWDG_KEY_UNLOCK;
 	IWDG->PR = iwdg_pr;
 	IWDG->RLR = iwdg_rlr;
-	while (IWDG->SR != 0U) {
+	if (wait) {
+		while (IWDG->SR != 0U) {
+		}
 	}
 	IWDG->KR = IWDG_KEY_FEED;
 }
@@ -340,7 +352,7 @@ void safety_supervision_feeder_attach(uint32_t period_us)
 	fast_periods = 0U;
 	iwdg_timing_for_period(period_us);
 	if (armed) {
-		iwdg_apply();
+		iwdg_apply(true);
 	}
 	critical_feeder = true;
 	/* The control task feeds from now on: the kernel timer would only add a
@@ -552,7 +564,7 @@ static void arm(void)
 
 	/* Independent watchdog: once started, only a reset stops it. */
 	IWDG->KR = IWDG_KEY_START;
-	iwdg_apply();
+	iwdg_apply(false);   /* no wait: arming may run in the critical task */
 
 	/* Until a control task attaches, a kernel timer feeds the watchdog. */
 	if (!critical_feeder) {
