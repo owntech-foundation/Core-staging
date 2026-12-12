@@ -35,7 +35,8 @@ local merge commit, and the run summary gives the PR head and the `main` commit 
 ## What a campaign does to the bench
 
 - **Before and after**: [`tests/common/bench_restore.sh`](../common/bench_restore.sh), taken from `main`, uploads
-  Core-CUT to the CUT over the ST-Link. The CUT is then at rest, and the SPOC tests can drive it.
+  Core-CUT to the CUT over the ST-Link, and clears the Safety API's latched fault record in the CUT's backup
+  registers (`cut_fault_record.py`). The CUT is then at rest, and the SPOC tests can drive it.
 - **Order**: `tests/run_all.sh` runs the L0 tests alphabetically, except that tests carrying a `## @flashes-cut`
   line in their `run.sh` run last. **A new test that reflashes the CUT must carry that line.** Otherwise the
   SPOC tests after it find the CUT off Core-CUT.
