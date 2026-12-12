@@ -3368,14 +3368,15 @@
    "status": "implemented",
    "harness": "tests/run_all.sh --l0 --target",
    "id": "L0-SHD-06",
-   "title": "Each sensor is enabled and converts a raw value with the overlay's own parameters",
-   "criterion": "per sensor (.01 ... in devicetree order): enableSensor(name, default ADC) returns 0; linear sensors: retrieveStoredConversionType linear and convertRawValue(1234) = 1234 x default-gain + default-offset (float32, rel. 1e-5); NTC sensors recorded (judged in #108)",
+   "title": "Each sensor is enabled; its parameters in use and its conversions are the overlay's",
+   "criterion": "per sensor (.01 ... in devicetree order): enableSensor(name, default ADC) returns 0; retrieveStoredConversionType and retrieveStoredParameterValue give the overlay's type and default-* values; convertRawValue at three raw values = raw x default-gain + default-offset (float32, rel. 1e-5) for a linear sensor, the Beta model of the NTC with default-r0/b/rdiv/t0 (±0.01 °C)",
    "tier": "per-PR",
    "target_tier": "per-PR",
    "covers": [
     "shield.sensors.enableSensor",
     "shield.sensors.convertRawValue",
-    "shield.sensors.retrieveStoredConversionType"
+    "shield.sensors.retrieveStoredConversionType",
+    "shield.sensors.retrieveStoredParameterValue"
    ],
    "depth": "effect"
   },
@@ -3403,6 +3404,42 @@
    "id": "L0-SHD-08",
    "title": "Shield module duration",
    "criterion": "INFO: seconds for flash, steps and scope",
+   "tier": "per-PR",
+   "target_tier": "per-PR"
+  },
+  {
+   "tab": "shield",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built with Twist 1.4.2); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-SHD-09",
+   "title": "enableDefault*Sensors() then spin.data.start(): each ADC converts the overlay's default sensors, in order",
+   "criterion": "one boot each (.a enableDefaultTwistSensors, .b enableDefaultSensors): start() returns 0; each ADC's regular sequence (SQR1/SQR2) = the channels of the sensors with that default-adc, in default-order; each channel is its spin-pin's ADC channel in DS12288",
+   "covers": [
+    "shield.sensors.enableDefaultTwistSensors",
+    "shield.sensors.enableDefaultSensors"
+   ],
+   "depth": "effect",
+   "tier": "per-PR",
+   "target_tier": "per-PR"
+  },
+  {
+   "tab": "shield",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built with Twist 1.4.2); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-SHD-10",
+   "title": "setConversionParameters* override the overlay's values: read back and used",
+   "criterion": "per sensor: setConversionParametersLinear(0.25, 3.5) or setConversionParametersNtcThermistor(4700, 3435, 4700, 300); retrieveStoredParameterValue returns them; convertRawValue at three raw values uses them (same formulas as L0-SHD-06)",
+   "covers": [
+    "shield.sensors.setConversionParametersLinear",
+    "shield.sensors.setConversionParametersNtcThermistor"
+   ],
+   "depth": "effect",
    "tier": "per-PR",
    "target_tier": "per-PR"
   },
