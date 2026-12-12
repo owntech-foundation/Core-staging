@@ -80,6 +80,7 @@ object_code() {
         target_pwm) echo PWM-00 ;;
         target_metadata_nvs) echo NVS-00 ;;
         target_task_data) echo TKD-00 ;;
+        target_shield) echo SHD-00 ;;
         safety_allocation) echo ALC-00 ;;
         safety_api) echo API-00 ;;
         safety_supervision) echo SUP-00 ;;

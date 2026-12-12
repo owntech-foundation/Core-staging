@@ -76,6 +76,15 @@
    ]
   },
   {
+   "id": "shield",
+   "title": "Shield",
+   "question": "Does the Shield API drive and convert what a shield's overlay declares, on a real chip? (L0 Shield module, Core-staging#103/#106; the chain, not the values)",
+   "notes": [
+    "One firmware for the module (env SHD, tests/firmware/shield), built with the shield of platformio.ini (Twist 1.4.2): the host commands steps over SWD and judges pins, HRTIM registers, the direct probes (MUX off) and return values. Expected values come from the build's compiled devicetree. Every result line names the overlay.",
+    "What L0 proves: the API drives the pins and converts with the parameters the overlay declares. What it does not prove: overlay contents (whether a gain matches the physical sensor): L2 data from the real board (calibration change class)."
+   ]
+  },
+  {
    "id": "safety",
    "title": "Safety",
    "question": "Does the converter reach its safe state without relying on the CPU? CPU supervision, hardware trips and their declared fault reaction times (ADR 0009).",
@@ -3259,6 +3268,143 @@
    "criterion": "INFO: seconds from the backup to the write-back, and steps run",
    "tier": "nightly",
    "target_tier": "nightly"
+  },
+  {
+   "tab": "shield",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built with Twist 1.4.2); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-SHD-00",
+   "title": "Shield test failure before a reported criterion must fail the campaign",
+   "criterion": "Reported only when target_shield exits non-zero without reporting a FAIL itself.",
+   "reports_only_failures": true
+  },
+  {
+   "tab": "shield",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built with Twist 1.4.2); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-SHD-01",
+   "title": "Shield test firmware builds with the overlay, flashes and answers over SWD",
+   "criterion": "`pio run -e SHD -t upload` exits 0; report magic 0x53484431 read over SWD",
+   "tier": "per-PR",
+   "target_tier": "per-PR",
+   "depth": "effect"
+  },
+  {
+   "tab": "shield",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built with Twist 1.4.2); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-SHD-02",
+   "title": "At boot a shield firmware drives none of the pins its overlay names (bare CUT safety, #41)",
+   "criterion": "every Spin pin of the overlay's legs (PWM, driver, capacitor) neither output nor alternate; HRTIM OENR 0; MUX off",
+   "tier": "per-PR",
+   "target_tier": "per-PR",
+   "depth": "effect"
+  },
+  {
+   "tab": "shield",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built with Twist 1.4.2); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-SHD-03",
+   "title": "initBuck(ALL) configures each leg's pins as the overlay declares, outputs off",
+   "criterion": "per leg (.a LEG1, .b LEG2): driver and capacitor pins outputs at 0; PWM pins alternate; their HRTIM outputs (datasheet AF13) off in OENR",
+   "tier": "per-PR",
+   "target_tier": "per-PR",
+   "covers": [
+    "shield.power.initBuck"
+   ],
+   "depth": "effect"
+  },
+  {
+   "tab": "shield",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built with Twist 1.4.2); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-SHD-04",
+   "title": "start(leg) raises the leg's driver pin and starts its outputs at the overlay frequency",
+   "criterion": "per leg: driver pin at 1; its HRTIM outputs on, other legs' off; on a direct probe pin (PA9, PB12), default-frequency ±0.5 %",
+   "tier": "per-PR",
+   "target_tier": "per-PR",
+   "covers": [
+    "shield.power.start"
+   ],
+   "depth": "signal"
+  },
+  {
+   "tab": "shield",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built with Twist 1.4.2); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-SHD-05",
+   "title": "stop(leg) lowers the driver pin and stops the leg's outputs",
+   "criterion": "per leg: driver pin at 0; its HRTIM outputs off; the direct probe flat",
+   "tier": "per-PR",
+   "target_tier": "per-PR",
+   "covers": [
+    "shield.power.stop"
+   ],
+   "depth": "signal"
+  },
+  {
+   "tab": "shield",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built with Twist 1.4.2); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-SHD-06",
+   "title": "Each sensor is enabled and converts a raw value with the overlay's own parameters",
+   "criterion": "per sensor (.01 ... in devicetree order): enableSensor(name, default ADC) returns 0; linear sensors: retrieveStoredConversionType linear and convertRawValue(1234) = 1234 x default-gain + default-offset (float32, rel. 1e-5); NTC sensors recorded (judged in #108)",
+   "tier": "per-PR",
+   "target_tier": "per-PR",
+   "covers": [
+    "shield.sensors.enableSensor",
+    "shield.sensors.convertRawValue",
+    "shield.sensors.retrieveStoredConversionType"
+   ],
+   "depth": "effect"
+  },
+  {
+   "tab": "shield",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built with Twist 1.4.2); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-SHD-07",
+   "title": "NGND switch turnOn / turnOff on its declared pin",
+   "criterion": "INFO when the overlay declares no NGND switch (Twist 1.4.2); Twist 1.2.0 / 1.3.0 in the nightly tier (#111)",
+   "tier": "per-PR",
+   "target_tier": "nightly",
+   "verdict_type": "INFO with Twist 1.4.2"
+  },
+  {
+   "tab": "shield",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built with Twist 1.4.2); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-SHD-08",
+   "title": "Shield module duration",
+   "criterion": "INFO: seconds for flash, steps and scope",
+   "tier": "per-PR",
+   "target_tier": "per-PR"
   },
   {
    "id": "L0-ALC-00",
