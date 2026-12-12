@@ -60,7 +60,7 @@ module runs (#110).
 | L0-SHD-16 | `setPhaseShift(LEG2, 180)` | timer C reset on `MSTCMP2`, `MCMP2R` = `MPER` / 2 | `setPhaseShift` |
 | L0-SHD-17 | `setFrequency(100 kHz)` | getter, period, duty kept, 100 kHz on the probes | `setFrequency` |
 | L0-SHD-18 | `connectCapacitor` / `disconnectCapacitor` | capacitor pin low / high | both |
-| L0-SHD-19 | `connectDriver` / `disconnectDriver` | driver pin high / low ("OFF", `Power.h`). **Known failure #118**: `disconnectDriver()` leaves the pin high | both |
+| L0-SHD-19 | `connectDriver` / `disconnectDriver` | driver pin high / low ("OFF", `Power.h`). | both |
 | L0-SHD-20 | `initBoost`, `initMode(PWMx1/PWMx2)`, `initBuck` with duty 0.3 | PA9 (TA2) duty 0.7 or 0.3, minus the dead time, by convention | `initBoost`, `initMode` |
 | L0-SHD-21 | `setDeadTime(LEG1, 200, 300)` | `DTAR` in ticks of tHRTIM / 8 × 2^DTPRSC (the probes check dead time nightly, L0-PWM-20) | `setDeadTime` |
 | L0-SHD-08 | | INFO: module duration | |

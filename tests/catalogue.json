@@ -3606,15 +3606,7 @@
    ],
    "depth": "effect",
    "tier": "per-PR",
-   "target_tier": "per-PR",
-   "known_failure": {
-    "issue": "#118",
-    "url": "https://github.com/owntech-foundation/Core-staging/issues/118",
-    "criteria": [
-     "L0-SHD-19"
-    ],
-    "note": "disconnectDriver() calls setPin: the driver pin stays high (measured, 2026-12-08)"
-   }
+   "target_tier": "per-PR"
   },
   {
    "tab": "shield",
