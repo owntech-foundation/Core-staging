@@ -58,7 +58,7 @@ _Avoid_: upstreaming (for this step), promotion
 The campaign report a human reads to decide on graduation.
 
 **Arming**:
-The Safety API's start: CPU supervision, then the comparator and ADC-watchdog trips, after which they are locked until the next reset. It happens in `task.startCritical()`, or at the first PWM output if no critical task starts (ADR 0017).
+The Safety API's start, in two parts, each locked until the next reset: the comparator and ADC-watchdog trips in `task.startCritical()`, then CPU supervision (watchdog, system fault, kernel liveness) at the first PWM output. With no critical task, both happen at the first PWM output (ADR 0017).
 _Avoid_: enabling the safety, activation
 
 **Sign-off**:

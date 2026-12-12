@@ -252,7 +252,11 @@ void safety_supervision_feed(void)
 {
 	uint32_t now = DWT->CYCCNT;
 
-	if (critical_feeder && kernel_stamp != 0U) {
+	/* The kernel-liveness and interrupt-rate checks are part of CPU
+	 * supervision: they act once it is armed, at the first PWM output enable
+	 * (ADR 0017). Before that, a program with a critical task and no PWM
+	 * output (data acquisition only) may block its threads. */
+	if (armed && critical_feeder && kernel_stamp != 0U) {
 		if (now - kernel_stamp > kernel_timeout_cyc) {
 			/* The work queue did not run: record why, stop the outputs, let the watchdog reset. */
 			if (latched == SAFETY_FAULT_NONE) {
@@ -265,7 +269,7 @@ void safety_supervision_feed(void)
 		}
 	}
 
-	if (critical_feeder && period_cycles != 0U && last_period_cyc != 0U) {
+	if (armed && critical_feeder && period_cycles != 0U && last_period_cyc != 0U) {
 		if (now - last_period_cyc < period_cycles / 2U) {
 			if (++fast_periods >= 3U && latched == SAFETY_FAULT_NONE) {
 				safety_supervision_latch(SAFETY_FAULT_SELFTEST, SAFETY_SELFTEST_IRQ_RATE);
@@ -573,25 +577,32 @@ static void report_refused_in_isr(void)
 	}
 }
 
-/* Arms what is not armed yet, in thread context: 0 armed or disarmed, -1 refused. */
-static int arm_from_thread(void)
+/* Prints a latched fault once. @return true when a fault is latched. */
+static bool refused_by_latch(void)
+{
+	if (latched == SAFETY_FAULT_NONE) {
+		return false;
+	}
+	if (!latched_reported) {
+		char text[128];
+		latched_reported = true;
+		safety_supervision_describe(text, sizeof(text));
+		printk("safety: PWM refused, fault latched: %s. Clear it with "
+		       "safety.clearFault() once the cause is gone, or a power cycle.\n", text);
+	}
+	return true;
+}
+
+/* Arms the hardware trips, in thread context (they read NVS, print and wait):
+ * 0 armed or disarmed, -1 refused. */
+static int arm_trips_from_thread(void)
 {
 	report_refused_in_isr();
-	if (latched != SAFETY_FAULT_NONE) {
-		if (!latched_reported) {
-			char text[128];
-			latched_reported = true;
-			safety_supervision_describe(text, sizeof(text));
-			printk("safety: PWM refused, fault latched: %s. Clear it with "
-			       "safety.clearFault() once the cause is gone, or a power cycle.\n", text);
-		}
+	if (refused_by_latch()) {
 		return -1;
 	}
-	if (!armed) {
-		arm();
-	}
 	if (disarmed) {
-		return 0;   /* development mode: safety_disarm() was called (CPU supervision stays armed) */
+		return 0;   /* development mode: safety_disarm() was called */
 	}
 	if (!safety_trips_armed() && safety_trips_arm() != 0) {
 		return -1;   /* safety_trips_arm() printed why */
@@ -601,28 +612,46 @@ static int arm_from_thread(void)
 
 int safety_supervision_arm_before_critical_task(void)
 {
-	return arm_from_thread();
+	return arm_trips_from_thread();
 }
 
 /**
  * Called by the HRTIM driver before it enables any output (strong override of
- * its weak default). Refuses while a fault is latched. From a thread, arms
- * what is not armed yet (an application with no critical task). From an
- * interrupt, which is where most applications enable their first output (the
- * critical task, a zero-latency interrupt), it only checks: arming prints and
- * reads NVS, so it must have happened in task.startCritical() (ADR 0017).
+ * its weak default). Refuses while a fault is latched. Arming has two parts
+ * (ADR 0017):
+ * - the hardware trips, armed by task.startCritical(), or here from a thread
+ *   (an application with no critical task); they read NVS and print, so an
+ *   enable from an interrupt before they are armed is refused;
+ * - CPU supervision (watchdog, system fault, kernel liveness), armed here, at
+ *   the first output enable: only register writes when the critical task
+ *   feeds the watchdog, so also from the critical task (a zero-latency
+ *   interrupt). From another interrupt with no critical task, refused: the
+ *   watchdog would need a kernel timer.
  */
 bool hrtim_safety_output_enable_allowed(void)
 {
 	if (!k_is_in_isr()) {
-		return arm_from_thread() == 0;
+		if (arm_trips_from_thread() != 0) {
+			return false;
+		}
+		if (!armed) {
+			arm();
+		}
+		return true;
 	}
 	if (latched != SAFETY_FAULT_NONE) {
 		return false;
 	}
-	if (!armed || (!disarmed && !safety_trips_armed())) {
+	if (!disarmed && !safety_trips_armed()) {
 		refused_in_isr = true;
 		return false;
+	}
+	if (!armed) {
+		if (!critical_feeder) {
+			refused_in_isr = true;
+			return false;
+		}
+		arm();   /* registers only: critical_feeder skips the kernel timer */
 	}
 	return true;
 }

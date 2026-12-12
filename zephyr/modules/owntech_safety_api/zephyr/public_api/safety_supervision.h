@@ -99,11 +99,13 @@ void safety_supervision_checkpoint(uint32_t cp);
  * @brief Arms the Safety API before the critical task starts (ADR 0017).
  *
  * Called by task.startCritical() in the calling thread, after data
- * acquisition starts and before the task's interrupt is enabled: CPU
- * supervision, then the hardware trips (unless safety_disarm() was called).
- * Arming reads NVS and prints, so it must not run in the critical task, where
- * most applications enable their first PWM output. A failure is printed here,
- * and every output enable is then refused.
+ * acquisition starts and before the task's interrupt is enabled: the
+ * hardware trips (unless safety_disarm() was called). Arming them reads NVS
+ * and prints, so it must not run in the critical task, where most
+ * applications enable their first PWM output. A failure is printed here, and
+ * every output enable is then refused. CPU supervision (watchdog, system
+ * fault, kernel liveness) is armed later, at the first PWM output enable: a
+ * program with a critical task and no PWM output gets no watchdog reset.
  * @return 0 armed (or disarmed in development mode), -1 refused.
  */
 int safety_supervision_arm_before_critical_task(void);
