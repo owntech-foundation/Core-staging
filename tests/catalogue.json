@@ -3652,6 +3652,27 @@
    "target_tier": "per-PR"
   },
   {
+   "tab": "shield",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built with Twist 1.4.2); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts; L0-SHD-22: CUT DAC1 (PA4) routed to MUX ch1, joined to ch2 by the TP1-TP3 wire, ch2 on the sensor pin, one sensor per ADC per boot, ADC triggers decimated by 10",
+   "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-SHD-22",
+   "title": "An injected voltage comes back through the four sensor read paths",
+   "criterion": "per sensor with a default ADC (.01 ... in devicetree order), alone on its ADC: DAC codes 1024 and 3072 injected on its pin; getRawValues mean = the code ±(30 mV + 3 %); getValues, peekLatestValue, getLatestValue within that band converted with the overlay's parameters; dataValid DATA_IS_OK; pins the MUX cannot reach: INFO no-injection-path",
+   "covers": [
+    "shield.sensors.getRawValues",
+    "shield.sensors.getValues",
+    "shield.sensors.peekLatestValue",
+    "shield.sensors.getLatestValue",
+    "shield.sensors.triggerTwistTempMeas"
+   ],
+   "depth": "accuracy",
+   "tier": "per-PR",
+   "target_tier": "per-PR"
+  },
+  {
    "id": "L0-ALC-00",
    "tab": "safety",
    "level": "L0",

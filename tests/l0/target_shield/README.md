@@ -63,6 +63,7 @@ module runs (#110).
 | L0-SHD-19 | `connectDriver` / `disconnectDriver` | driver pin high / low ("OFF", `Power.h`). **Known failure #118**: `disconnectDriver()` leaves the pin high | both |
 | L0-SHD-20 | `initBoost`, `initMode(PWMx1/PWMx2)`, `initBuck` with duty 0.3 | PA9 (TA2) duty 0.7 or 0.3, minus the dead time, by convention | `initBoost`, `initMode` |
 | L0-SHD-21 | `setDeadTime(LEG1, 200, 300)` | `DTAR` in ticks of tHRTIM / 8 × 2^DTPRSC (the probes check dead time nightly, L0-PWM-20) | `setDeadTime` |
+| L0-SHD-22.01… | new boot per group; one sensor per ADC, ADC triggers decimated by 10; CUT DAC1 (PA4) injected on the sensor's pin at codes 1024 and 3072 | `getRawValues` mean = the code ±(30 mV + 3 %); `getValues`, `peekLatestValue`, `getLatestValue` within that band converted with the overlay's parameters; `dataValid` `DATA_IS_OK` | the 4 read paths, `triggerTwistTempMeas` |
 | L0-SHD-08 | | INFO: module duration | |
 
 `shield.power.setSlopeCompensation` stays a gap: it acts only in current mode (nightly, with the PWM current-mode
@@ -78,10 +79,42 @@ The sensor's ADC is its `default-adc`, or the ADC of its first channel when the 
 holds calibration for a sensor's channel, the API uses it instead of the overlay's values: the result line then gives
 the parameters in use.
 
+## Injection paths (L0-SHD-22)
+
+The CUT DAC1 output (PA4) goes to MUX channel 1. The soldered TP1–TP3 wire joins channel 1 to channel 2, and channel 2
+is routed to the sensor's pin. DAC and ADC share the 2.048 V VREFBUF, so the expected raw value is the DAC code. With
+Twist 1.4.2, the MUX reaches every sensor pin:
+
+| Sensor | Spin pin | MCU pin | ADC (default) | Path |
+|---|---|---|---|---|
+| V1_LOW | 29 | PA0 | ADC1 | DAC1 → ch1 → TP1–TP3 → ch2 |
+| V2_LOW | 24 | PC0 | ADC2 | same |
+| V_HIGH | 27 | PC3 | ADC1 | same |
+| I1_LOW | 30 | PA1 | ADC1 | same |
+| I2_LOW | 25 | PC1 | ADC2 | same |
+| I_HIGH | 26 | PC2 | ADC2 | same |
+| TEMP_SENSOR_1 | 6 | PB15 | ADC4 | same |
+| TEMP_SENSOR_2 | 31 | PB0 | ADC3 | same |
+| ANALOG_COMM | 35 | PC4 | none | not read (no `default-adc`; L0-TKD reads pin 35 through the Spin API) |
+
+A pin the MUX cannot reach reports INFO `no-injection-path`, and its calls get that gap reason. The MUX injector
+(TP5–TP7) is not used: the framework has no call for it yet, and with one sensor per ADC no current pin floats in a
+reading.
+
+Two bench limits, measured on 2026-12-08:
+
+- **One sensor per ADC per boot.** With the default sets (three channels per ADC, one conversion per trigger), an
+  injected level reads about 40 % of the code on ADC1 and ADC2. The MUX path's source impedance does not recharge the
+  sample capacitor in the driver's 12.5-cycle sampling time, after a conversion of a floating neighbour channel. Alone
+  on its ADC, a channel reads the code. In that run, `getValues` also returned no value for the ADC2 sensors.
+- **ADC triggers decimated by 10.** With one channel on ADC1 and one on ADC2, both triggered every PWM period
+  (200 kHz), the CUT stays in the DMA interrupt (`dma_stm32_is_ht_active`) and the background task never runs. This
+  is a CPU and interrupt budget interdependency (the shared-resource inventory, #98). The test decimates the triggers
+  by 10 (20 kHz).
+
 ## Next tickets
 
-Injected reads (#109: `getRawValues`, `getValues`, `peekLatestValue`, `getLatestValue`), Ownverter 1.1.0
-per-PR (#110), every overlay nightly (#111).
+Ownverter 1.1.0 per-PR (#110), every overlay nightly (#111).
 
 ## Run
 
