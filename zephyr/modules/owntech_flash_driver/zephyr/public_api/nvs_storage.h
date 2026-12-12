@@ -57,6 +57,7 @@ typedef enum
 	ADC_CALIBRATION  = 0x0200,
 	MEASURE_THRESHOLD = 0x0300,
 	BOARD_METADATA   = 0x0400,
+	CALIBRATION_METADATA = 0x0500, /* Beside ADC_CALIBRATION: date, origin, sensor (calibration_metadata.h) */
 }nvs_category_t;
 
 /**

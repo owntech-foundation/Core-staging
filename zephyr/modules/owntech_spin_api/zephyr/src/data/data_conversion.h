@@ -31,6 +31,8 @@
 /* adds all the CMSIS library */
 #include <arm_math.h>
 
+#include "calibration_metadata.h"
+
 /**
  *  Type definitions
  */
@@ -156,5 +158,44 @@ int8_t data_conversion_store_channel_parameters_in_nvs(uint8_t adc_num,
 int8_t data_conversion_retrieve_channel_parameters_from_nvs(uint8_t adc_num,
 															uint8_t channel_num);
 
+
+/**
+ * @brief Read the stored conversion parameters of a channel without
+ *        applying them: the checks of
+ *        data_conversion_retrieve_channel_parameters_from_nvs(), with its
+ *        return values.
+ */
+int8_t data_conversion_check_channel_parameters_in_nvs(uint8_t adc_num,
+													   uint8_t channel_num);
+
+/**
+ * @brief Store the metadata of a channel's calibration (date, origin and
+ *        sensor name) in NVS, beside its parameters.
+ *
+ * @return 0 if stored, -1 if the metadata is invalid or the write failed.
+ */
+int8_t data_conversion_store_channel_metadata_in_nvs(
+					uint8_t adc_num,
+					uint8_t channel_num,
+					const calibration_metadata_t* metadata);
+
+/**
+ * @brief Read the metadata of a channel's calibration from NVS.
+ *
+ * @return 0 if read, -1 if there is none, -2 if it cannot be read.
+ */
+int8_t data_conversion_retrieve_channel_metadata_from_nvs(
+					uint8_t adc_num,
+					uint8_t channel_num,
+					calibration_metadata_t* metadata);
+
+/**
+ * @brief Delete a channel's stored parameters and their metadata from NVS.
+ *        The parameters in use do not change before the next boot.
+ *
+ * @return 0 if deleted (or nothing was stored), -1 if a delete failed.
+ */
+int8_t data_conversion_delete_channel_parameters_from_nvs(uint8_t adc_num,
+														  uint8_t channel_num);
 
 #endif /* DATA_CONVERSION_H_ */

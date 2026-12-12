@@ -387,8 +387,9 @@ int8_t data_conversion_store_channel_parameters_in_nvs(uint8_t adc_num,
 	}
 }
 
-int8_t data_conversion_retrieve_channel_parameters_from_nvs(uint8_t adc_num,
-															uint8_t channel_num)
+static int8_t _data_conversion_read_channel_parameters(uint8_t adc_num,
+													   uint8_t channel_num,
+													   bool apply)
 {
 	uint8_t adc_index     = adc_num - 1;
 	uint8_t channel_index = channel_num - 1;
@@ -431,24 +432,27 @@ int8_t data_conversion_retrieve_channel_parameters_from_nvs(uint8_t adc_num,
 			conversion_type_t conversion_type =
 								(conversion_type_t)buffer[string_len + 3];
 
-			uint8_t parameters_count =
-					_data_conversion_get_parameters_count(conversion_type);
-
-			conversion_types[adc_index][channel_index] = conversion_type;
-
-			if (conversion_parameters[adc_index][channel_index] != nullptr)
+			if (apply)
 			{
-				k_free(conversion_parameters[adc_index][channel_index]);
-			}
-			conversion_parameters[adc_index][channel_index] =
-				(float32_t*)k_malloc(parameters_count*sizeof(float32_t));
+				uint8_t parameters_count =
+						_data_conversion_get_parameters_count(conversion_type);
 
-			for (int i = 0 ; i < parameters_count ; i++)
-			{
-				/* Not necessarily aligned: depends on the name length */
-				memcpy(&conversion_parameters[adc_index][channel_index][i],
-					   &buffer[string_len + 4 + 4*i],
-					   sizeof(float32_t));
+				conversion_types[adc_index][channel_index] = conversion_type;
+
+				if (conversion_parameters[adc_index][channel_index] != nullptr)
+				{
+					k_free(conversion_parameters[adc_index][channel_index]);
+				}
+				conversion_parameters[adc_index][channel_index] =
+					(float32_t*)k_malloc(parameters_count*sizeof(float32_t));
+
+				for (int i = 0 ; i < parameters_count ; i++)
+				{
+					/* Not necessarily aligned: depends on the name length */
+					memcpy(&conversion_parameters[adc_index][channel_index][i],
+						   &buffer[string_len + 4 + 4*i],
+						   sizeof(float32_t));
+				}
 			}
 		}
 	}
@@ -459,4 +463,76 @@ int8_t data_conversion_retrieve_channel_parameters_from_nvs(uint8_t adc_num,
 
 	k_free(buffer);
 	return ret;
+}
+
+int8_t data_conversion_retrieve_channel_parameters_from_nvs(uint8_t adc_num,
+															uint8_t channel_num)
+{
+	return _data_conversion_read_channel_parameters(adc_num, channel_num, true);
+}
+
+int8_t data_conversion_check_channel_parameters_in_nvs(uint8_t adc_num,
+													   uint8_t channel_num)
+{
+	return _data_conversion_read_channel_parameters(adc_num, channel_num, false);
+}
+
+static uint16_t _data_conversion_metadata_id(uint8_t adc_num, uint8_t channel_num)
+{
+	return CALIBRATION_METADATA | (adc_num&0x0F) << 4 | (channel_num&0x0F);
+}
+
+int8_t data_conversion_store_channel_metadata_in_nvs(
+					uint8_t adc_num,
+					uint8_t channel_num,
+					const calibration_metadata_t* metadata)
+{
+	uint8_t buffer[CALIBRATION_METADATA_SIZE];
+
+	if (calibration_metadata_encode(metadata, buffer, sizeof(buffer)) < 0)
+	{
+		return -1;
+	}
+
+	int8_t ns = nvs_storage_store_data(
+					_data_conversion_metadata_id(adc_num, channel_num),
+					buffer, sizeof(buffer));
+
+	return (ns < 0) ? -1 : 0;
+}
+
+int8_t data_conversion_retrieve_channel_metadata_from_nvs(
+					uint8_t adc_num,
+					uint8_t channel_num,
+					calibration_metadata_t* metadata)
+{
+	/* One byte more than an entry, so a longer entry is seen as one */
+	uint8_t buffer[CALIBRATION_METADATA_SIZE + 1];
+
+	int read_size = nvs_storage_retrieve_data(
+						_data_conversion_metadata_id(adc_num, channel_num),
+						buffer, sizeof(buffer));
+
+	if (read_size > 0)
+	{
+		return (calibration_metadata_decode(buffer, read_size, metadata) == 0)
+			   ? 0 : -2;
+	}
+
+	/* -1: the entry is longer than any metadata entry */
+	return (read_size == -1) ? -2 : -1;
+}
+
+int8_t data_conversion_delete_channel_parameters_from_nvs(uint8_t adc_num,
+														  uint8_t channel_num)
+{
+	uint16_t channel_ID =
+				ADC_CALIBRATION | (adc_num&0x0F) << 4 | (channel_num&0x0F);
+
+	/* nvs_delete returns 0 for an entry that is not there */
+	int8_t a = nvs_storage_delete_data(channel_ID);
+	int8_t b = nvs_storage_delete_data(
+					_data_conversion_metadata_id(adc_num, channel_num));
+
+	return (a == 0 && b == 0) ? 0 : -1;
 }

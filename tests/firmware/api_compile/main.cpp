@@ -247,6 +247,12 @@ static void shield_calls()
 	g_sink = shield.sensors.retrieveStoredConversionType(V1_LOW);
 	g_sink = shield.sensors.storeParametersInMemory(V1_LOW);
 	g_sink = shield.sensors.retrieveParametersFromMemory(V1_LOW);
+	g_sink = shield.sensors.storeParametersInMemory(V1_LOW, CALIBRATION_ORIGIN_USER, 1765400000u);
+	g_sink = shield.sensors.forgetParametersInMemory(V1_LOW);
+	g_sink = shield.sensors.getCalibrationStatus(V1_LOW);
+	g_sink = shield.sensors.getCalibrationOrigin(V1_LOW);
+	g_sink = shield.sensors.getCalibrationDate(V1_LOW);
+	g_fsink = shield.sensors.getDefaultParameterValue(V1_LOW, gain);
 #ifdef CONFIG_SHIELD_TWIST
 	shield.sensors.enableDefaultTwistSensors();
 	shield.sensors.setTwistSensorsUserCalibrationFactors();
