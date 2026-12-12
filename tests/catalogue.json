@@ -3444,6 +3444,214 @@
    "target_tier": "per-PR"
   },
   {
+   "tab": "shield",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built with Twist 1.4.2); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-SHD-11",
+   "title": "Getters after initBuck(ALL): frequency, minimum frequency, period, duty limits",
+   "criterion": "getFrequency = default-frequency; getFrequencyMin = min-frequency; per leg getPeriod = PERxR = fHRTIM x 32 / 2^CKPSC / f (/2 in UpDwn, RM0440); duty limits 0.1..0.9 (setDutyCycle docs), raw = limit x period",
+   "covers": [
+    "shield.power.getFrequency",
+    "shield.power.getFrequencyMin",
+    "shield.power.getPeriod",
+    "shield.power.getDutyCycleMax",
+    "shield.power.getDutyCycleMaxRaw",
+    "shield.power.getDutyCycleMin",
+    "shield.power.getDutyCycleMinRaw"
+   ],
+   "depth": "effect",
+   "tier": "per-PR",
+   "target_tier": "per-PR"
+  },
+  {
+   "tab": "shield",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built with Twist 1.4.2); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-SHD-12",
+   "title": "setDutyCycle / setDutyCycleRaw: compare register and duty on the pins",
+   "criterion": "per leg CMP1xR = 0.3 x period; on the direct probes output 1 duty 0.3 and output 2 duty 0.7, each minus the overlay dead time, ±0.01; setDutyCycleRaw(0.25 x period) writes CMP1",
+   "covers": [
+    "shield.power.setDutyCycle",
+    "shield.power.setDutyCycleRaw"
+   ],
+   "depth": "signal",
+   "tier": "per-PR",
+   "target_tier": "per-PR"
+  },
+  {
+   "tab": "shield",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built with Twist 1.4.2); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-SHD-13",
+   "title": "Duty limits: set, read back, clamp",
+   "criterion": "setDutyCycleMax(0.8) / Min(0.2) / MaxRaw(0.7 x period) / MinRaw(0.4 x period) read back as float and raw; a duty beyond the limit writes the limit to CMP1",
+   "covers": [
+    "shield.power.setDutyCycleMax",
+    "shield.power.setDutyCycleMin",
+    "shield.power.setDutyCycleMaxRaw",
+    "shield.power.setDutyCycleMinRaw"
+   ],
+   "depth": "effect",
+   "tier": "per-PR",
+   "target_tier": "per-PR"
+  },
+  {
+   "tab": "shield",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built with Twist 1.4.2); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-SHD-14",
+   "title": "setTriggerValue writes the leg's ADC trigger compare",
+   "criterion": "per leg CMP3xR = 0.25 x period",
+   "covers": [
+    "shield.power.setTriggerValue"
+   ],
+   "depth": "effect",
+   "tier": "per-PR",
+   "target_tier": "per-PR"
+  },
+  {
+   "tab": "shield",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built with Twist 1.4.2); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-SHD-15",
+   "title": "setAdcDecim sets the leg's ADC trigger post-scaler",
+   "criterion": "setAdcDecim(LEG1, 4): ADC1R.AD1TAC3 1 and ADCPS1.AD1PSC 3 (RM0440)",
+   "covers": [
+    "shield.power.setAdcDecim"
+   ],
+   "depth": "effect",
+   "tier": "per-PR",
+   "target_tier": "per-PR"
+  },
+  {
+   "tab": "shield",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built with Twist 1.4.2); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-SHD-16",
+   "title": "setPhaseShift resets the leg's timer on the master compare",
+   "criterion": "setPhaseShift(LEG2, 180): RSTCR MSTCMP2 1, MSTPER 0; MCMP2R = MPER / 2 (RM0440)",
+   "covers": [
+    "shield.power.setPhaseShift"
+   ],
+   "depth": "effect",
+   "tier": "per-PR",
+   "target_tier": "per-PR"
+  },
+  {
+   "tab": "shield",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built with Twist 1.4.2); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-SHD-17",
+   "title": "setFrequency: getter, period, duty kept, pins",
+   "criterion": "setFrequency(100 kHz): getFrequency 100000; PERxR = getPeriod per RM0440; CMP1 = 0.3 x new period; 100 kHz ±0.5 % on the direct probes",
+   "covers": [
+    "shield.power.setFrequency"
+   ],
+   "depth": "signal",
+   "tier": "per-PR",
+   "target_tier": "per-PR"
+  },
+  {
+   "tab": "shield",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built with Twist 1.4.2); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-SHD-18",
+   "title": "Capacitor switch: connect / disconnect on the declared pin",
+   "criterion": "per leg: connectCapacitor drives capa-pin-num low, disconnectCapacitor high",
+   "covers": [
+    "shield.power.connectCapacitor",
+    "shield.power.disconnectCapacitor"
+   ],
+   "depth": "effect",
+   "tier": "per-PR",
+   "target_tier": "per-PR"
+  },
+  {
+   "tab": "shield",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built with Twist 1.4.2); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-SHD-19",
+   "title": "Driver switch: connect / disconnect on the declared pin",
+   "criterion": "per leg: connectDriver drives driver-pin-num high (driver ON), disconnectDriver low (driver OFF, Power.h)",
+   "covers": [
+    "shield.power.connectDriver",
+    "shield.power.disconnectDriver"
+   ],
+   "depth": "effect",
+   "tier": "per-PR",
+   "target_tier": "per-PR",
+   "known_failure": {
+    "issue": "#118",
+    "url": "https://github.com/owntech-foundation/Core-staging/issues/118",
+    "criteria": [
+     "L0-SHD-19"
+    ],
+    "note": "disconnectDriver() calls setPin: the driver pin stays high (measured, 2026-12-08)"
+   }
+  },
+  {
+   "tab": "shield",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built with Twist 1.4.2); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-SHD-20",
+   "title": "initBoost / initMode / initBuck set the leg's switch convention",
+   "criterion": "duty 0.3 on LEG1: PA9 (TA2) 0.7 - dead time after initBuck and initMode(PWMx1), 0.3 - dead time after initBoost and initMode(PWMx2), ±0.01",
+   "covers": [
+    "shield.power.initBoost",
+    "shield.power.initMode"
+   ],
+   "depth": "signal",
+   "tier": "per-PR",
+   "target_tier": "per-PR"
+  },
+  {
+   "tab": "shield",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built with Twist 1.4.2); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-SHD-21",
+   "title": "setDeadTime writes the dead-time register",
+   "criterion": "setDeadTime(LEG1, 200, 300): DTAR rising / falling = ns / (tHRTIM / 8 x 2^DTPRSC) (RM0440); the probes check dead time nightly (L0-PWM-20)",
+   "covers": [
+    "shield.power.setDeadTime"
+   ],
+   "depth": "effect",
+   "tier": "per-PR",
+   "target_tier": "per-PR"
+  },
+  {
    "id": "L0-ALC-00",
    "tab": "safety",
    "level": "L0",

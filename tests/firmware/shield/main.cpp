@@ -25,7 +25,9 @@
  *  - SET_NTC (10, arg0 = sensor, arg1..arg4 = r0, b, rdiv, t0 float bits): setConversionParametersNtcThermistor;
  *  - DEFAULT_SENSORS (11, arg0 = 0 enableDefaultSensors, 1 enableDefaultTwistSensors);
  *  - DATA_START (12): spin.data.start(), its return code into ret0;
- *  - NAME (13, arg0 = sensor_t value): the sensor's name into name[], nothing called.
+ *  - NAME (13, arg0 = sensor_t value): the sensor's name into name[], nothing called;
+ *  - POWER_CALL (14, arg0 = call, arg1 = leg index, arg2..arg4 = arguments, float bits for a float): one
+ *    shield.power call (enum power_call_t below); a getter's result into ret0 (float bits for a float).
  * The firmware judges nothing: the host reads the pins, the HRTIM registers and the scope, and computes every
  * expected value from the compiled devicetree.
  * Only on a bare Spin such as the SPOC CUT: it starts the legs' PWM outputs and drives the driver pins.
@@ -58,6 +60,15 @@ enum step_t : uint32_t {
 	STEP_DEFAULT_SENSORS = 11,
 	STEP_DATA_START = 12,
 	STEP_NAME = 13,
+	STEP_POWER_CALL = 14,
+};
+
+enum power_call_t : uint32_t {
+	PC_SET_DUTY = 1, PC_SET_DUTY_RAW, PC_CONNECT_CAPACITOR, PC_DISCONNECT_CAPACITOR, PC_CONNECT_DRIVER,
+	PC_DISCONNECT_DRIVER, PC_SET_TRIGGER, PC_SET_PHASE, PC_SET_FREQUENCY, PC_GET_FREQUENCY, PC_GET_FREQUENCY_MIN,
+	PC_SET_DUTY_MIN, PC_SET_DUTY_MIN_RAW, PC_SET_DUTY_MAX_RAW, PC_SET_DUTY_MAX, PC_GET_DUTY_MAX, PC_GET_DUTY_MAX_RAW,
+	PC_GET_DUTY_MIN, PC_GET_DUTY_MIN_RAW, PC_GET_PERIOD, PC_SET_ADC_DECIM, PC_INIT_BOOST, PC_INIT_MODE, PC_INIT_BUCK,
+	PC_SET_DEAD_TIME,
 };
 
 /* Sensor names in sensor_t order (Sensors.h builds the enum with the same devicetree walk). */
@@ -111,6 +122,48 @@ static void write_name(uint32_t index)
 		uint32_t w;
 		memcpy(&w, &name[4U * i], sizeof(w));
 		g_shd_report.name[i] = w;
+	}
+}
+
+static void power_call(uint32_t call)
+{
+	leg_t leg = static_cast<leg_t>(g_shd_report.arg[1]);
+	uint32_t a = g_shd_report.arg[2];
+	volatile uint32_t *ret = &g_shd_report.ret[0];
+	switch (call) {
+	case PC_SET_DUTY: shield.power.setDutyCycle(leg, arg_f32(2)); break;
+	case PC_SET_DUTY_RAW: shield.power.setDutyCycleRaw(leg, static_cast<uint16_t>(a)); break;
+#ifdef CONFIG_SHIELD_TWIST
+	case PC_CONNECT_CAPACITOR: shield.power.connectCapacitor(leg); break;
+	case PC_DISCONNECT_CAPACITOR: shield.power.disconnectCapacitor(leg); break;
+#endif
+	case PC_CONNECT_DRIVER: shield.power.connectDriver(leg); break;
+	case PC_DISCONNECT_DRIVER: shield.power.disconnectDriver(leg); break;
+	case PC_SET_TRIGGER: shield.power.setTriggerValue(leg, arg_f32(2)); break;
+	case PC_SET_PHASE: shield.power.setPhaseShift(leg, static_cast<int16_t>(static_cast<int32_t>(a))); break;
+	case PC_SET_FREQUENCY: shield.power.setFrequency(a); break;
+	case PC_GET_FREQUENCY: *ret = shield.power.getFrequency(); break;
+	case PC_GET_FREQUENCY_MIN: *ret = shield.power.getFrequencyMin(); break;
+	case PC_SET_DUTY_MIN: shield.power.setDutyCycleMin(leg, arg_f32(2)); break;
+	case PC_SET_DUTY_MIN_RAW: shield.power.setDutyCycleMinRaw(leg, static_cast<uint16_t>(a)); break;
+	case PC_SET_DUTY_MAX_RAW: shield.power.setDutyCycleMaxRaw(leg, static_cast<uint16_t>(a)); break;
+	case PC_SET_DUTY_MAX: shield.power.setDutyCycleMax(leg, arg_f32(2)); break;
+	case PC_GET_DUTY_MAX: *ret = float_bits(shield.power.getDutyCycleMax(leg)); break;
+	case PC_GET_DUTY_MAX_RAW: *ret = shield.power.getDutyCycleMaxRaw(leg); break;
+	case PC_GET_DUTY_MIN: *ret = float_bits(shield.power.getDutyCycleMin(leg)); break;
+	case PC_GET_DUTY_MIN_RAW: *ret = shield.power.getDutyCycleMinRaw(leg); break;
+	case PC_GET_PERIOD: *ret = shield.power.getPeriod(leg); break;
+	case PC_SET_ADC_DECIM: shield.power.setAdcDecim(leg, static_cast<uint16_t>(a)); break;
+	case PC_INIT_BOOST: shield.power.initBoost(leg); break;
+	case PC_INIT_MODE:
+		shield.power.initMode(leg, static_cast<hrtim_switch_convention_t>(a),
+				      static_cast<hrtim_pwm_mode_t>(g_shd_report.arg[3]));
+		break;
+	case PC_INIT_BUCK: shield.power.initBuck(leg); break;
+	case PC_SET_DEAD_TIME:
+		shield.power.setDeadTime(leg, static_cast<uint16_t>(a), static_cast<uint16_t>(g_shd_report.arg[3]));
+		break;
+	default: break;
 	}
 }
 
@@ -196,6 +249,9 @@ static void run_step(uint32_t step)
 		break;
 	case STEP_DATA_START:
 		g_shd_report.ret[0] = static_cast<uint32_t>(static_cast<int32_t>(spin.data.start()));
+		break;
+	case STEP_POWER_CALL:
+		power_call(g_shd_report.arg[0]);
 		break;
 	case STEP_NAME:
 		write_name(g_shd_report.arg[0]);

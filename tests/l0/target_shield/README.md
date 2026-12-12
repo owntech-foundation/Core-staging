@@ -52,7 +52,21 @@ module runs (#110).
 | L0-SHD-10.01… | `setConversionParametersLinear(0.25, 3.5)` / `setConversionParametersNtcThermistor(4700, 3435, 4700, 300)`, every sensor | read back by `retrieveStoredParameterValue`; used by `convertRawValue` (same formulas) | `setConversionParametersLinear`, `setConversionParametersNtcThermistor` |
 | L0-SHD-07 | `shield.ngnd` | INFO: Twist 1.4.2 declares no NGND switch (1.2.0 and 1.3.0 do: nightly, #111) | |
 | L0-SHD-09.a/.b | new boot; `enableDefaultTwistSensors()` (.a) or `enableDefaultSensors()` (.b), then `spin.data.start()` | each ADC's regular sequence (`SQR1`/`SQR2`) holds the channels of the sensors with that `default-adc`, in `default-order`; each channel is its `spin-pin`'s ADC channel in the datasheet | `enableDefaultTwistSensors`, `enableDefaultSensors` |
+| L0-SHD-11 | new boot; `initBuck(ALL)`, then the getters | `getFrequency` = `default-frequency`, `getFrequencyMin` = `min-frequency`; `getPeriod` = `PERxR` = fHRTIM × 32 / 2^CKPSC / f (÷ 2 in UpDwn); duty limits 0.1..0.9 (docs), raw = limit × period | the 7 getters |
+| L0-SHD-12 | `setDutyCycle(leg, 0.3)`, `setDutyCycleRaw` | `CMP1xR` = 0.3 × period; on the probes, output 1 duty 0.3 and output 2 duty 0.7, each minus the overlay dead time | `setDutyCycle`, `setDutyCycleRaw` |
+| L0-SHD-13 | `setDutyCycleMax/Min/MaxRaw/MinRaw` on LEG1 | read back as float and raw; a duty beyond a limit writes the limit | the 4 limit setters |
+| L0-SHD-14 | `setTriggerValue(leg, 0.25)` | `CMP3xR` = 0.25 × period | `setTriggerValue` |
+| L0-SHD-15 | `setAdcDecim(LEG1, 4)` | `ADC1R.AD1TAC3` 1, `ADCPS1.AD1PSC` 3 | `setAdcDecim` |
+| L0-SHD-16 | `setPhaseShift(LEG2, 180)` | timer C reset on `MSTCMP2`, `MCMP2R` = `MPER` / 2 | `setPhaseShift` |
+| L0-SHD-17 | `setFrequency(100 kHz)` | getter, period, duty kept, 100 kHz on the probes | `setFrequency` |
+| L0-SHD-18 | `connectCapacitor` / `disconnectCapacitor` | capacitor pin low / high | both |
+| L0-SHD-19 | `connectDriver` / `disconnectDriver` | driver pin high / low ("OFF", `Power.h`). **Known failure #118**: `disconnectDriver()` leaves the pin high | both |
+| L0-SHD-20 | `initBoost`, `initMode(PWMx1/PWMx2)`, `initBuck` with duty 0.3 | PA9 (TA2) duty 0.7 or 0.3, minus the dead time, by convention | `initBoost`, `initMode` |
+| L0-SHD-21 | `setDeadTime(LEG1, 200, 300)` | `DTAR` in ticks of tHRTIM / 8 × 2^DTPRSC (the probes check dead time nightly, L0-PWM-20) | `setDeadTime` |
 | L0-SHD-08 | | INFO: module duration | |
+
+`shield.power.setSlopeCompensation` stays a gap: it acts only in current mode (nightly, with the PWM current-mode
+checks).
 
 Expected values come from the compiled devicetree of the build (`.pio/build/SHD/zephyr/zephyr.dts`, read with Zephyr's
 `dtlib`), from the Spin pinout (the table of L0-PAD and L0-IOM), and from the STM32G474 datasheet (pin → HRTIM output,
@@ -66,9 +80,8 @@ the parameters in use.
 
 ## Next tickets
 
-`shield.power` in full (#107), injected reads (#109: `getRawValues`, `getValues`, `peekLatestValue`, `getLatestValue`), Ownverter 1.1.0
-per-PR (#110), every overlay nightly (#111). The research inventory of #99 found that `disconnectDriver()` sets the
-driver pin instead of clearing it: #107 will check it.
+Injected reads (#109: `getRawValues`, `getValues`, `peekLatestValue`, `getLatestValue`), Ownverter 1.1.0
+per-PR (#110), every overlay nightly (#111).
 
 ## Run
 
