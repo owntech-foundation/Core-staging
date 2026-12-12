@@ -371,7 +371,8 @@ class SafetyAPI{
     /**
      * @brief Development mode only: the comparator and ADC-watchdog trips are
      *        not armed when the PWM starts. CPU supervision stays on. Call it
-     *        before the first PWM output is enabled.
+     *        before task.startCritical(), which arms the Safety API, and
+     *        before the first PWM output is enabled (ADR 0017).
      * @return 0; -1 too late (armed trips stay locked until the next reset).
      */
     int8_t disarm() { return (int8_t)safety_disarm(); }

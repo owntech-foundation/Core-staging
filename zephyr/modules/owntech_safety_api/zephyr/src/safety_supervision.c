@@ -252,7 +252,11 @@ void safety_supervision_feed(void)
 {
 	uint32_t now = DWT->CYCCNT;
 
-	if (critical_feeder && kernel_stamp != 0U) {
+	/* The kernel-liveness and interrupt-rate checks are part of CPU
+	 * supervision: they act once it is armed, at the first PWM output enable
+	 * (ADR 0017). Before that, a program with a critical task and no PWM
+	 * output (data acquisition only) may block its threads. */
+	if (armed && critical_feeder && kernel_stamp != 0U) {
 		if (now - kernel_stamp > kernel_timeout_cyc) {
 			/* The work queue did not run: record why, stop the outputs, let the watchdog reset. */
 			if (latched == SAFETY_FAULT_NONE) {
@@ -265,7 +269,7 @@ void safety_supervision_feed(void)
 		}
 	}
 
-	if (critical_feeder && period_cycles != 0U && last_period_cyc != 0U) {
+	if (armed && critical_feeder && period_cycles != 0U && last_period_cyc != 0U) {
 		if (now - last_period_cyc < period_cycles / 2U) {
 			if (++fast_periods >= 3U && latched == SAFETY_FAULT_NONE) {
 				safety_supervision_latch(SAFETY_FAULT_SELFTEST, SAFETY_SELFTEST_IRQ_RATE);
@@ -313,12 +317,24 @@ static void iwdg_timing_for_period(uint32_t period_us)
 	iwdg_rlr = IWDG_RELOAD_MAX;
 }
 
-static void iwdg_apply(void)
+/* Writes the prescaler and reload. The watchdog takes them a few LSI cycles
+ * later (IWDG_SR, RM0440 §33): about 0.75 ms measured from the start (L0-TOV-07.a,
+ * 2026-12-12). wait: in a thread, wait for any earlier update and for this one.
+ * Without it (at arming, possibly in the critical task), the watchdog runs on
+ * its reset values meanwhile (prescaler 4, reload 4095: about 0.5 s), which
+ * only delays a reset, and IWDG_SR is idle because the watchdog just started. */
+static void iwdg_apply(bool wait)
 {
+	if (wait) {
+		while (IWDG->SR != 0U) {
+		}
+	}
 	IWDG->KR = IWDG_KEY_UNLOCK;
 	IWDG->PR = iwdg_pr;
 	IWDG->RLR = iwdg_rlr;
-	while (IWDG->SR != 0U) {
+	if (wait) {
+		while (IWDG->SR != 0U) {
+		}
 	}
 	IWDG->KR = IWDG_KEY_FEED;
 }
@@ -336,7 +352,7 @@ void safety_supervision_feeder_attach(uint32_t period_us)
 	fast_periods = 0U;
 	iwdg_timing_for_period(period_us);
 	if (armed) {
-		iwdg_apply();
+		iwdg_apply(true);
 	}
 	critical_feeder = true;
 	/* The control task feeds from now on: the kernel timer would only add a
@@ -548,7 +564,7 @@ static void arm(void)
 
 	/* Independent watchdog: once started, only a reset stops it. */
 	IWDG->KR = IWDG_KEY_START;
-	iwdg_apply();
+	iwdg_apply(false);   /* no wait: arming may run in the critical task */
 
 	/* Until a control task attaches, a kernel timer feeds the watchdog. */
 	if (!critical_feeder) {
@@ -557,31 +573,97 @@ static void arm(void)
 	armed = true;
 }
 
+/* An output enable came from an interrupt before the Safety API was armed:
+ * refused there (no print, no NVS read in an interrupt), reported by the next
+ * call from a thread. */
+static volatile bool refused_in_isr;
+static bool refused_in_isr_reported;
+
+static void report_refused_in_isr(void)
+{
+	if (refused_in_isr && !refused_in_isr_reported) {
+		refused_in_isr_reported = true;
+		printk("safety: PWM refused: an output was enabled from an interrupt (the critical task?) before "
+		       "the Safety API was armed. Start the critical task with task.startCritical() before the "
+		       "first PWM output, or enable the first output from a thread (ADR 0017).\n");
+	}
+}
+
+/* Prints a latched fault once. @return true when a fault is latched. */
+static bool refused_by_latch(void)
+{
+	if (latched == SAFETY_FAULT_NONE) {
+		return false;
+	}
+	if (!latched_reported) {
+		char text[128];
+		latched_reported = true;
+		safety_supervision_describe(text, sizeof(text));
+		printk("safety: PWM refused, fault latched: %s. Clear it with "
+		       "safety.clearFault() once the cause is gone, or a power cycle.\n", text);
+	}
+	return true;
+}
+
+/* Arms the hardware trips, in thread context (they read NVS, print and wait):
+ * 0 armed or disarmed, -1 refused. */
+static int arm_trips_from_thread(void)
+{
+	report_refused_in_isr();
+	if (refused_by_latch()) {
+		return -1;
+	}
+	if (disarmed) {
+		return 0;   /* development mode: safety_disarm() was called */
+	}
+	if (!safety_trips_armed() && safety_trips_arm() != 0) {
+		return -1;   /* safety_trips_arm() printed why */
+	}
+	return 0;
+}
+
+int safety_supervision_arm_before_critical_task(void)
+{
+	return arm_trips_from_thread();
+}
+
 /**
  * Called by the HRTIM driver before it enables any output (strong override of
- * its weak default). Arms CPU supervision the first time, and refuses while a
- * fault is latched.
+ * its weak default). Refuses while a fault is latched. Arming has two parts
+ * (ADR 0017):
+ * - the hardware trips, armed by task.startCritical(), or here from a thread
+ *   (an application with no critical task); they read NVS and print, so an
+ *   enable from an interrupt before they are armed is refused;
+ * - CPU supervision (watchdog, system fault, kernel liveness), armed here, at
+ *   the first output enable: only register writes when the critical task
+ *   feeds the watchdog, so also from the critical task (a zero-latency
+ *   interrupt). From another interrupt with no critical task, refused: the
+ *   watchdog would need a kernel timer.
  */
 bool hrtim_safety_output_enable_allowed(void)
 {
-	if (latched != SAFETY_FAULT_NONE) {
-		if (!latched_reported) {
-			char text[128];
-			latched_reported = true;
-			safety_supervision_describe(text, sizeof(text));
-			printk("safety: PWM refused, fault latched: %s. Clear it with "
-			       "safety.clearFault() once the cause is gone, or a power cycle.\n", text);
+	if (!k_is_in_isr()) {
+		if (arm_trips_from_thread() != 0) {
+			return false;
 		}
+		if (!armed) {
+			arm();
+		}
+		return true;
+	}
+	if (latched != SAFETY_FAULT_NONE) {
+		return false;
+	}
+	if (!disarmed && !safety_trips_armed()) {
+		refused_in_isr = true;
 		return false;
 	}
 	if (!armed) {
-		arm();
-	}
-	if (disarmed) {
-		return true;   /* development mode: safety_disarm() was called (CPU supervision stays armed) */
-	}
-	if (!safety_trips_armed() && safety_trips_arm() != 0) {
-		return false;   /* safety_trips_arm() printed why */
+		if (!critical_feeder) {
+			refused_in_isr = true;
+			return false;
+		}
+		arm();   /* registers only: critical_feeder skips the kernel timer */
 	}
 	return true;
 }

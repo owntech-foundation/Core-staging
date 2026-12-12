@@ -359,6 +359,21 @@ void scheduling_start_uninterruptible_synchronous_task(
 		spin.data.start();
 	}
 
+#ifdef CONFIG_OWNTECH_SAFETY_SUPERVISION
+	/**
+	 * Arm the Safety API here, in the calling thread, before the task's
+	 * interrupt runs: most applications enable their first PWM output in
+	 * the critical task, and arming prints and reads NVS (ADR 0017). If it
+	 * fails, the task still starts and every output enable is refused.
+	 */
+	(void)safety_supervision_arm_before_critical_task();
+	if ( (spin.data.startedUnattended() == true) && (do_data_dispatch == false) )
+	{
+		/* Arming started acquisition for its ADC watchdogs: the task dispatches it (see above). */
+		do_data_dispatch = true;
+	}
+#endif
+
 	if (interrupt_source == source_tim6)
 	{
 		if (device_is_ready(timer6) == false)

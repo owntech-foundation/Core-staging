@@ -58,3 +58,14 @@ python3 tests/common/make_record.py --out DIR --levels L0,L1 LOG [LOG ...]
 Reads every `@@` line from the logs and, when the branch has one, the findings register of `docs/testing/test-procedure.md`, and writes `DIR/record.md`: front-matter (commits, toolchain, counts, verdict), setup table, verdict chart, test-case table, results table (`BLOCKED` first, then `FAIL`), raw-data list and, on failure, the follow-up reminder. A `FAIL` on a criterion listed in an open finding is marked *known* with its issue, any other `FAIL` **new**; an open finding whose criteria all pass is listed under `findings_to_close`. Exit code 1 if any criterion is `FAIL` (known or new) or none was reported. Standard library only.
 
 Application branches may set `SINGLE_PHASE_INVERTER_DIR` to the library checkout under test; the record then stamps its commit.
+
+## CUT backup registers
+
+The CUT's backup registers survive a reset and a reflash. They are shared as follows (ADR 0009, note of 2026-12-12):
+
+| Registers | Owner | Use |
+|---|---|---|
+| `TAMP->BKP0R` to `BKP9R` | the Safety API | the latched fault record. No test firmware writes to them directly: use `safety.clearFault()` |
+| `TAMP->BKP10R` to `BKP31R` | the test firmwares | state kept across their own resets (for example `tests/firmware/safety_api/`: boot count, results, pending case) |
+
+A fault latched by one module stays in `BKP0R` to `BKP9R` for the modules after it. `bench_restore.sh` does not clear it yet: Core-staging#157 adds that. Until then, clear it over SWD, or call `safety.clearFault()` from the next firmware.
