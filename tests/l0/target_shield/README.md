@@ -36,8 +36,30 @@ assumed that a Twist-config firmware is safe on the bare CUT. Checked for Twist 
 - **No power stage.** The driver and capacitor pins drive optocouplers and relays on a Twist board. On the bare CUT
   they drive nothing.
 
-So the assumption holds for Twist 1.4.2, with the MUX off. The Ownverter config must be checked the same way before its
-module runs (#110).
+So the assumption holds for Twist 1.4.2, with the MUX off.
+
+**Ownverter 1.1.0 (#110), checked the same way.**
+
+- It drives three legs: PWM pins 12, 14, 2, 4, 10, 11 (PA8, PA9, PB12, PB13, PC8, PC9) and driver pins 19, 22, 56
+  (PC12, PC13, PB7). It declares no capacitor pin.
+- `enableDefaultOwnverterSensors()` also drives the temperature mux pins 15 and 21 (PA10, PB9).
+- The overlay's CAN transceiver standby pin (PB4) stays untouched: the test build has no `CONFIG_CAN`.
+- L0-SHD-02 reads every pin above, except PB4, at boot.
+- The only joins on the SPOC are again MUX routes over the loopback wires: PC12–PC13, PB6–PB7, PB4–PC6. The test turns
+  the MUX off before each flash.
+
+So the assumption also holds for Ownverter 1.1.0, with the MUX off.
+
+## Overlays
+
+Per-PR, the module runs once per overlay, in one campaign (`ENVS` in `run.py`):
+
+| Env | Overlay | IDs |
+|---|---|---|
+| `SHD` | Twist 1.4.2 | `L0-SHD-nn[.x]` |
+| `SHD_OWN` | Ownverter 1.1.0 | `L0-SHD-nn.own[-x]` |
+
+`SHD_ENVS=SHD` (comma-separated) restricts a manual run to some envs.
 
 ## Criteria
 
@@ -64,6 +86,7 @@ module runs (#110).
 | L0-SHD-20 | `initBoost`, `initMode(PWMx1/PWMx2)`, `initBuck` with duty 0.3 | PA9 (TA2) duty 0.7 or 0.3, minus the dead time, by convention | `initBoost`, `initMode` |
 | L0-SHD-21 | `setDeadTime(LEG1, 200, 300)` | `DTAR` in ticks of tHRTIM / 8 × 2^DTPRSC (the probes check dead time nightly, L0-PWM-20) | `setDeadTime` |
 | L0-SHD-22.01… | new boot per group; one sensor per ADC, ADC triggers decimated by 10; CUT DAC1 (PA4) injected on the sensor's pin at codes 1024 and 3072 | `getRawValues` mean = the code ±(30 mV + 3 %); `getValues`, `peekLatestValue`, `getLatestValue` within that band converted with the overlay's parameters; `dataValid` `DATA_IS_OK` | the 4 read paths, `triggerTwistTempMeas` |
+| L0-SHD-23 | Ownverter: `enableDefaultOwnverterSensors()`, then `setOwnverterTempMeas(TEMP_1/2/3)` | `mux-spin-pin-1/2` at (1, 0), (0, 1), (1, 1) (`Sensors.h`); INFO on other overlays | `setOwnverterTempMeas` |
 | L0-SHD-08 | | INFO: module duration | |
 
 `shield.power.setSlopeCompensation` stays a gap: it acts only in current mode (nightly, with the PWM current-mode
@@ -114,7 +137,7 @@ Two bench limits, measured on 2026-12-08:
 
 ## Next tickets
 
-Ownverter 1.1.0 per-PR (#110), every overlay nightly (#111).
+Every Twist and Ownverter overlay nightly (#111).
 
 ## Run
 

@@ -3272,7 +3272,7 @@
   {
    "tab": "shield",
    "level": "L0",
-   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built with Twist 1.4.2); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built once per overlay: env SHD Twist 1.4.2, env SHD_OWN Ownverter 1.1.0 (IDs .own...)); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
    "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
    "status": "implemented",
    "harness": "tests/run_all.sh --l0 --target",
@@ -3284,7 +3284,7 @@
   {
    "tab": "shield",
    "level": "L0",
-   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built with Twist 1.4.2); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built once per overlay: env SHD Twist 1.4.2, env SHD_OWN Ownverter 1.1.0 (IDs .own...)); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
    "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
    "status": "implemented",
    "harness": "tests/run_all.sh --l0 --target",
@@ -3298,7 +3298,7 @@
   {
    "tab": "shield",
    "level": "L0",
-   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built with Twist 1.4.2); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built once per overlay: env SHD Twist 1.4.2, env SHD_OWN Ownverter 1.1.0 (IDs .own...)); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
    "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
    "status": "implemented",
    "harness": "tests/run_all.sh --l0 --target",
@@ -3312,7 +3312,7 @@
   {
    "tab": "shield",
    "level": "L0",
-   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built with Twist 1.4.2); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built once per overlay: env SHD Twist 1.4.2, env SHD_OWN Ownverter 1.1.0 (IDs .own...)); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
    "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
    "status": "implemented",
    "harness": "tests/run_all.sh --l0 --target",
@@ -3329,7 +3329,7 @@
   {
    "tab": "shield",
    "level": "L0",
-   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built with Twist 1.4.2); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built once per overlay: env SHD Twist 1.4.2, env SHD_OWN Ownverter 1.1.0 (IDs .own...)); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
    "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
    "status": "implemented",
    "harness": "tests/run_all.sh --l0 --target",
@@ -3346,7 +3346,7 @@
   {
    "tab": "shield",
    "level": "L0",
-   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built with Twist 1.4.2); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built once per overlay: env SHD Twist 1.4.2, env SHD_OWN Ownverter 1.1.0 (IDs .own...)); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
    "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
    "status": "implemented",
    "harness": "tests/run_all.sh --l0 --target",
@@ -3363,7 +3363,7 @@
   {
    "tab": "shield",
    "level": "L0",
-   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built with Twist 1.4.2); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built once per overlay: env SHD Twist 1.4.2, env SHD_OWN Ownverter 1.1.0 (IDs .own...)); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
    "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
    "status": "implemented",
    "harness": "tests/run_all.sh --l0 --target",
@@ -3383,7 +3383,7 @@
   {
    "tab": "shield",
    "level": "L0",
-   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built with Twist 1.4.2); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built once per overlay: env SHD Twist 1.4.2, env SHD_OWN Ownverter 1.1.0 (IDs .own...)); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
    "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
    "status": "implemented",
    "harness": "tests/run_all.sh --l0 --target",
@@ -3397,7 +3397,7 @@
   {
    "tab": "shield",
    "level": "L0",
-   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built with Twist 1.4.2); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built once per overlay: env SHD Twist 1.4.2, env SHD_OWN Ownverter 1.1.0 (IDs .own...)); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
    "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
    "status": "implemented",
    "harness": "tests/run_all.sh --l0 --target",
@@ -3410,16 +3410,17 @@
   {
    "tab": "shield",
    "level": "L0",
-   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built with Twist 1.4.2); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built once per overlay: env SHD Twist 1.4.2, env SHD_OWN Ownverter 1.1.0 (IDs .own...)); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
    "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
    "status": "implemented",
    "harness": "tests/run_all.sh --l0 --target",
    "id": "L0-SHD-09",
    "title": "enableDefault*Sensors() then spin.data.start(): each ADC converts the overlay's default sensors, in order",
-   "criterion": "one boot each (.a enableDefaultTwistSensors, .b enableDefaultSensors): start() returns 0; each ADC's regular sequence (SQR1/SQR2) = the channels of the sensors with that default-adc, in default-order; each channel is its spin-pin's ADC channel in DS12288",
+   "criterion": "one boot each (.a enableDefaultTwistSensors or enableDefaultOwnverterSensors, .b enableDefaultSensors): start() returns 0; each ADC's regular sequence (SQR1/SQR2) = the channels of the sensors with that default-adc, in default-order; each channel is its spin-pin's ADC channel in DS12288",
    "covers": [
     "shield.sensors.enableDefaultTwistSensors",
-    "shield.sensors.enableDefaultSensors"
+    "shield.sensors.enableDefaultSensors",
+    "shield.sensors.enableDefaultOwnverterSensors"
    ],
    "depth": "effect",
    "tier": "per-PR",
@@ -3428,7 +3429,7 @@
   {
    "tab": "shield",
    "level": "L0",
-   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built with Twist 1.4.2); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built once per overlay: env SHD Twist 1.4.2, env SHD_OWN Ownverter 1.1.0 (IDs .own...)); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
    "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
    "status": "implemented",
    "harness": "tests/run_all.sh --l0 --target",
@@ -3446,7 +3447,7 @@
   {
    "tab": "shield",
    "level": "L0",
-   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built with Twist 1.4.2); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built once per overlay: env SHD Twist 1.4.2, env SHD_OWN Ownverter 1.1.0 (IDs .own...)); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
    "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
    "status": "implemented",
    "harness": "tests/run_all.sh --l0 --target",
@@ -3469,7 +3470,7 @@
   {
    "tab": "shield",
    "level": "L0",
-   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built with Twist 1.4.2); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built once per overlay: env SHD Twist 1.4.2, env SHD_OWN Ownverter 1.1.0 (IDs .own...)); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
    "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
    "status": "implemented",
    "harness": "tests/run_all.sh --l0 --target",
@@ -3487,7 +3488,7 @@
   {
    "tab": "shield",
    "level": "L0",
-   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built with Twist 1.4.2); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built once per overlay: env SHD Twist 1.4.2, env SHD_OWN Ownverter 1.1.0 (IDs .own...)); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
    "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
    "status": "implemented",
    "harness": "tests/run_all.sh --l0 --target",
@@ -3507,7 +3508,7 @@
   {
    "tab": "shield",
    "level": "L0",
-   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built with Twist 1.4.2); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built once per overlay: env SHD Twist 1.4.2, env SHD_OWN Ownverter 1.1.0 (IDs .own...)); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
    "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
    "status": "implemented",
    "harness": "tests/run_all.sh --l0 --target",
@@ -3524,7 +3525,7 @@
   {
    "tab": "shield",
    "level": "L0",
-   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built with Twist 1.4.2); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built once per overlay: env SHD Twist 1.4.2, env SHD_OWN Ownverter 1.1.0 (IDs .own...)); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
    "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
    "status": "implemented",
    "harness": "tests/run_all.sh --l0 --target",
@@ -3541,7 +3542,7 @@
   {
    "tab": "shield",
    "level": "L0",
-   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built with Twist 1.4.2); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built once per overlay: env SHD Twist 1.4.2, env SHD_OWN Ownverter 1.1.0 (IDs .own...)); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
    "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
    "status": "implemented",
    "harness": "tests/run_all.sh --l0 --target",
@@ -3558,7 +3559,7 @@
   {
    "tab": "shield",
    "level": "L0",
-   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built with Twist 1.4.2); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built once per overlay: env SHD Twist 1.4.2, env SHD_OWN Ownverter 1.1.0 (IDs .own...)); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
    "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
    "status": "implemented",
    "harness": "tests/run_all.sh --l0 --target",
@@ -3575,7 +3576,7 @@
   {
    "tab": "shield",
    "level": "L0",
-   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built with Twist 1.4.2); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built once per overlay: env SHD Twist 1.4.2, env SHD_OWN Ownverter 1.1.0 (IDs .own...)); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
    "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
    "status": "implemented",
    "harness": "tests/run_all.sh --l0 --target",
@@ -3593,7 +3594,7 @@
   {
    "tab": "shield",
    "level": "L0",
-   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built with Twist 1.4.2); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built once per overlay: env SHD Twist 1.4.2, env SHD_OWN Ownverter 1.1.0 (IDs .own...)); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
    "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
    "status": "implemented",
    "harness": "tests/run_all.sh --l0 --target",
@@ -3619,7 +3620,7 @@
   {
    "tab": "shield",
    "level": "L0",
-   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built with Twist 1.4.2); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built once per overlay: env SHD Twist 1.4.2, env SHD_OWN Ownverter 1.1.0 (IDs .own...)); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
    "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
    "status": "implemented",
    "harness": "tests/run_all.sh --l0 --target",
@@ -3637,7 +3638,7 @@
   {
    "tab": "shield",
    "level": "L0",
-   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built with Twist 1.4.2); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built once per overlay: env SHD Twist 1.4.2, env SHD_OWN Ownverter 1.1.0 (IDs .own...)); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
    "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
    "status": "implemented",
    "harness": "tests/run_all.sh --l0 --target",
@@ -3654,7 +3655,7 @@
   {
    "tab": "shield",
    "level": "L0",
-   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built with Twist 1.4.2); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts; L0-SHD-22: CUT DAC1 (PA4) routed to MUX ch1, joined to ch2 by the TP1-TP3 wire, ch2 on the sensor pin, one sensor per ADC per boot, ADC triggers decimated by 10",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built once per overlay: env SHD Twist 1.4.2, env SHD_OWN Ownverter 1.1.0 (IDs .own...)); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts; L0-SHD-22: CUT DAC1 (PA4) routed to MUX ch1, joined to ch2 by the TP1-TP3 wire, ch2 on the sensor pin, one sensor per ADC per boot, ADC triggers decimated by 10",
    "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
    "status": "implemented",
    "harness": "tests/run_all.sh --l0 --target",
@@ -3669,6 +3670,23 @@
     "shield.sensors.triggerTwistTempMeas"
    ],
    "depth": "accuracy",
+   "tier": "per-PR",
+   "target_tier": "per-PR"
+  },
+  {
+   "tab": "shield",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built once per overlay: env SHD Twist 1.4.2, env SHD_OWN Ownverter 1.1.0 (IDs .own...)); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-SHD-23",
+   "title": "setOwnverterTempMeas selects the thermistor on the temperature mux pins",
+   "criterion": "Ownverter overlays: after enableDefaultOwnverterSensors, mux-spin-pin-1/2 at (1, 0) for TEMP_1, (0, 1) for TEMP_2, (1, 1) for TEMP_3 (Sensors.h); INFO for other overlays",
+   "covers": [
+    "shield.sensors.setOwnverterTempMeas"
+   ],
+   "depth": "effect",
    "tier": "per-PR",
    "target_tier": "per-PR"
   },
