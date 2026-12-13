@@ -174,6 +174,17 @@
    "harness": "tests/run_all.sh --l0"
   },
   {
+   "id": "L0-FWK-12",
+   "tab": "framework",
+   "level": "L0",
+   "title": "The harness runs OpenOCD 3.1200.0, wherever PlatformIO installed it",
+   "criterion": "openocd_dir.py on stand-in package folders: 3.1200.0 is picked as tool-openocd@3.1200.0 when tool-openocd holds 3.1200.7, and as tool-openocd when it holds 3.1200.0; without 3.1200.0, tool-openocd; SPOC_OPENOCD_DIR overrides",
+   "conditions": "Host only",
+   "source": "`tests/l0/framework_selftest/run.sh`, `tests/common/openocd_dir.py`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0"
+  },
+  {
    "id": "L0-TGT-00",
    "tab": "target",
    "level": "L0",
@@ -1339,7 +1350,7 @@
    "harness": "tests/run_all.sh --l0 --target",
    "id": "L0-PWM-14",
    "title": "Pre-init calls: up-down, PWMx2, dead time, ADC edge",
-   "criterion": "setModulation(UpDwn): getModulation, UDM 1, PERAR 13600; setSwitchConvention(PWMx2): SWPA 1, the duty on PA9 (chip and scope, 0.25-0.31); setDeadTime(200, 50): DTAR ±1 step; setAdcEdgeTrigger(down): getAdcEdgeTrigger",
+   "criterion": "setModulation(UpDwn): getModulation, UDM 1, PERAR 13600; setSwitchConvention(PWMx2): SWPA 1, the duty on PA9 (chip and scope, 0.25-0.31), the complement less the dead times on PA8 (chip, 0.62-0.69); setDeadTime(200, 50): DTAR ±1 step; setAdcEdgeTrigger(down): getAdcEdgeTrigger",
    "covers": [
     "spin.pwm.setModulation",
     "spin.pwm.getModulation",
@@ -2171,16 +2182,7 @@
    ],
    "depth": "effect",
    "tier": "per-PR",
-   "target_tier": "per-PR",
-   "known_failure": {
-    "issue": "#40",
-    "url": "https://github.com/owntech-foundation/Core-staging/issues/40",
-    "criteria": [
-     "L0-IOM-10.b",
-     "L0-IOM-10.d"
-    ],
-    "note": "slopeCompensation truncates the reset code: (uint32_t)(4096U * set_voltage) / VREF with VREF 2.048f gives 2999 for 1.5 V and 3999 for 2.0 V (1 LSB low); round instead of truncate"
-   }
+   "target_tier": "per-PR"
   },
   {
    "tab": "io",
@@ -2268,15 +2270,7 @@
    ],
    "depth": "signal",
    "tier": "per-PR",
-   "target_tier": "per-PR",
-   "known_failure": {
-    "issue": "#40",
-    "url": "https://github.com/owntech-foundation/Core-staging/issues/40",
-    "criteria": [
-     "L0-IOM-15"
-    ],
-    "note": "usart1SwapRxTx sets SWAP on LPUART1 (PA2/PA3), not on USART1 that usart1Init/ReadChar/WriteChar drive (UartHAL.cpp); TX stays on PB6. The O2 boot hook _swap_usart1_tx_rx (hardware_auto_configuration.cpp) has the same mismatch"
-   }
+   "target_tier": "per-PR"
   },
   {
    "tab": "io",
@@ -2665,16 +2659,7 @@
    ],
    "depth": "effect",
    "tier": "per-PR",
-   "target_tier": "per-PR",
-   "known_failure": {
-    "issue": "#43",
-    "url": "https://github.com/owntech-foundation/Core-staging/issues/43",
-    "criteria": [
-     "L0-COM-03.a",
-     "L0-COM-03.b"
-    ],
-    "note": "Rs485Communication::configure() sets the baud rate from the speed, then calls init_usrBaudrate(10625000) again: SPEED_2M and SPEED_5M give 10.625 Mbit/s (BRR 16), measured 2026-12-02"
-   }
+   "target_tier": "per-PR"
   },
   {
    "tab": "communication",

@@ -17,8 +17,11 @@ import time
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 PIO = os.path.expanduser(os.environ.get('PIO', '~/.platformio/penv/bin/pio'))
 PKG = os.path.expanduser(os.environ.get('PLATFORMIO_PACKAGES_DIR', '~/.platformio/packages'))
-OPENOCD = os.path.join(PKG, 'tool-openocd', 'bin', 'openocd')
-OPENOCD_SCRIPTS = os.path.join(PKG, 'tool-openocd', 'openocd', 'scripts')
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from openocd_dir import openocd_dir  # noqa: E402  (OpenOCD 3.1200.0, see openocd_dir.py)
+OCD_DIR = openocd_dir(PKG)
+OPENOCD = os.path.join(OCD_DIR, 'bin', 'openocd')
+OPENOCD_SCRIPTS = os.path.join(OCD_DIR, 'openocd', 'scripts')
 NM = os.path.join(PKG, 'toolchain-gccarmnoneeabi', 'bin', 'arm-none-eabi-nm')
 
 
