@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import sys
+import termios
 import time
 
 import serial
@@ -37,16 +38,17 @@ def _root_keys(port: str) -> set[str]:
                     return set(json.loads(raw[start + 4:end + 1]))
                 except ValueError:
                     pass
-    except (serial.SerialException, OSError):
+    except (serial.SerialException, OSError, termios.error):
         pass
     finally:
         if ser is not None:
+            # termios.error is not an OSError: a port that drops out (a Spin rebooting) raises it from tcflush.
             # A firmware that never reads its shell port (L0-TOV's, for example) leaves the probe unsent, and
             # close() then waits for the kernel to drain it (closing_wait, 30 s): discard it first.
             try:
                 ser.reset_output_buffer()
                 ser.close()
-            except (serial.SerialException, OSError):
+            except (serial.SerialException, OSError, termios.error):
                 pass
     return set()
 

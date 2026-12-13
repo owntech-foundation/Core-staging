@@ -43,6 +43,8 @@
 
 const uint16_t PEEK_NO_VALUE = 0xFFFF;
 const uint8_t CHANNELS_BUFFERS_SIZE = 32;
+/* DMA buffer room, in dispatch periods (task dispatch: repetitions x this) */
+const uint8_t DATA_DISPATCH_MARGIN_TICKS = 4;
 
 /**
  * Dispatch method

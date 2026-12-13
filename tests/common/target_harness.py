@@ -17,8 +17,11 @@ import time
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 PIO = os.path.expanduser(os.environ.get('PIO', '~/.platformio/penv/bin/pio'))
 PKG = os.path.expanduser(os.environ.get('PLATFORMIO_PACKAGES_DIR', '~/.platformio/packages'))
-OPENOCD = os.path.join(PKG, 'tool-openocd', 'bin', 'openocd')
-OPENOCD_SCRIPTS = os.path.join(PKG, 'tool-openocd', 'openocd', 'scripts')
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from openocd_dir import openocd_dir  # noqa: E402  (OpenOCD 3.1200.0, see openocd_dir.py)
+OCD_DIR = openocd_dir(PKG)
+OPENOCD = os.path.join(OCD_DIR, 'bin', 'openocd')
+OPENOCD_SCRIPTS = os.path.join(OCD_DIR, 'openocd', 'scripts')
 NM = os.path.join(PKG, 'toolchain-gccarmnoneeabi', 'bin', 'arm-none-eabi-nm')
 
 
@@ -42,7 +45,23 @@ def flash(env, log_path):
         if f.read() != dts_before:
             with open(dts, 'w') as g:
                 g.write(dts_before)
+    if r.returncode == 0:
+        clear_safety_record()
     return r.returncode
+
+
+# The Safety API latches a fault in the TAMP backup registers (safety_supervision.c), which survive a reset and a
+# reflash. A test that injected a fault would leave the next test's firmware with its outputs refused until
+# clearFault(), so every flash starts from a clean record: backup-domain write access (RCC_APB1ENR1.PWREN,
+# PWR_CR1.DBP), TAMP_BKP0R = 0 (the record's magic word), then a reset.
+TAMP_BKP0R, PWR_CR1, RCC_APB1ENR1 = 0x40002500, 0x40007000, 0x40021058
+
+
+def clear_safety_record():
+    """@brief Invalidates the Safety API's fault record on the CUT and resets it. @return True if done."""
+    r = openocd('reset halt', f'mmw {RCC_APB1ENR1:#x} 0x10000000 0', f'mmw {PWR_CR1:#x} 0x100 0',
+                f'mww {TAMP_BKP0R:#x} 0', 'reset run', check=False)
+    return r.returncode == 0
 
 
 def symbol(env, name):

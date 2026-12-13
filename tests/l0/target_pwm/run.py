@@ -679,6 +679,13 @@ def burst_cases(b, hi):
 # ----------------------------------------------------------------------------------------------------------- P2
 
 
+# L0-PWM-14.e, PA8 (the complement of PA9 at duty 0.3, PWMx2, 200 kHz, dead times 200 + 50 ns): nominal
+# 1 - 0.30 - 0.05 = 0.650. The fraction comes from 4096 GPIO samples (1 sigma about 0.0075), and the bench read 0.644
+# to 0.667. The limit keeps 0.02 of margin on every reading; a wrong switch convention (PA8 near 0.30) still fails.
+# It was 0.65-0.71, with no margin under the nominal value (#155; decided by Luiz Villa, 2026-12-12).
+PA8_MIN, PA8_MAX = 0.62, 0.69
+
+
 def p2(b, sc):
     good = True
     b.step('SET_FREQUENCY', 200000)
@@ -706,8 +713,9 @@ def p2(b, sc):
     b.step('DUTY', A, f32(0.3))
     rep, r = b.step('START_DUAL', A)
     pa8, pa9 = frac(rep, 'PA8'), frac(rep, 'PA9')
-    good &= line(f'{cid}.e', 0.25 <= pa9 <= 0.31 and 0.65 <= pa8 <= 0.71 and pa8 + pa9 < 1,
-                 'PWMx2: the duty is on the low-side pin PA9', 'PA9 0.25-0.31, PA8 0.65-0.71 (dead times taken)',
+    good &= line(f'{cid}.e', 0.25 <= pa9 <= 0.31 and PA8_MIN <= pa8 <= PA8_MAX and pa8 + pa9 < 1,
+                 'PWMx2: the duty is on the low-side pin PA9',
+                 f'PA9 0.25-0.31, PA8 {PA8_MIN:.2f}-{PA8_MAX:.2f} (dead times taken)',
                  f'PA8 {pa8:.3f}, PA9 {pa9:.3f}')
     cap = sc.capture('PA9', 'PA8')
     s9, s8 = sig(*cap[1]), sig(*cap[4])

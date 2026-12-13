@@ -25,7 +25,7 @@
 
 
 /* STM 32 LL */
-#include <stm32_ll_lpuart.h>
+#include <stm32_ll_usart.h>
 
 /* Zephyr */
 #include <zephyr/drivers/uart.h>
@@ -125,7 +125,9 @@ void UartHAL::usart1WriteChar(char data)
 
 void UartHAL::usart1SwapRxTx()
 {
-	LL_LPUART_Disable(LPUART1);
-	LL_LPUART_SetTXRXSwap(LPUART1, LL_LPUART_TXRX_SWAPPED);
-	LL_LPUART_Enable(LPUART1);
+	/* USART1 is the peripheral usart1Init/ReadChar/WriteChar drive (node
+	 * usart1). SWAP can only change while the USART is disabled. */
+	LL_USART_Disable(USART1);
+	LL_USART_SetTXRXSwap(USART1, LL_USART_TXRX_SWAPPED);
+	LL_USART_Enable(USART1);
 }

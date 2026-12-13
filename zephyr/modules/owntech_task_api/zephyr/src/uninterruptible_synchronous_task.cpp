@@ -27,6 +27,12 @@
 /* Current module */
 #include "scheduling_common.h"
 
+#ifdef CONFIG_OWNTECH_SAFETY_SUPERVISION
+#include "safety_supervision.h"
+#include "safety_trips.h"
+#include "safety_selftest.h"
+#endif
+
 /* OwnTech Power API */
 #include "timer.h"
 #include "hrtim.h"
@@ -67,6 +73,20 @@ static task_function_t user_periodic_task = NULL;
 static bool do_data_dispatch = false;
 static uint32_t task_period = 0;
 
+#ifdef CONFIG_OWNTECH_SAFETY_TEST_HOOKS
+/* Safety L0 tests only: forbid the task's data dispatch (from now on, also
+ * when the task starts later), to check that a sensor whose reading stops
+ * or never comes latches a fault while the PWM runs (#23). */
+static bool test_no_dispatch;
+extern "C" void scheduling_test_data_dispatch(bool on)
+{
+	test_no_dispatch = !on;
+}
+#define TEST_NO_DISPATCH test_no_dispatch
+#else
+#define TEST_NO_DISPATCH false
+#endif
+
 /* Safety */
 static bool safety_alert = false;
 
@@ -104,22 +124,80 @@ void thread_error(void *, void *, void *)
 }
 #endif
 
+#ifdef CONFIG_OWNTECH_SAFETY_TIMING_PROBES
+/* Timing tests only (issue #27): cycle counter between the blocks of the
+ * control interrupt, accumulated into g_safety_timing. */
+#include "safety_timing.h"
+#define TB_MARK(i) (tb[(i)] = DWT->CYCCNT)
+static void tb_record(const uint32_t *tb)
+{
+	volatile struct safety_timing *t = &g_safety_timing;
+	if (t->reset) {
+		for (int b = 0; b < SAFETY_TB_COUNT; b++) {
+			t->max[b] = 0U;
+			t->sum[b] = 0U;
+		}
+		t->periods = 0U;
+		t->gate_lock_max = 0U;
+		t->reset = 0U;
+		return;
+	}
+	for (int b = 0; b < SAFETY_TB_COUNT; b++) {
+		uint32_t d = tb[b + 1] - tb[b];
+		if (d > t->max[b]) t->max[b] = d;
+		t->sum[b] += d;
+	}
+	t->periods++;
+}
+#else
+#define TB_MARK(i) ((void)0)
+#endif
+
 void user_task_proxy()
 {
+#ifdef CONFIG_OWNTECH_SAFETY_TIMING_PROBES
+	uint32_t tb[SAFETY_TB_COUNT + 1];
+#endif
+	TB_MARK(0);
 #ifdef CONFIG_OWNTECH_SAFETY_API
 
 	if (safety_task() != 0) safety_alert = true;
 
 #endif
+	TB_MARK(1);
 
-	if (user_periodic_task == NULL) return;
-
-	if (do_data_dispatch == true)
+	if (user_periodic_task != NULL)
 	{
-		spin.data.doFullDispatch();
-	}
+		if (do_data_dispatch == true && !TEST_NO_DISPATCH)
+		{
+			spin.data.doFullDispatch();
+		}
+		TB_MARK(2);
 
-	user_periodic_task();
+		user_periodic_task();
+	}
+	else
+	{
+		TB_MARK(2);
+	}
+	TB_MARK(3);
+
+#ifdef CONFIG_OWNTECH_SAFETY_SUPERVISION
+	/* Program-flow checkpoints (ADR 0009, #21): the application's task
+	 * returned, the thresholds were read back, the sensors are plausible;
+	 * only then is the watchdog fed. */
+	safety_supervision_checkpoint(SAFETY_CP_USER_TASK);
+	(void)safety_trips_check();
+	safety_supervision_checkpoint(SAFETY_CP_TRIPS_CHECKED);
+	TB_MARK(4);
+	safety_plausibility_period();
+	TB_MARK(5);
+	safety_supervision_feed();
+	TB_MARK(6);
+#ifdef CONFIG_OWNTECH_SAFETY_TIMING_PROBES
+	tb_record(tb);
+#endif
+#endif
 }
 
 /* Public API */
@@ -225,7 +303,31 @@ void scheduling_start_uninterruptible_synchronous_task(
 	if (interrupt_source == scheduling_interrupt_source_t::source_uninitialized)
 		return;
 
-	if ( (manage_data_acquisition == true) && (spin.data.started() == false) )
+	if (spin.data.startedUnattended() == true)
+	{
+		/**
+		 * The Safety API started acquisition for its ADC watchdogs (the
+		 * first PWM output came first): DMA only, externally triggered,
+		 * and nobody dispatches. The task takes the dispatch over whatever
+		 * manage_data_acquisition says, or every reading stays "no value"
+		 * and the sensor plausibility checks see nothing (ADR 0009).
+		 * Its DMA buffers were sized for UNATTENDED_DMA_DEPTH conversions:
+		 * a task period of that many PWM periods or more makes the
+		 * readings stale (the frozen-sensor check then trips).
+		 */
+		do_data_dispatch = true;
+		uint32_t hrtim_period_us = hrtim_period_Master_get_us();
+		uint32_t per_dispatch = (interrupt_source == scheduling_interrupt_source_t::source_hrtim)
+		                        ? hrtim_PeriodicEvent_GetRep(MSTR)
+		                        : ((hrtim_period_us != 0) ? task_period / hrtim_period_us : 0);
+		if (per_dispatch >= DataAPI::UNATTENDED_DMA_DEPTH)
+		{
+			printk("data: %u conversions per task period, more than the %u the Safety API's "
+			       "acquisition buffers hold: start data acquisition before the first PWM output\n",
+			       (unsigned)per_dispatch, (unsigned)DataAPI::UNATTENDED_DMA_DEPTH);
+		}
+	}
+	else if ( (manage_data_acquisition == true) && (spin.data.started() == false) )
 	{
 		/**
 		 * If Data Acquisition has not been started yet,
@@ -265,6 +367,9 @@ void scheduling_start_uninterruptible_synchronous_task(
 		timer_start(timer6);
 
 		uninterruptibleTaskStatus = task_status_t::running;
+#ifdef CONFIG_OWNTECH_SAFETY_SUPERVISION
+		safety_supervision_feeder_attach(task_period);
+#endif
 	}
 	else if (interrupt_source == source_hrtim)
 	{
@@ -274,6 +379,9 @@ void scheduling_start_uninterruptible_synchronous_task(
 		hrtim_PeriodicEvent_en(MSTR);
 
 		uninterruptibleTaskStatus = task_status_t::running;
+#ifdef CONFIG_OWNTECH_SAFETY_SUPERVISION
+		safety_supervision_feeder_attach(task_period);
+#endif
 	}
 }
 
@@ -290,11 +398,17 @@ void scheduling_stop_uninterruptible_synchronous_task()
 		timer_stop(timer6);
 
 		uninterruptibleTaskStatus = task_status_t::suspended;
+#ifdef CONFIG_OWNTECH_SAFETY_SUPERVISION
+		safety_supervision_feeder_detach();
+#endif
 	}
 	else if (interrupt_source == source_hrtim)
 	{
 		hrtim_PeriodicEvent_dis(MSTR);
 
 		uninterruptibleTaskStatus = task_status_t::suspended;
+#ifdef CONFIG_OWNTECH_SAFETY_SUPERVISION
+		safety_supervision_feeder_detach();
+#endif
 	}
 }

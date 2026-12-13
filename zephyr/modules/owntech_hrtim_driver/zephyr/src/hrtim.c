@@ -30,6 +30,7 @@
 
 /* include */
 #include <stm32_ll_rcc.h>
+#include <zephyr/irq.h>
 #include "assert.h"
 #include "hrtim.h"
 
@@ -505,6 +506,11 @@ void _init_master()
     /* HRTIM clock initialization */
     _clk_init();
 
+    /* The master may already count for the ADC triggers
+     * (hrtim_master_run_for_adc_triggers()): the prescaler is written with
+     * the counter stopped. */
+    LL_HRTIM_TIM_CounterDisable(HRTIM1, LL_HRTIM_TIMER_MASTER);
+
     /* At start-up, it is mandatory to initialize first the prescaler
      * bitfields before writing the compare and period registers. */
     timerMaster.pwm_conf.frequency =
@@ -536,6 +542,32 @@ void _init_master()
     LL_HRTIM_TIM_CounterEnable(HRTIM1, LL_HRTIM_TIMER_MASTER);
 
     timerMaster.pwm_conf.unit_on = UNIT_ON;
+}
+
+void hrtim_master_run_for_adc_triggers(void)
+{
+    if ( (timerMaster.pwm_conf.unit_on == UNIT_ON) ||
+         LL_HRTIM_TIM_IsCounterEnabled(HRTIM1, LL_HRTIM_TIMER_MASTER) )
+    {
+        return;
+    }
+
+    _clk_init();
+
+    /* 10 kHz, not the PWM default (200 kHz): data acquisition may dispatch
+     * with one DMA interrupt per sequence, and 200 kHz of them starve the
+     * CPU (ADR 0009; L0-COM-20 stopped answering). The master stays "not
+     * initialized" for the driver, so the first timing unit set-up
+     * reprograms it at the application's frequency, as without this call. */
+    uint32_t period = (hrtim_get_apb2_clock() / 10000U) * 32U;   /* in t_hrck */
+    uint32_t ckpsc = (_msb(period) > 15) ? _msb(period) - 15 : 0;
+    period >>= ckpsc;
+
+    LL_HRTIM_TIM_SetPrescaler(HRTIM1, LL_HRTIM_TIMER_MASTER, ckpsc);
+    LL_HRTIM_TIM_SetCounterMode(HRTIM1, LL_HRTIM_TIMER_MASTER,
+                                LL_HRTIM_MODE_CONTINUOUS);
+    LL_HRTIM_TIM_SetPeriod(HRTIM1, LL_HRTIM_TIMER_MASTER, period);
+    LL_HRTIM_TIM_CounterEnable(HRTIM1, LL_HRTIM_TIMER_MASTER);
 }
 
 /* Public functions */
@@ -783,6 +815,15 @@ void hrtim_tu_gpio_init(hrtim_tu_number_t tu_number)
     LL_HRTIM_DisableOutput(HRTIM1, tu_channel[tu_number]->gpio_conf.OUT_H);
     LL_HRTIM_DisableOutput(HRTIM1, tu_channel[tu_number]->gpio_conf.OUT_L);
 
+    /* Fault level of both outputs: the leg's safe state (ADR 0009), inactive
+     * by default. An output whose fault state is "no action" ignores the fault
+     * inputs and the system fault (RM0440 §27.3.15), and the level is fixed
+     * once the timer runs, so this is set before the counter is enabled. */
+    uint32_t fault_out1, fault_out2;
+    hrtim_safety_fault_levels(tu_number, &fault_out1, &fault_out2);
+    LL_HRTIM_OUT_SetFaultState(HRTIM1, tu_channel[tu_number]->gpio_conf.OUT_H, fault_out1);
+    LL_HRTIM_OUT_SetFaultState(HRTIM1, tu_channel[tu_number]->gpio_conf.OUT_L, fault_out2);
+
     /* GPIO initialization */
     LL_AHB2_GRP1_EnableClock(tu_channel[tu_number]->gpio_conf.tu_gpio_CLK);
 
@@ -842,10 +883,57 @@ void hrtim_out_dis(hrtim_tu_number_t tu_number)
     LL_HRTIM_DisableOutput(HRTIM1, tu_channel[tu_number]->gpio_conf.OUT_L);
 }
 
+/**
+ * @brief Fault level of the two outputs of a timing unit: the safety module
+ *        overrides it with the leg's safe state (ADR 0009). Default: inactive.
+ */
+__attribute__((weak)) void hrtim_safety_fault_levels(hrtim_tu_number_t tu_number,
+                                                     uint32_t *out1, uint32_t *out2)
+{
+    (void)tu_number;
+    *out1 = LL_HRTIM_OUT_FAULTSTATE_INACTIVE;
+    *out2 = LL_HRTIM_OUT_FAULTSTATE_INACTIVE;
+}
+
+#ifdef CONFIG_OWNTECH_SAFETY_TIMING_PROBES
+/* Timing tests only (issue #27): the interrupt-locked window of the gate. */
+#include "safety_timing.h"
+#define GATE_LOCK_START() uint32_t gate_c0 = DWT->CYCCNT
+#define GATE_LOCK_END() do { uint32_t d = DWT->CYCCNT - gate_c0; \
+        if (d > g_safety_timing.gate_lock_max) g_safety_timing.gate_lock_max = d; } while (0)
+#else
+#define GATE_LOCK_START() ((void)0)
+#define GATE_LOCK_END() ((void)0)
+#endif
+
+/**
+ * @brief Safety gate called before any output is enabled. The safety module
+ *        overrides it to arm CPU supervision and to refuse while a fault is
+ *        latched (ADR 0009). Without the safety module, outputs are allowed.
+ * @return true if the outputs may be enabled.
+ */
+__attribute__((weak)) bool hrtim_safety_output_enable_allowed(void)
+{
+    return true;
+}
+
+/* The safety gate may arm the protection first, which takes milliseconds
+ * during which an interrupt (the software check in the control task) can
+ * latch a fault and stop every output. The gate is therefore asked again with
+ * interrupts locked, so that no fault latched after the answer is followed by
+ * an enable (ADR 0009). The second call is short: everything is armed. */
 void hrtim_out_en(hrtim_tu_number_t tu_number)
 {
-    LL_HRTIM_EnableOutput(HRTIM1, tu_channel[tu_number]->gpio_conf.OUT_H);
-    LL_HRTIM_EnableOutput(HRTIM1, tu_channel[tu_number]->gpio_conf.OUT_L);
+    if (!hrtim_safety_output_enable_allowed()) return;
+    unsigned int key = irq_lock();
+    GATE_LOCK_START();
+    if (hrtim_safety_output_enable_allowed())
+    {
+        LL_HRTIM_EnableOutput(HRTIM1, tu_channel[tu_number]->gpio_conf.OUT_H);
+        LL_HRTIM_EnableOutput(HRTIM1, tu_channel[tu_number]->gpio_conf.OUT_L);
+    }
+    GATE_LOCK_END();
+    irq_unlock(key);
 }
 
 void hrtim_out_dis_single(hrtim_output_units_t PWM_OUT)
@@ -855,7 +943,15 @@ void hrtim_out_dis_single(hrtim_output_units_t PWM_OUT)
 
 void hrtim_out_en_single(hrtim_output_units_t PWM_OUT)
 {
-    LL_HRTIM_EnableOutput(HRTIM1, PWM_OUT);
+    if (!hrtim_safety_output_enable_allowed()) return;
+    unsigned int key = irq_lock();
+    GATE_LOCK_START();   /* see hrtim_out_en() */
+    if (hrtim_safety_output_enable_allowed())
+    {
+        LL_HRTIM_EnableOutput(HRTIM1, PWM_OUT);
+    }
+    GATE_LOCK_END();
+    irq_unlock(key);
 }
 
 void hrtim_set_modulation(hrtim_tu_number_t tu_number, hrtim_cnt_t modulation)

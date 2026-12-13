@@ -44,6 +44,7 @@
  */
 
 bool DataAPI::is_started = false;
+bool DataAPI::is_unattended = false;
 bool DataAPI::adcInitialized = false;
 uint8_t DataAPI::channels_ranks[ADC_COUNT][CHANNELS_PER_ADC] = {0};
 uint8_t DataAPI::current_rank[ADC_COUNT] = {0};
@@ -87,10 +88,74 @@ int8_t DataAPI::enableAcquisition(uint8_t pin_num, adc_t adc_num)
 	return err;
 }
 
+/* Safety API hook (ADR 0009): enables the channels its ADC watchdogs watch,
+ * through this module, before the ADCs start. No-op without the Safety API. */
+extern "C" __attribute__((weak)) void spin_data_before_start(void)
+{
+}
+
+int8_t DataAPI::ensureChannel(adc_t adc_number, uint8_t channel_num)
+{
+	if ( (adc_number < ADC_1) || (adc_number > ADC_COUNT) ||
+		 (channel_num == 0) || (channel_num > CHANNELS_PER_ADC) )
+		return -1;
+	if (DataAPI::channels_ranks[adc_number-1][channel_num-1] != 0)
+		return 0;
+	return DataAPI::enableChannel(adc_number, channel_num);
+}
+
+float32_t DataAPI::peekAdcChannel(adc_t adc_number, uint8_t channel_num)
+{
+	return DataAPI::peekChannel(adc_number, channel_num);
+}
+
+uint8_t DataAPI::getAdcChannelRank(adc_t adc_number, uint8_t channel_num)
+{
+	return DataAPI::getChannelRank(adc_number, channel_num);
+}
+
+uint16_t DataAPI::peekAdcRaw(adc_t adc_number, uint8_t rank)
+{
+	if (DataAPI::is_started == false || rank == 0)
+	{
+		return PEEK_NO_VALUE;
+	}
+	return data_dispatch_peek_acquired_value(adc_number, rank);
+}
+
+int8_t DataAPI::startUnattended()
+{
+	if (DataAPI::is_started == true)
+		return -1;
+	setDispatchMethod(DispatchMethod_t::externally_triggered);
+	/* The control task that takes the dispatch over later finds the new
+	 * samples from the DMA position, modulo the buffer: the buffer must hold
+	 * more conversions than come between two dispatches (one per PWM period
+	 * per ADC), or a whole turn reads as none and the readings go stale
+	 * (Ownverter ADC1: 5 channels, 20-slot buffer, 20 conversions per 100 us
+	 * task; luizvilla/Core#23). UNATTENDED_DMA_DEPTH covers task periods up
+	 * to UNATTENDED_DMA_DEPTH - 1 PWM periods; the task warns beyond. */
+	/* Dispatch multiplies the repetitions by its margin (data_dispatch.cpp):
+	 * divide it out, so the buffer stays UNATTENDED_DMA_DEPTH conversions.
+	 * At 4 x 64 the buffers of a Twist no longer fit the 4 KB heap: ADC2 and
+	 * ADC4 got no converted-value buffer (L0-TRP-04, 2026-12-09). */
+	setRepetitionsBetweenDispatches(UNATTENDED_DMA_DEPTH / DATA_DISPATCH_MARGIN_TICKS);
+	int8_t rc = start();
+	DataAPI::is_unattended = (rc == 0);
+	return rc;
+}
+
+bool DataAPI::startedUnattended()
+{
+	return DataAPI::is_started && DataAPI::is_unattended;
+}
+
 int8_t DataAPI::start()
 {
 	if (DataAPI::is_started == true)
 		return -1;
+
+	spin_data_before_start();
 
 	/* Initialize conversion */
 	data_conversion_init();
@@ -133,10 +198,19 @@ bool DataAPI::started()
 	return DataAPI::is_started;
 }
 
+/* Safety API hook (ADR 0009): 0 while an armed ADC watchdog needs the
+ * conversions, the PWM outputs being on. Weak: allowed without the Safety API. */
+extern "C" __attribute__((weak)) int data_safety_stop_allowed(void)
+{
+	return 1;
+}
+
 int8_t DataAPI::stop()
 {
 	if (DataAPI::is_started != true)
 		return -1;
+	if (!data_safety_stop_allowed())
+		return -2;
 
 	/* First: a critical task reading data gets no value from here on, and
 	 * never sees the buffers freed below. */
@@ -147,6 +221,7 @@ int8_t DataAPI::stop()
 
 	/* Free buffers storage */
 	freeConvertedValuesBuffers();
+	DataAPI::is_unattended = false;
 
 	return 0;
 }

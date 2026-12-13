@@ -68,6 +68,7 @@ get_filename_component(PARENT_DIR ${CMAKE_CURRENT_SOURCE_DIR} DIRECTORY)
 # Application folder: src/ by default. A test environment may build another
 # folder instead by passing -DOWNTECH_APP_DIR=<path relative to the project>
 # in board_build.zephyr.cmake_extra_args (tests/firmware/pio_tests.ini).
+# Not APP_DIR: Zephyr 4.4 reads APP_DIR itself (kconfig.cmake) and resets it.
 if(DEFINED OWNTECH_APP_DIR)
   set(OWNTECH_APP_PATH ${PARENT_DIR}/${OWNTECH_APP_DIR})
 else()
@@ -116,6 +117,11 @@ set(SHIELD twist_v1_4_1)
 set(CMAKE_VERBOSE_MAKEFILE ON CACHE BOOL "")
 # Configure Zephyr
 cmake_minimum_required(VERSION 3.13.1)
+# Design-time check (tools/safety_check.py): a draft shield overlay on top.
+if(DEFINED SAFETY_DRAFT_OVERLAY)
+  list(APPEND EXTRA_DTC_OVERLAY_FILE ${SAFETY_DRAFT_OVERLAY})
+endif()
+
 find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
 
 project(owntech_power_api)

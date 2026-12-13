@@ -73,14 +73,25 @@ def public_calls(cls, header):
     """[(name, guard)] for each public member function of cls; guard = enclosing #if conditions joined by ' && '."""
     body = class_body(strip_comments((MODULES / header).read_text()), cls)
     calls, guards, public, depth, stmt = [], [], False, 0, ""
+    # per open #if: names declared in its earlier branches (#if/#else alternatives are one call, not overloads)
+    # and in its current branch
+    earlier, current = [], []
     for line in body.split("\n"):
         s = line.strip()
         if s.startswith("#"):
             d = s[1:].strip()
             if d.startswith(("if", "ifdef", "ifndef")):
                 guards.append(re.sub(r"^ifdef\s+", "", d).strip())
+                earlier.append(set())
+                current.append(set())
+            elif d.startswith(("else", "elif")) and guards:
+                guards[-1] = f"!({guards[-1]})" if d.startswith("else") else re.sub(r"^elif\s+", "", d).strip()
+                earlier[-1] |= current[-1]
+                current[-1] = set()
             elif d.startswith("endif") and guards:
                 guards.pop()
+                earlier.pop()
+                current.pop()
             continue
         m = re.match(r"(public|private|protected)\s*:(?!:)\s*(.*)", s)
         if m and depth == 0:
@@ -98,7 +109,11 @@ def public_calls(cls, header):
                 if public and f and f.group(1) not in KEYWORDS and f.group(1) != cls and "friend" not in decl \
                         and not decl.strip().startswith(("typedef", "using")) \
                         and re.search(r"[\w>*&]\s+[*&]*" + f.group(1) + r"\s*\(", decl):
-                    calls.append((f.group(1), " && ".join(guards)))
+                    name = f.group(1)
+                    if not any(name in e for e in earlier):
+                        calls.append((name, " && ".join(guards)))
+                    for c in current:
+                        c.add(name)
         depth = max(0, depth + s.count("{") - s.count("}"))
     return calls
 

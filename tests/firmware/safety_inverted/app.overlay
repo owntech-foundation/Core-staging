@@ -1,0 +1,25 @@
+/* L0-INV (#43): Twist 1.4.1 with I1_LOW (PA1, COMP1) turned into a sensor whose counts fall as the value
+ * rises: gain -0.005, offset +10, so 0 counts read +10 A and 4095 counts read -10.475 A.
+ *
+ * Bare Spin: the floating sensor pin sits near 0 counts, which is the HIGHEST value of this sensor. A comparator
+ * on its high bound (inverted polarity) would trip at arming, so the comparator watches the low bound here:
+ *   low  -7 A -> (10 - (-7)) / 0.005 = 3400 counts, comparator non-inverted (trips above 3400)
+ *   high 11 A -> (10 - 11) / 0.005 = -200, clamped to 0: the ADC watchdog's bottom stays open
+ * The high-bound (inverted) comparator in service is the SPOC bench case (L0-TRP on SAFETY_L0_INVERTED). */
+&i1low {
+	default-gain = <0xbba3d70a>;   /* -0.005 */
+	default-offset = <0x41200000>; /* 10.0 */
+};
+
+&i1lowtd {
+	threshold-high = <0x41300000>; /* 11.0 */
+	threshold-low = <0xc0e00000>;  /* -7.0 */
+	comparator-bound = "low";
+	idle-band = <0x41400000>;      /* 12.0: a floating pin reads +10 A at idle */
+};
+
+/* I2_LOW keeps the Twist scaling: a floating pin reads -10 A, so its low limit goes to -11 A (as L0-CMP). */
+&i2lowtd {
+	threshold-low = <0xc1300000>;  /* -11.0 */
+	idle-band = <0x41400000>;      /* 12.0 */
+};

@@ -213,7 +213,9 @@ void DacHAL::slopeCompensation(uint8_t dac_number,
 				Dv = VREF;
 		}
 
-		uint32_t set_data = (uint32_t)(4096U * set_voltage) / (VREF);
+		/* Round to the nearest code: VREF (2.048f) is not exact in float, so
+		 * truncating gave 1 LSB low (2999 for 1.5 V, 3999 for 2.0 V). */
+		uint32_t set_data = (uint32_t)(4096.0f * set_voltage / VREF + 0.5f);
 
 		if (set_data > 4095U)
 			set_data = 4095U;
@@ -222,7 +224,7 @@ void DacHAL::slopeCompensation(uint8_t dac_number,
 
 		dac_function_update_reset(dac1, 1, set_data);
 		/* Divided by 100 because we have 100 voltage steps */
-		uint32_t reset_data = (uint32_t)(Dv * 65536U) / (VREF * 100);
+		uint32_t reset_data = (uint32_t)(Dv * 65536.0f / (VREF * 100) + 0.5f);
 
 		dac_function_update_step(dac1, 1, reset_data);
 	} else if (dac_number == 3){
@@ -230,7 +232,7 @@ void DacHAL::slopeCompensation(uint8_t dac_number,
 
 		dac_function_update_reset(dac3, 1, set_data);
 		/* Divided by 100 because we have 100 voltage steps */
-		uint32_t reset_data = (uint32_t)(Dv * 65536) / (VREF * 100);
+		uint32_t reset_data = (uint32_t)(Dv * 65536.0f / (VREF * 100) + 0.5f);
 
 		dac_function_update_step(dac3, 1, reset_data);
 	}

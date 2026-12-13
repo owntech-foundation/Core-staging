@@ -133,3 +133,46 @@ int8_t SafetyAPI::retrieveThreshold(sensor_t sensor_threshold_retrieve)
     uint8_t ret = safety_retrieve_threshold_in_nvs(sensor_threshold_retrieve);
     return ret;
 }
+
+safety_fault_t SafetyAPI::getFault()
+{
+    return safety_supervision_get_fault();
+}
+
+int8_t SafetyAPI::clearFault()
+{
+    return (int8_t)safety_supervision_clear_fault();
+}
+
+bool SafetyAPI::rebootRequired()
+{
+    return safety_supervision_reboot_required();
+}
+
+#define SAFETY_SENSOR_NAME(node_id) DT_PROP(node_id, sensor_name),
+static const char *const sensor_names[] = {
+    "UNDEFINED_SENSOR", DT_FOREACH_STATUS_OKAY(shield_sensors, SAFETY_SENSOR_NAME)
+};
+
+int8_t SafetyAPI::setTripThreshold(sensor_t sensor, float32_t low, float32_t high)
+{
+    if ((size_t)sensor >= sizeof(sensor_names) / sizeof(sensor_names[0]) || low >= high)
+    {
+        return -3;
+    }
+    int rc_high = safety_trips_set_threshold(sensor_names[sensor], true, high);
+    int rc_low = safety_trips_set_threshold(sensor_names[sensor], false, low);
+    if (rc_high == -1 || rc_low == -1) return -1;
+    if (rc_high == -3 || rc_low == -3) return -3;
+    return 0;
+}
+
+int8_t SafetyAPI::setSafeState(int leg, safety_safe_state_t state)
+{
+    return (int8_t)safety_set_leg_safe_state(leg, state);
+}
+
+int SafetyAPI::getFaultDescription(char *buf, size_t size)
+{
+    return safety_supervision_describe(buf, size);
+}

@@ -1,0 +1,11 @@
+/* L0-TRP on an inverted sensor (ADR 0009 amended 2026-11-26, issue luizvilla/Core#43): Twist 1.4.2 with I1_LOW
+ * (PA1, COMP1) turned into a sensor whose counts fall as the value rises, limits unchanged (+-7 A):
+ *   gain -0.005, offset +10: 0 counts read +10 A, 2000 counts read 0 A, 4095 counts read -10.475 A
+ *   high +7 A -> (10 - 7) / 0.005 = 600 counts: comparator on the high bound, INVERTED (trips below 600, 300 mV)
+ *   low  -7 A -> (10 + 7) / 0.005 = 3400 counts: ADC watchdog, top of its window
+ * Also the production reference of L0-TRP-01.a (tests/l0/spoc_trip/run.py --draft), so the test build differs from
+ * it only by the reserved injection DAC. */
+&i1low {
+	default-gain = <0xbba3d70a>;   /* -0.005 */
+	default-offset = <0x41200000>; /* 10.0 */
+};

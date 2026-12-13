@@ -42,6 +42,11 @@ two [direct probes](../spoc_cal/README.md#direct-probes-since-2026-12-01), CH2 =
   within a period. Latencies and the call's DWT cycles are recorded (timing is INFO until a reference run, #35).
 - **L0-PWM-10**: `setPhaseShift(PWMA, …)` must leave timer A untouched, since PWMA is the phase reference. Before
   [#61](https://github.com/owntech-foundation/Core-staging/issues/61) it cleared `RSTAR.MSTPER`.
+- **L0-PWM-14.e**: PWMx2 at duty 0.3, 200 kHz, dead times 200 + 50 ns, sampled on the chip (4096 GPIO samples). PA9
+  carries the duty (0.25-0.31). PA8 carries the complement less the dead times: nominal 1 - 0.30 - 0.05 = 0.650, limit
+  0.62-0.69. The bench read PA8 0.644 to 0.667; the old limit 0.65-0.71 had no margin under the nominal value and failed
+  at random ([#155](https://github.com/owntech-foundation/Core-staging/issues/155); limit decided by Luiz Villa,
+  2026-12-12). A wrong switch convention puts PA8 near 0.30, which still fails.
 - **L0-PWM-15/16**: Core#166/#167 low-duty reversal ([#8](https://github.com/owntech-foundation/Core-staging/issues/8)):
   duty in (0, 0.0025) and near 1 on an up-down PWMx2 unit (the Core#166 boost case) and an up-down PWMx1 unit.
 - **L0-PWM-20**: PWMA and PWMC in phase with equal dead times (DTAR = DTCR read over SWD). PA9 fall → PB12 rise is PWMC's rise

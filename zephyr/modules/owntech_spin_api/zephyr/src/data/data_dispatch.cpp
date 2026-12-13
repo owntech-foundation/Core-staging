@@ -42,7 +42,6 @@
 #include "data_dispatch.h"
 
 /* Dispatch periods of conversions the DMA buffers can hold */
-#define DATA_DISPATCH_MARGIN_TICKS 4
 
 /**
  *  Local variables

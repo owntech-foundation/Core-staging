@@ -8,9 +8,11 @@
 ## On-target tests (those marked "## @flashes-cut") leave their own firmware on the CUT, and the SPOC tests
 ## need Core-CUT. Core-CUT lives in the private SPOC_Software repository (branch Core-CUT), so the bench host
 ## keeps a checkout of it and names it in $SPOC_CUT_DIR. This script uploads it over the ST-Link (PlatformIO
-## env STLink), then checks that the CUT's ThingSet shell answers as Core-CUT. The SPOC bench runner calls it
-## before and after every campaign; run it by hand after a session that reflashed the CUT.
-## @return 0 when the CUT answers as Core-CUT; 1 otherwise; 2 when $SPOC_CUT_DIR is not set up.
+## env STLink), clears the Safety API's latched fault record (TAMP_BKP0R..BKP9R, cut_fault_record.py: these
+## registers survive the reflash), then checks that the CUT's ThingSet shell answers as Core-CUT. The SPOC bench
+## runner calls it before and after every campaign; run it by hand after a session that reflashed the CUT.
+## @return 0 when the record is clear and the CUT answers as Core-CUT; 1 otherwise; 2 when $SPOC_CUT_DIR is not
+##         set up.
 ##
 ## @par Usage
 ##   SPOC_CUT_DIR=~/code/SPOC_Software bash tests/common/bench_restore.sh
@@ -36,6 +38,11 @@ if ! "$PIO" run -d "$cut" -e STLink -t upload; then
     fi
 fi
 py=python3; [ -x "$here/../../.venv/bin/python" ] && py="$here/../../.venv/bin/python"
+# A fault latched by the last test firmware stays in the backup registers through the upload (Core-staging#157).
+if ! "$py" "$here/cut_fault_record.py" --clear; then
+    echo "bench_restore: the Safety API fault record on the CUT is not clear" >&2
+    exit 1
+fi
 # After the upload the CUT resets and its USB enumerates again: give it up to ~30 s.
 port=
 for _ in 1 2 3 4 5 6; do
