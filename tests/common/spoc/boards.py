@@ -1,7 +1,8 @@
 """Find the SPOC boards: each Spin's ThingSet shell port, by what its ThingSet tree holds.
 
 USB product IDs do not tell the boards apart (Core-MUX and Core-CUT both report 2fe3:0100), so each Spin shell
-port is asked for its ThingSet root: 'Mux' -> MUX; 'Cut' (Core-CUT) or 'Safety' (Safety API test firmware) -> CUT. Each Spin shows two CDC ACM ports: interface 0 is the Zephyr console, interface 2
+port is asked for its ThingSet root: 'Mux' -> MUX; 'Cut' (Core-CUT) or 'Safety' (Safety API test firmware) -> CUT; 'Partner' (Core-Partner,
+tests/firmware/partner, ADR 0018) -> the partner Spin, optional until it is fitted (Core-staging#168). Each Spin shows two CDC ACM ports: interface 0 is the Zephyr console, interface 2
 the uart shell with ThingSet.
 
     python3 -m spoc.boards      # from tests/common: prints the ports, exit 1 if one is missing
@@ -18,7 +19,8 @@ from serial.tools import list_ports
 
 VID_SPIN = 0x2FE3
 SHELL_IFACE = ":1.2"
-ROLES = {"mux": ("Mux",), "cut": ("Cut", "Safety")}
+ROLES = {"mux": ("Mux",), "cut": ("Cut", "Safety"), "partner": ("Partner",)}
+OPTIONAL = {"partner"}
 _cache: dict[str, str] = {}
 
 
@@ -59,7 +61,7 @@ def shell_ports() -> list[str]:
 
 
 def find(role: str, tries: int = 3) -> str | None:
-    """ThingSet shell port of the CUT or MUX Spin, or None (retried: a Spin answers ~2 s after it boots)."""
+    """ThingSet shell port of the CUT, MUX or partner Spin, or None (retried: a Spin answers ~2 s after it boots)."""
     port = _cache.get(role)
     if port and port in shell_ports():
         return port
@@ -76,8 +78,9 @@ def main() -> int:
     missing = 0
     for role in ROLES:
         port = find(role)
-        print(f"{role.upper()}: {port or 'MISSING'} (ThingSet root {' or '.join(ROLES[role])})")
-        missing += port is None
+        state = port or ('not fitted (optional)' if role in OPTIONAL else 'MISSING')
+        print(f"{role.upper()}: {state} (ThingSet root {' or '.join(ROLES[role])})")
+        missing += port is None and role not in OPTIONAL
     return 1 if missing else 0
 
 
