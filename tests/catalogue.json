@@ -260,6 +260,17 @@
    "harness": "tests/run_all.sh --l0"
   },
   {
+   "id": "L0-FWK-14",
+   "tab": "framework",
+   "level": "L0",
+   "title": "With two ST-Links on the bench, every flash and SWD access names the CUT's",
+   "criterion": "cut_stlink.check on stand-in probes: two plugged and SPOC_CUT_STLINK unset gives MISSING; set to the partner's, MISSING (its chip is not the CUT); set to a probe not plugged, MISSING; set to the CUT's, OK; one probe and unset, OK; usb_serial turns the chip ID into the CUT's USB serial",
+   "conditions": "Host only; on the bench, target_preflight.sh runs the same check on the real probes before any flash",
+   "source": "`tests/l0/framework_selftest/run.sh`, `tests/common/cut_stlink.py`, `tests/common/spoc_cut.cfg`; Core-staging#189",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0"
+  },
+  {
    "id": "L0-TGT-00",
    "tab": "target",
    "level": "L0",
