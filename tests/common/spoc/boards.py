@@ -1,7 +1,7 @@
 """Find the SPOC boards: each Spin's ThingSet shell port, by what its ThingSet tree holds.
 
 USB product IDs do not tell the boards apart (Core-MUX and Core-CUT both report 2fe3:0100), so each Spin shell
-port is asked for its ThingSet root: 'Mux' -> MUX; 'Cut' (Core-CUT) or 'Safety' (Safety API test firmware) -> CUT; 'Partner' (Core-Partner,
+port is asked for its ThingSet root: 'Mux' -> MUX; 'Cut' (Core-CUT) or 'SafetyTest' (Safety API test firmware; every Core firmware with ThingSet also shows 'Safety', Core-staging#173) -> CUT; 'Partner' (Core-Partner,
 tests/firmware/partner, ADR 0018) -> the partner Spin, optional until it is fitted (Core-staging#168). Each Spin shows two CDC ACM ports: interface 0 is the Zephyr console, interface 2
 the uart shell with ThingSet.
 
@@ -19,7 +19,7 @@ from serial.tools import list_ports
 
 VID_SPIN = 0x2FE3
 SHELL_IFACE = ":1.2"
-ROLES = {"mux": ("Mux",), "cut": ("Cut", "Safety"), "partner": ("Partner",)}
+ROLES = {"mux": ("Mux",), "cut": ("Cut", "SafetyTest"), "partner": ("Partner",)}
 OPTIONAL = {"partner"}
 _cache: dict[str, str] = {}
 

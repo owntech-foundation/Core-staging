@@ -1,0 +1,7 @@
+@@	L0-PAD-01	PASS	env PAD builds and flashes over the ST-Link	pio upload exit 0	exit 0, see target_data_pins_flash.log
+@@	L0-PAD-02	PASS	mode 1: enableAcquisition(pin) accepts exactly the ADC-capable pins	0 on the 24 ADC-capable pins, -1 elsewhere	24 accepted
+@@	L0-PAD-03	PASS	mode 1: each ADC-capable pin converts on its lowest ADC, at its own channel	ADC SQR sequences hold exactly the lowest-ADC channel of each pin	ADC1 [14, 11, 5, 6, 7, 8, 9, 1, 2, 15, 12, 3, 4]; ADC2 [15, 13, 3, 5, 12, 11, 4, 17]; ADC3 [5]; ADC4 []; ADC5 [1, 2]
+@@	L0-PAD-04	PASS	mode 1: peekLatestValue(pin) gives a value on every ADC-capable pin	a value on each of the 24 ADC-capable pins, NO_VALUE elsewhere	56 rounds; all 24 give a value
+@@	L0-PAD-05	PASS	mode 2: enableAcquisition(pin, adc) accepts exactly the wired (pin, ADC) pairs	0 on the 36 pairs of the STM32G474 pin map, -1 elsewhere	36 pairs accepted
+@@	L0-PAD-06	PASS	mode 2: each accepted (pin, ADC) pair converts its own channel	rank k of ADC n = channel of the k-th pin accepted on ADC n	ADC1 [14, 11, 5, 6, 7, 8, 9, 1, 2, 15, 12, 3, 4]; ADC2 [14, 15, 6, 7, 8, 9, 1, 2, 13, 3, 5, 12, 11, 4, 17]; ADC3 [5, 12, 1]; ADC4 [3, 4, 5]; ADC5 [1, 2]
+@@	L0-PAD-07	PASS	mode 2: peekLatestValue(pin) gives a value on every ADC-capable pin	a value on each of the 24 ADC-capable pins, NO_VALUE elsewhere	60 rounds; all 24 give a value

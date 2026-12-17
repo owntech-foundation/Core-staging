@@ -71,7 +71,8 @@ static task_function_t user_periodic_task = NULL;
 
 /* Data dispatch */
 static bool do_data_dispatch = false;
-static uint32_t task_period = 0;
+static uint32_t task_period = 0;     /* requested, in us: the contract (ADR 0019) */
+static uint32_t task_period_ns = 0;  /* real period, in ns */
 
 #ifdef CONFIG_OWNTECH_SAFETY_TEST_HOOKS
 /* Safety L0 tests only: forbid the task's data dispatch (from now on, also
@@ -212,6 +213,126 @@ void scheduling_set_uninterruptible_synchronous_task_interrupt_source(
 static const uint32_t TIM6_MAX_PERIOD_US   = 6553;
 static const uint32_t HRTIM_MAX_REPETITION = 256;
 
+/* Largest distance between the requested and the real task period, in % (ADR 0019) */
+static const uint32_t TASK_PERIOD_TOLERANCE_PERCENT = 5;
+
+/**
+ * Whole number of master periods nearest to a task period, counted in clock
+ * counts, not in rounded us (Core-staging#175). @return HRTIM_FREQUENCY_OK and
+ * the repetition and real period, or HRTIM_FREQUENCY_TASK_REPETITION or
+ * HRTIM_FREQUENCY_TASK_TOLERANCE.
+ */
+static int8_t task_repetition(uint32_t master_period, uint32_t period_us,
+                              uint32_t *repetition, uint32_t *real_ns)
+{
+	uint64_t clock = hrtim_master_clock_hz();
+	uint64_t task_counts = ((uint64_t)period_us * clock + 500000U) / 1000000U;
+	uint64_t n = (task_counts + master_period / 2U) / master_period;
+	if (n == 0U)
+	{
+		n = 1U;
+	}
+	uint64_t real_counts = n * master_period;
+	*repetition = (uint32_t)n;
+	*real_ns = (uint32_t)((real_counts * 1000000000ULL + clock / 2U) / clock);
+
+	if (n > HRTIM_MAX_REPETITION)
+		return HRTIM_FREQUENCY_TASK_REPETITION;
+
+	uint64_t error = (real_counts > task_counts) ? (real_counts - task_counts)
+	                                             : (task_counts - real_counts);
+	if (error * 100U > task_counts * TASK_PERIOD_TOLERANCE_PERCENT)
+		return HRTIM_FREQUENCY_TASK_TOLERANCE;
+
+	return HRTIM_FREQUENCY_OK;
+}
+
+static void task_refusal_message(const char *call, int8_t rc, uint32_t n, uint32_t real_ns)
+{
+	/* No message from an interrupt (the critical task makes no kernel call, ADR 0010): the code says it. */
+	if (k_is_in_isr())
+		return;
+	if (rc == HRTIM_FREQUENCY_TASK_REPETITION)
+	{
+		printk("%s: the critical task's %u us would be %u PWM periods; source_hrtim "
+		       "reaches at most %u: use a shorter period or source_tim6\n", call,
+		       (unsigned)task_period, (unsigned)n, (unsigned)HRTIM_MAX_REPETITION);
+	}
+	else if (rc == HRTIM_FREQUENCY_TASK_TOLERANCE)
+	{
+		printk("%s: the nearest whole number of PWM periods (%u) gives %u.%03u us "
+		       "for the critical task's %u us, more than %u %% off\n", call, (unsigned)n,
+		       (unsigned)(real_ns / 1000U), (unsigned)(real_ns % 1000U),
+		       (unsigned)task_period, (unsigned)TASK_PERIOD_TOLERANCE_PERCENT);
+	}
+}
+
+/* In data_dispatch.cpp (spin API, not public). */
+bool data_dispatch_fits(uint32_t conversions);
+
+/* One task period's conversions must fit the dispatch buffer sized at
+ * startCritical(), with room for two (ADR 0019). */
+static int8_t dispatch_check(uint32_t conversions)
+{
+	if ( (do_data_dispatch == false) || data_dispatch_fits(conversions) )
+		return HRTIM_FREQUENCY_OK;
+	if (!k_is_in_isr())
+	{
+		printk("setFrequency: %u conversions per task period would not fit the data "
+		       "buffer sized at startCritical(); start the critical task at the highest "
+		       "frequency you will use\n", (unsigned)conversions);
+	}
+	return HRTIM_FREQUENCY_DISPATCH_BUFFER;
+}
+
+/* Called by hrtim_change_frequency() while a critical task is defined on
+ * source_hrtim: the task keeps its period, or the change is refused (ADR 0019). */
+static int8_t task_frequency_check(uint32_t new_master_period, uint32_t *repetition)
+{
+	uint32_t n, real_ns;
+	int8_t rc = task_repetition(new_master_period, task_period, &n, &real_ns);
+	if (rc != HRTIM_FREQUENCY_OK)
+	{
+		task_refusal_message("setFrequency", rc, n, real_ns);
+		return rc;
+	}
+	rc = dispatch_check(n);
+	if (rc != HRTIM_FREQUENCY_OK)
+		return rc;
+	*repetition = n;
+	task_period_ns = real_ns;
+	return HRTIM_FREQUENCY_OK;
+}
+
+/* Same with source_tim6: the period does not move, only the conversions per
+ * run (one more or less when the period is not a whole number of PWM periods). */
+static int8_t task_frequency_check_tim6(uint32_t new_master_period, uint32_t *repetition)
+{
+	*repetition = 0U;
+	if (new_master_period == 0U)
+		return HRTIM_FREQUENCY_OK;
+	uint64_t clock = hrtim_master_clock_hz();
+	uint64_t task_counts = (uint64_t)task_period * clock / 1000000U;
+	uint32_t n = (uint32_t)((task_counts + new_master_period / 2U) / new_master_period);
+	return dispatch_check(n);
+}
+
+/* PWM periods in one task period, to the nearest (TIM6 dispatch). */
+static uint32_t pwm_periods_per_task()
+{
+	uint32_t master_period = hrtim_period_Master_get();
+	if (master_period == 0U)
+		return 0U;
+	uint64_t clock = hrtim_master_clock_hz();
+	uint64_t task_counts = (uint64_t)task_period * clock / 1000000U;
+	return (uint32_t)((task_counts + master_period / 2U) / master_period);
+}
+
+float scheduling_get_uninterruptible_synchronous_task_period_us()
+{
+	return (float)task_period_ns / 1000.0f;
+}
+
 int8_t scheduling_define_uninterruptible_synchronous_task(
 									task_function_t periodic_task,
 									uint32_t task_period_us)
@@ -240,7 +361,10 @@ int8_t scheduling_define_uninterruptible_synchronous_task(
 		}
 
 		task_period = task_period_us;
+		task_period_ns = task_period_us * 1000U;
 		user_periodic_task = periodic_task;
+		/* TIM6 keeps its own period: a PWM change only checks the dispatch buffer. */
+		hrtim_frequency_hook_set(task_frequency_check_tim6);
 
 		/* Everything OK, go on with timer configuration */
 		struct timer_config_t timer_cfg = {0};
@@ -257,33 +381,29 @@ int8_t scheduling_define_uninterruptible_synchronous_task(
 	}
 	else if (interrupt_source == source_hrtim)
 	{
-		uint32_t hrtim_period_us = hrtim_period_Master_get_us();
+		uint32_t master_period = hrtim_period_Master_get();
 
-		if (hrtim_period_us == 0)
+		if ( (master_period == 0) || (task_period_us == 0) )
 			return -1;
 
-		if (task_period_us % hrtim_period_us != 0)
-			return -1;
-
-		uint32_t repetition = task_period_us / hrtim_period_us;
-
-		if (repetition == 0)
-			return -1;
-
-		/* The master repetition counter has 8 bits (repetition - 1). */
-		if (repetition > HRTIM_MAX_REPETITION)
+		/* The nearest whole number of PWM periods, in clock counts
+		 * (Core-staging#175, ADR 0019). */
+		uint32_t repetition, real_ns;
+		uint32_t previous = task_period;
+		task_period = task_period_us;  /* for the message */
+		int8_t rc = task_repetition(master_period, task_period_us,
+		                            &repetition, &real_ns);
+		if (rc != HRTIM_FREQUENCY_OK)
 		{
-			printk("Critical task: %u us is %u PWM periods; source_hrtim "
-				   "reaches at most %u (%u us): use a shorter period "
-				   "or source_tim6\n", (unsigned)task_period_us,
-				   (unsigned)repetition, (unsigned)HRTIM_MAX_REPETITION,
-				   (unsigned)(HRTIM_MAX_REPETITION * hrtim_period_us));
+			task_refusal_message("Critical task", rc, repetition, real_ns);
+			task_period = previous;
 			return -1;
 		}
 
-		task_period = task_period_us;
+		task_period_ns = real_ns;
 		user_periodic_task = periodic_task;
 		hrtim_PeriodicEvent_configure(MSTR, repetition, user_task_proxy);
+		hrtim_frequency_hook_set(task_frequency_check);
 
 		uninterruptibleTaskStatus = task_status_t::defined;
 
@@ -316,10 +436,9 @@ void scheduling_start_uninterruptible_synchronous_task(
 		 * readings stale (the frozen-sensor check then trips).
 		 */
 		do_data_dispatch = true;
-		uint32_t hrtim_period_us = hrtim_period_Master_get_us();
 		uint32_t per_dispatch = (interrupt_source == scheduling_interrupt_source_t::source_hrtim)
 		                        ? hrtim_PeriodicEvent_GetRep(MSTR)
-		                        : ((hrtim_period_us != 0) ? task_period / hrtim_period_us : 0);
+		                        : pwm_periods_per_task();
 		if (per_dispatch >= DataAPI::UNATTENDED_DMA_DEPTH)
 		{
 			printk("data: %u conversions per task period, more than the %u the Safety API's "
@@ -345,13 +464,11 @@ void scheduling_start_uninterruptible_synchronous_task(
 		}
 		else /* (interrupt_source == scheduling_interrupt_source_t::source_tim6) */
 		{
-			uint32_t hrtim_period_us = hrtim_period_Master_get_us();
-			if (hrtim_period_us == 0)
+			repetition = pwm_periods_per_task();
+			if (repetition == 0)
 			{
 				return;
 			}
-
-			repetition = task_period / hrtim_period_us;
 		}
 		spin.data.setRepetitionsBetweenDispatches(repetition);
 

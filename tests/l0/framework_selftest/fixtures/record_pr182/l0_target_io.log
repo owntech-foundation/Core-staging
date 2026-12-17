@@ -1,0 +1,50 @@
+@@	L0-IOM-01	PASS	env IO builds, flashes and answers over SWD	pio upload exit 0, magic 0x494f4d31	magic 0x494f4d31, boot 1
+@@	L0-IOM-02.a	PASS	VREFBUF enabled at 2.048 V before main() (R1)	ENVR 1, HIZ 0, VRS 00 (2.048 V), VRR 1	CSR 0x9: ENVR 1, HIZ 0, VRS 0, VRR 1
+@@	L0-IOM-02.b	PASS	DAC2 channel 1 initialised at boot: 2048, buffered, on its pin (R2)	EN1 1, MODE1 000, DOR1 2048	EN1 1, MODE1 000, DOR1 2048
+@@	L0-IOM-03.a	PASS	configurePin(n, OUTPUT), setPin(n), resetPin(n) on the 43 Spin GPIO pin numbers drive the MCU pin of the Spin pinout	MODER 01, ODR 1 after set, 0 after reset	all 43 right
+@@	L0-IOM-03.b	PASS	setPin(n) changes no other output	only the pin's own ODR bit	none
+@@	L0-IOM-03.c	PASS	Spin pin numbers with no GPIO (13: power, ground, ...) change nothing	no ODR bit changes	none
+@@	L0-IOM-04.a	PASS	configurePin(OUTPUT), setPin, resetPin, togglePin x2, writePin(1/0), readPin on an output, on PA7, PB2, PC12, PD2	MODER 01; ODR=IDR 1 / 0; toggle 1 then 0; write 1 then 0; readPin 1 then 0	all right
+@@	L0-IOM-04.b	PASS	configurePin(INPUT), (INPUT_PULLUP), readPin on PC13 (unconnected: the pull-up holds it high)	INPUT: MODER 00, PUPDR 00; INPUT_PULLUP: MODER 00, PUPDR 01; readPin 1	INPUT MODER 00 PUPDR 00; INPUT_PULLUP MODER 00 PUPDR 01; readPin 1
+@@	L0-IOM-05	PASS	setPin, resetPin, writePin(1), togglePin, togglePin, writePin(0) on PA7, PB2, PC12, PD2 (MUX -> CH1, VAVG)	high >= 2.8 V, low <= 0.4 V, in that order	PA7 3.40 V/0.00 V/3.40 V/0.00 V/3.40 V/0.00 V; PB2 3.40 V/0.00 V/3.40 V/0.00 V/3.40 V/-0.00 V; PC12 3.40 V/0.00 V/3.40 V/0.00 V/3.40 V/0.00 V; PD2 3.40 V/-0.00 V/3.40 V/-0.00 V/3.40 V/0.00 V
+@@	L0-IOM-06	PASS	turnOff (first call: lazy init), turnOn, toggle, toggle, turnOff on PA5 (led0)	MODER 01; ODR 0, 1, 0, 1, 0	led_off MODER 01 ODR 0, led_on MODER 01 ODR 1, led_toggle MODER 01 ODR 0, led_toggle MODER 01 ODR 1, led_off MODER 01 ODR 0
+@@	L0-IOM-07	PASS	turnOn, turnOff, toggle, toggle: PA5 level (MUX -> CH1, VAVG)	high >= 2.8 V, low <= 0.4 V	led_on 3.38 V, led_off 0.00 V, led_toggle 3.38 V, led_toggle 0.00 V
+@@	L0-IOM-08.a	PASS	initConstValue(1), setConstValue(1, 1, 1234 then 3000)	EN1 1, WAVE1 00, TEN1 0, DOR1 0 after init then 1234, 3000; MODE1 000 (buffered, on its pin)	EN1 1, WAVE1 00, TEN1 0, DOR1 0 -> 1234 -> 3000, MODE1 000
+@@	L0-IOM-08.b	PASS	initConstValue(2), setConstValue(2, 1, 1234 then 3000)	EN1 1, WAVE1 00, TEN1 0, DOR1 0 after init then 1234, 3000; MODE1 000 (buffered, on its pin)	EN1 1, WAVE1 00, TEN1 0, DOR1 0 -> 1234 -> 3000, MODE1 000
+@@	L0-IOM-08.c	PASS	initConstValue(3), setConstValue(3, 1, 1234 then 3000)	EN1 1, WAVE1 00, TEN1 0, DOR1 0 after init then 1234, 3000	EN1 1, WAVE1 00, TEN1 0, DOR1 0 -> 1234 -> 3000, MODE1 000
+@@	L0-IOM-08.d	INFO	DAC3 (no pin on the STM32G474): MODE1 set by initConstValue(3)	recorded	MODE1 000 (000 = external pin, buffered: DAC3 has no pin, RM0440 wants 011 for on-chip peripherals)
+@@	L0-IOM-09	PASS	setConstValue(1, 1, n) on PA4 (DAC1 OUT1, MUX -> CH1), n = 1024, 2048, 3072	median of 5 VAVG = n x 2.048 V / 4096 ±(30 mV + 3 %)	1024: 0.53 V, 2048: 1.05 V, 3072: 1.58 V
+@@	L0-IOM-10.a	PASS	currentModeInit(1, TIMA): sawtooth, decrementing	EN1 1, WAVE1 11 (sawtooth), STDIR1 0 (decrement), MODE1 001	EN1 1, WAVE1 11, STDIR1 0, MODE1 001; STR1 0x00c80fa0, STMODR 0x909 (trigger selection recorded)
+@@	L0-IOM-10.b	PASS	slopeCompensation(1, 1.5 V, 0.5 V): ramp starts at the peak and decrements	STRSTDATA1 = 1.5 V x 4096 / 2.048 = 3000; STINCDATA1 > 0	STRSTDATA1 3000, STINCDATA1 320 (12.4: reaches 0.5 V after 100 steps)
+@@	L0-IOM-10.c	PASS	currentModeInit(3, TIMB): sawtooth, decrementing	EN1 1, WAVE1 11 (sawtooth), STDIR1 0 (decrement), MODE1 011	EN1 1, WAVE1 11, STDIR1 0, MODE1 011; STR1 0x00c80fa0, STMODR 0xa0a (trigger selection recorded)
+@@	L0-IOM-10.d	PASS	slopeCompensation(3, 2.0 V, 1.0 V): ramp starts at the peak and decrements	STRSTDATA1 = 2.0 V x 4096 / 2.048 = 4000; STINCDATA1 > 0	STRSTDATA1 4000, STINCDATA1 320 (12.4: reaches 1.0 V after 100 steps)
+@@	L0-DAC-03.a	PASS	DAC2 output register at level 512	512	DOR 512
+@@	L0-DAC-04.a	PASS	PA6 mean voltage at level 512	0.256 V ±38 mV	0.262 V (+6 mV; 5 readings, spread 0 mV)
+@@	L0-DAC-03.b	PASS	DAC2 output register at level 1024	1024	DOR 1024
+@@	L0-DAC-04.b	PASS	PA6 mean voltage at level 1024	0.512 V ±45 mV	0.524 V (+12 mV; 5 readings, spread 1 mV)
+@@	L0-DAC-03.c	PASS	DAC2 output register at level 2048	2048	DOR 2048
+@@	L0-DAC-04.c	PASS	PA6 mean voltage at level 2048	1.024 V ±61 mV	1.052 V (+28 mV; 5 readings, spread 0 mV)
+@@	L0-DAC-03.d	PASS	DAC2 output register at level 3072	3072	DOR 3072
+@@	L0-DAC-04.d	PASS	PA6 mean voltage at level 3072	1.536 V ±76 mV	1.580 V (+44 mV; 5 readings, spread 0 mV)
+@@	L0-DAC-03.e	PASS	DAC2 output register at level 3584	3584	DOR 3584
+@@	L0-DAC-04.e	PASS	PA6 mean voltage at level 3584	1.792 V ±84 mV	1.843 V (+51 mV; 5 readings, spread 0 mV)
+@@	L0-DAC-05	INFO	PA6 mean voltage at level 0 (below the buffer's linear range)	recorded	0.026 V, DOR 0
+@@	L0-DAC-06	INFO	PA6 voltage against level: least-squares fit	recorded	2.110 V full scale (ideal 2.048), offset -3 mV
+@@	L0-IOM-11.a	PASS	initialize(1): COMP1, minus input DAC3 CH1, plus input PA1 (CompHAL.h)	EN 1, INMSEL 100, INPSEL 0, POL 0, HYST 0, BLANKSEL 0; PA1 analog (MODER 11)	{'EN': 1, 'INMSEL': 4, 'INPSEL': 0, 'POL': 0, 'HYST': 0, 'BLANKSEL': 0}; PA1 MODER 11
+@@	L0-IOM-11.b	PASS	initialize(3): COMP3, minus input DAC1 CH1, plus input PC1 (CompHAL.h)	EN 1, INMSEL 101, INPSEL 1, POL 0, HYST 0, BLANKSEL 0; PC1 analog (MODER 11)	{'EN': 1, 'INMSEL': 5, 'INPSEL': 1, 'POL': 0, 'HYST': 0, 'BLANKSEL': 0}; PC1 MODER 11
+@@	L0-IOM-11.c	PASS	initialize(2) (not 1 or 3) touches no comparator	COMP2 CSR 0	COMP2 CSR 0x0
+@@	L0-IOM-12.a	PASS	startLogIncrementalEncoder(TIMER4): TIM4 counting in encoder mode on PB6/PB7	CEN 1, SMS 0011 (encoder, both inputs), CC1S = CC2S = 01; pins AF, pull-up	CEN 1, SMS 0011, CC1S 01, CC2S 01; PB6/PB7 MODER 10/10, PUPDR 01/01
+@@	L0-IOM-12.b	PASS	getIncrementalEncoderValue(TIMER4): 0 before the start, then the counter (no edge on a bare CUT)	0 before; TIM CNT after	0 before; 0 after, CNT 0
+@@	L0-IOM-12.c	PASS	startLogIncrementalEncoder(TIMER3): TIM3 counting in encoder mode on PC6/PC7	CEN 1, SMS 0011 (encoder, both inputs), CC1S = CC2S = 01; pins AF, pull-up	CEN 1, SMS 0011, CC1S 01, CC2S 01; PC6/PC7 MODER 10/10, PUPDR 01/01
+@@	L0-IOM-12.d	PASS	getIncrementalEncoderValue(TIMER3): 0 before the start, then the counter (no edge on a bare CUT)	0 before; TIM CNT after	0 before; 1 after, CNT 1
+@@	L0-IOM-13.a	PASS	usart1Init(): USART1 9600 8N1, receive interrupt on	UE, RE, TE, RXNEIE 1; M 00 (8 bits), PCE 0, STOP 00; 170 MHz / BRR = 9600 ±1 %	CR1 0x2d (UE 1, RE 1, TE 1, RXNEIE 1, M 00, PCE 0), STOP 00, BRR 17708 -> 9600 baud
+@@	L0-IOM-13.b	PASS	usart1ReadChar() with nothing received (RX idle, pulled up)	'x' (UartHAL.h: no character waiting)	0x78 (x)
+@@	L0-IOM-14.a	PASS	usart1WriteChar('U') x 4000: frame on PB6 (TX, MUX -> CH1)	4800 Hz ±1 % square wave (9600 baud, 0x55 frames back to back), duty 0.50 ±0.05	4797 Hz, duty 0.50, max 3.63 V
+@@	L0-IOM-14.b	INFO	PB7 (RX, pulled up) during the same burst, before the swap	recorded (flat expected)	flat, max 3.52 V
+@@	L0-IOM-14.c	INFO	usart1ReadChar() after the bursts (does RX on PB7 hear TX on this bench?)	recorded ('x': nothing received)	0x78 (x); PB7 IDR 1; USART1 ISR 0x6000d0
+@@	L0-IOM-15	PASS	usart1SwapRxTx(), then usart1WriteChar('U'): TX leaves PB6	USART1 CR2.SWAP 1; PB6 flat during the burst (PB7 recorded)	USART1 SWAP 1 (LPUART1 SWAP 0); PB6 flat, max 3.52 V; PB7 4797 Hz, duty 0.50, max 3.61 V
+@@	L0-IOM-20	BLOCKED	loopback: readPin follows a driven input	-	nightly tier: tests/run_all.sh --l0 --target --nightly (or run.sh --run)
+@@	L0-IOM-21	BLOCKED	loopback: UART TX -> RX, usart1ReadChar	-	nightly tier: tests/run_all.sh --l0 --target --nightly (or run.sh --run)
+@@	L0-IOM-22	BLOCKED	loopback: encoder count follows quadrature edges	-	nightly tier: tests/run_all.sh --l0 --target --nightly (or run.sh --run)
+@@	L0-IOM-23	BLOCKED	loopback: comparator output flips across its DAC threshold	-	nightly tier: tests/run_all.sh --l0 --target --nightly (or run.sh --run)
+@@	L0-IOM-24	INFO	module duration (flash, profiles, scope)	recorded	245 s, 122 steps

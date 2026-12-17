@@ -35,6 +35,8 @@ def load():
     cat=json.loads(CATALOGUE.read_text(encoding='utf-8'))
     tabs={t['id'] for t in cat['tabs']}
     errors=[];seen=set()
+    errors+=[f'tab {t.get("id")}: no plain paragraph ("plain": why the tests exist, what and how, in plain words; the record shows it)'
+             for t in cat['tabs'] if not t.get('plain')]
     for t in cat['tests']:
         i=t.get('id','?')
         if not ID.match(i):errors.append(f'{i}: ID must look like L1-BST-01')

@@ -171,6 +171,105 @@ def bench_untrusted(rows: list[dict]) -> list[str]:
                    r["verdict"] == "BLOCKED" and not r["measured"].startswith("not requested")))
 
 
+def verdict_cell(r: dict) -> str:
+    if r["finding"]:
+        f = r["finding"]
+        return f"FAIL (known [{f['issue']}]({f['url']}))" if f["url"] else f"FAIL (known {f['issue']})"
+    return "FAIL (**new**)" if r["verdict"] == "FAIL" else r["verdict"]
+
+
+def count_text(items: list[dict]) -> str:
+    """"146 criteria: 141 pass, 5 fail (5 known)"."""
+    c = Counter(r["verdict"] for r in items)
+    known = sum(1 for r in items if r["finding"])
+    parts = [f"{c[v]} {v.lower()}" + (f" ({known} known)" if v == "FAIL" and known else "")
+             for v in ("PASS", "FAIL", "INFO", "BLOCKED") if c[v]]
+    return f"{len(items)} criteria: " + ", ".join(parts)
+
+
+def tab_of(rows: list[dict]) -> dict:
+    """Catalogue tab of each criterion: by its test case, else by the tab its prefix (L0-PWM) mostly belongs to.
+    @return {criterion id: tab id or ""} and the catalogue tabs in their order."""
+    try:
+        cat = json.loads((REPO / "tests/catalogue.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}, []
+    by_case = {t["id"]: t["tab"] for t in cat["tests"]}
+    by_prefix: dict[str, Counter] = {}
+    for t in cat["tests"]:
+        by_prefix.setdefault(t["id"].rsplit("-", 1)[0], Counter())[t["tab"]] += 1
+    out = {}
+    for r in rows:
+        case = case_of(r["id"])
+        prefix = case.rsplit("-", 1)[0]
+        out[r["id"]] = by_case.get(case) or (by_prefix[prefix].most_common(1)[0][0] if prefix in by_prefix else "")
+    return out, cat["tabs"]
+
+
+def coverage_part(path: Path) -> list[str]:
+    """The API coverage matrix (tests/common/coverage.py render), before the results."""
+    if not path.exists():
+        return ["## API coverage matrix", "", "No coverage matrix written (see the campaign log).", ""]
+    lines = path.read_text(encoding="utf-8").splitlines()
+    if lines and lines[0].startswith("### "):
+        lines[0] = "## " + lines[0][4:]
+    return lines + [""]
+
+
+def results_part(rows: list[dict], logs: list[Path]) -> list[str]:
+    """One section per catalogue tab: what the tests are for, the criteria table (counted, folded open when a
+    criterion failed or was blocked) and the log files that hold the full output."""
+    tabs_by_id, tabs = tab_of(rows)
+    groups: "OrderedDict[str, list[dict]]" = OrderedDict((t["id"], []) for t in tabs)
+    groups[""] = []
+    for r in rows:
+        groups.setdefault(tabs_by_id.get(r["id"], ""), []).append(r)
+    # A log goes with the tab of most of its criteria; a log without criteria (a flash log) with the test it
+    # belongs to (target_io_flash.log -> l0_target_io.log).
+    log_tab: dict[str, str] = {}
+    for log in logs:
+        mine = Counter(tabs_by_id.get(r["id"], "") for r in rows if r["log"] == log.name)
+        if mine:
+            log_tab[log.name] = mine.most_common(1)[0][0]
+    tests = sorted(((n[3:-4], t) for n, t in log_tab.items() if n.startswith("l0_")), key=lambda x: -len(x[0]))
+    for log in logs:
+        if log.name not in log_tab:
+            log_tab[log.name] = next((t for name, t in tests if log.name.startswith(name + "_")), "")
+    info = {t["id"]: t for t in tabs}
+    out = ["## Results", "",
+           "One section per type of test. Each table opens when a criterion failed or was blocked; "
+           "the rows that failed or were blocked come first.", ""]
+    for tab_id, items in groups.items():
+        files = [log.name for log in logs if log_tab.get(log.name) == tab_id]
+        if not items and not files:
+            continue
+        tab = info.get(tab_id, {"title": "Other", "plain": "Criteria that no catalogue tab claims."})
+        out += [f"### {tab['title']}", ""]
+        if tab.get("plain"):
+            out += [tab["plain"], ""]
+        if items:
+            cases = len({case_of(r["id"]) for r in items})
+            bad = any(r["verdict"] in ("FAIL", "BLOCKED") for r in items)
+            out += [f"<details{' open' if bad else ''}><summary>{cases} test cases, {count_text(items)}</summary>",
+                    "", "| Criterion | Description | Limit | Measured | Verdict |", "|---|---|---|---|---|"]
+            out += [f"| {r['id']} | {r['desc']} | {r['limit']} | {r['measured']} | {verdict_cell(r)} |"
+                    for r in sorted(items, key=sort_key)]
+            out += ["", "</details>", ""]
+        if files:
+            out += ["Raw data: " + ", ".join(f"`{f}`" for f in files) + ".", ""]
+    return out
+
+
+def calls_part(path: Path) -> list[str]:
+    """Calls by module (tests/common/coverage.py render), last."""
+    if not path.exists():
+        return []
+    return ["## Calls by module", "",
+            "Every public call of Core, by module, with the tests that check it (and their tier) or, when no test "
+            "checks it yet, the reason. Click a module to see its calls.", ""] + \
+        path.read_text(encoding="utf-8").splitlines() + [""]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", type=Path)
@@ -213,9 +312,7 @@ def main() -> int:
     plant = l1.get("plant_model", "none")
     contract = l1.get("contract", "v0")
 
-    cases: "OrderedDict[str, list[dict]]" = OrderedDict()
-    for row in sorted(rows, key=lambda r: r["id"]):
-        cases.setdefault(case_of(row["id"]), []).append(row)
+    cases = {case_of(r["id"]) for r in rows}
 
     out = []
     out += ["---",
@@ -265,7 +362,7 @@ def main() -> int:
                 "campaign ID and mark the finding Closed in §11.", ""]
     if counts["BLOCKED"]:
         blocked = sorted({case_of(r["id"]) for r in rows if r["verdict"] == "BLOCKED"})
-        out += [f"> **Blocked:** {', '.join(blocked)}. See the results table for the reason.", ""]
+        out += [f"> **Blocked:** {', '.join(blocked)}. See the results for the reason.", ""]
     if not rows:
         out += ["> **No criteria were reported.** Check the log files in this folder.", ""]
 
@@ -292,39 +389,20 @@ def main() -> int:
                 if counts[v]]
         out += ["```", ""]
 
-        out += ["## Test cases", "",
-                "| Test case | Criteria | Verdict |", "|---|---|---|"]
-        for case, items in cases.items():
-            verdicts = {r["verdict"] for r in items}
-            worst = next((v for v in ("FAIL", "BLOCKED", "PASS", "INFO") if v in verdicts),
-                         "?")
-            out.append(f"| {case} | {len(items)} | {worst} |")
+        out += coverage_part(args.out / "coverage.md")
+        out += results_part(rows, args.logs)
+    else:
+        out += ["## Raw data", "", "| File | Content |", "|---|---|"]
+        out += [f"| `{log.name}` | Full output of `{log.stem}` |" for log in args.logs]
         out.append("")
-
-        out += ["## Results", "",
-                "| Criterion | Description | Limit | Measured | Verdict |",
-                "|---|---|---|---|---|"]
-        for r in sorted(rows, key=sort_key):
-            verdict = r["verdict"]
-            if r["finding"]:
-                f = r["finding"]
-                link = f"[{f['issue']}]({f['url']})" if f["url"] else f["issue"]
-                verdict = f"FAIL (known {link})"
-            elif verdict == "FAIL":
-                verdict = "FAIL (**new**)"
-            out.append(f"| {r['id']} | {r['desc']} | {r['limit']} | {r['measured']} | {verdict} |")
-        out.append("")
-
-    out += ["## Raw data", "", "| File | Content |", "|---|---|"]
-    out += [f"| `{log.name}` | Full output of `{log.stem}` |" for log in args.logs]
     if l1:
-        out += ["| `l1-manifest.json` | Plant/profile/contract/toolchain identity |",
+        out += ["### L1 files", "", "| File | Content |", "|---|---|",
+                "| `l1-manifest.json` | Plant/profile/contract/toolchain identity |",
                 "| `firmware-manifest.json` | Exact Core/dependency sources and native C-Block hash |",
                 "| `contract.json` | Inputs, outputs and hardware-adapter assumptions |"]
         for file in sorted(args.out.glob("*/manifest.json")):
             out.append(f"| `{file.parent.name}/` | Scenario manifest, control.csv and waveforms.npz |")
-    out.append("")
-
+        out.append("")
     if new:
         out += ["## Follow-up", "",
                 "New failures: " + ", ".join(r["id"] for r in new) + ".", "",
@@ -332,6 +410,7 @@ def main() -> int:
                 "`needs-triage` label, quoting this campaign ID and the criterion IDs, "
                 "then add it to the findings register (procedure §8.4, §11). Known "
                 "failures already have an issue: comment there only if the behaviour changed.", ""]
+    out += calls_part(args.out / "coverage-calls.md")
 
     args.out.mkdir(parents=True, exist_ok=True)
     record = args.out / "record.md"

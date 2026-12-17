@@ -45,6 +45,7 @@
 
 /* Other modules public API */
 #include "SpinAPI.h"
+/* calibration_metadata.h (calibration_status_t, calibration_origin_t) comes with SpinAPI.h, through data_conversion.h */
 
 /* Device-tree related macros */
 
@@ -123,6 +124,12 @@ private:
 		int2float default_b;
 		int2float default_rdiv;
 		int2float default_t0;
+		/* The devicetree name, e.g. "V1_LOW", kept with a calibration */
+		const char*        name_string;
+		/* The calibration in use (see getCalibrationStatus) */
+		calibration_status_t calibration_status;
+		calibration_origin_t calibration_origin;
+		uint32_t             calibration_date;
 	} sensor_dt_data_t;
 
 
@@ -391,6 +398,70 @@ public:
 	int8_t storeParametersInMemory(sensor_t sensor_name);
 
 	/**
+	 * @brief Write the sensor's parameters in use to non-volatile memory,
+	 *        with their metadata: who made them, when, and the sensor's name.
+	 *
+	 * At the next boot the parameters are used only while the devicetree
+	 * still places this sensor on the same ADC channel (see
+	 * getCalibrationStatus). The one-argument form stores the origin
+	 * CALIBRATION_ORIGIN_UNKNOWN and the date 0.
+	 *
+	 * @param[in] sensor_name Name of the shield sensor.
+	 * @param[in] origin      CALIBRATION_ORIGIN_FACTORY or CALIBRATION_ORIGIN_USER.
+	 * @param[in] date        When the calibration was made, in seconds since
+	 *                        1970-01-01 UTC (the board has no clock); 0 if unknown.
+	 * @return `0` if stored, `-1` if the parameters or their metadata could
+	 *         not be written.
+	 */
+	int8_t storeParametersInMemory(sensor_t sensor_name,
+								   calibration_origin_t origin,
+								   uint32_t date);
+
+	/**
+	 * @brief Delete the sensor's stored parameters and their metadata from
+	 *        non-volatile memory. From the next boot, the sensor uses its
+	 *        devicetree values; until then it keeps the ones in use.
+	 *
+	 * @param[in] sensor_name Name of the shield sensor.
+	 * @return `0` if deleted (or nothing was stored), `-1` otherwise.
+	 */
+	int8_t forgetParametersInMemory(sensor_t sensor_name);
+
+	/**
+	 * @brief What the sensor's conversion uses, and why.
+	 *
+	 * Decided at boot (calibration_decide()): a stored calibration is used
+	 * when it has no metadata (stored before metadata existed, such as a
+	 * factory calibration) or when its metadata names this sensor. One
+	 * made for another sensor (the sensor moved to another channel in the
+	 * devicetree) is not used: CALIBRATION_SENSOR_MISMATCH. A successful
+	 * storeParametersInMemory() makes it CALIBRATION_STORED.
+	 *
+	 * @param[in] sensor_name Name of the shield sensor.
+	 */
+	calibration_status_t getCalibrationStatus(sensor_t sensor_name);
+
+	/**
+	 * @brief Who made the calibration in use: CALIBRATION_ORIGIN_UNKNOWN when
+	 *        it has no metadata or comes from the devicetree.
+	 */
+	calibration_origin_t getCalibrationOrigin(sensor_t sensor_name);
+
+	/**
+	 * @brief When the calibration in use was made, in seconds since
+	 *        1970-01-01 UTC; 0 when unknown or from the devicetree.
+	 */
+	uint32_t getCalibrationDate(sensor_t sensor_name);
+
+	/**
+	 * @brief A conversion parameter as the devicetree gives it, whatever is
+	 *        in use (gain and offset of a linear sensor; r0, b, rdiv and t0
+	 *        of a thermistor). 0 for a parameter the sensor does not have.
+	 */
+	float32_t getDefaultParameterValue(sensor_t sensor_name,
+									   parameter_t parameter_name);
+
+	/**
 	 * @brief Use this function to read the gain and offset parameters
 	 * 		  of the board to is non-volatile memory.
 	 *
@@ -529,6 +600,8 @@ private:
 	 *
 	 */
 	sensor_info_t getEnabledSensorInfo(sensor_t sensor_name);
+	sensor_dt_data_t* getSensorProps(sensor_t sensor_name);
+	calibration_status_t decideStoredCalibration(uint8_t dt_sensor_index);
 
 	/**
 	 * @brief    Builds the list of device-tree defined sensors for each ADC.

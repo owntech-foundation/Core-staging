@@ -1,0 +1,12 @@
+@@	L0-FWK-01	PASS	catalogue.json loads and is consistent	catalogue.py exit 0	Framework 13 tests implemented 13 partial 0 planned 0 blocked 0
+@@	L0-FWK-02	INFO	host Python	-	3.12.3
+@@	L0-FWK-03	PASS	review page dependencies	numpy and matplotlib in .venv	numpy 2.5.5 matplotlib 3.11.2
+@@	L0-FWK-04	PASS	a failed or blocked L0-CAL fails the campaign	exit 0, 1, 1, 1, 0	as expected
+@@	L0-FWK-05	PASS	a campaign stops after a failed or blocked L0-CAL	later tests not run and listed in the record	as expected
+@@	L0-FWK-06	PASS	test IDs are named by their level	L1-, L2- accepted; D-, L3- refused	as expected
+@@	L0-FWK-07	PASS	graduation report reproduces the pilot (Core#176)	six sections, the pilot's facts, 8 FAIL→PASS rows	as expected
+@@	L0-FWK-08	PASS	graduation report refused when the gate is not met	exit 2 with the reason, 8 cases	as expected
+@@	L0-FWK-10	PASS	a build that fails on a library clone is retried, then BLOCKED	clone fails once: PASS; twice: BLOCKED; compile error: FAIL, no retry	as expected
+@@	L0-FWK-09	PASS	the build refuses an image MCUboot would refuse	221,040 B fits, 221,324 B refused (limit 221,184 B)	as expected
+@@	L0-FWK-11	PASS	an invalid L0-CAL reading is retried up to 3 times, then BLOCKED	invalid twice then valid: PASS, retried 2 times; invalid 4 times: BLOCKED	as expected
+@@	L0-FWK-12	PASS	the harness picks OpenOCD 3.1200.0 by its version	3.1200.0 found as tool-openocd or tool-openocd@3.1200.0; SPOC_OPENOCD_DIR wins	as expected

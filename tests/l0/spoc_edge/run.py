@@ -101,7 +101,7 @@ def glitch_sweep(b, man, c1, c2, zero1):
         if st['rFault']:
             b.pwm(False)
             time.sleep(REPEAT_CLEAR_MS / 1000 + 0.2)
-            b.cut.set_value('Safety/xClear', 'true')
+            b.cut.set_value('SafetyTest/xClear', 'true')
             time.sleep(0.3)
             ok, why, _ = b.arm(zero1, None)
         time.sleep(0.2)
@@ -159,12 +159,12 @@ def main():
         time.sleep(0.2)
         tripped = b.safety()
         b.pwm(False)
-        b.cut.set_value('Safety/xClear', 'true')
+        b.cut.set_value('SafetyTest/xClear', 'true')
         time.sleep(0.3)
         st_refused = b.safety()
         b.level(zero1)
         time.sleep(0.3)
-        b.cut.set_value('Safety/xClear', 'true')
+        b.cut.set_value('SafetyTest/xClear', 'true')
         time.sleep(0.3)
         st_ok = b.safety()
         rep['02'] = {'tripped': tripped, 'refused': st_refused, 'after': st_ok}
@@ -195,7 +195,7 @@ def main():
         b.inj.level(int(round(trip.zero_mv(man, s2, b.vref))))
         b.level(zero1)
         time.sleep(0.5)
-        b.cut.set_value('Safety/xClear', 'true')
+        b.cut.set_value('SafetyTest/xClear', 'true')
         time.sleep(0.3)
 
         # 05 no trip just inside the thresholds, 10 s each
@@ -222,7 +222,7 @@ def main():
                               'threshold_mV': cc['threshold_mV'], 'fault': faults > 0, 'text': st['rText']})
                 if faults:
                     time.sleep(0.3)
-                    b.cut.set_value('Safety/xClear', 'true')
+                    b.cut.set_value('SafetyTest/xClear', 'true')
         rep['05'] = quiet
         for q in quiet:
             line(f"L0-EDG-05.{q['sensor']}.{q['bound']}", judge(not q['fault']),
@@ -282,7 +282,7 @@ def main():
         th = threading.Thread(target=second_fault)
         t_clear = time.time()
         th.start()
-        b.cut.set_value('Safety/xClear', 'true')
+        b.cut.set_value('SafetyTest/xClear', 'true')
         dt_clear_ms = (time.time() - t_clear) * 1e3
         th.join()
         dt_ms = (times['done'] - t_clear) * 1e3
@@ -291,7 +291,7 @@ def main():
         time.sleep(0.3)
         b.inj.level(zero2)
         time.sleep(0.3)
-        b.cut.set_value('Safety/xClear', 'true')
+        b.cut.set_value('SafetyTest/xClear', 'true')
         time.sleep(0.3)
         st = b.safety()
         rep['03'] = {'second_fault_after_ms': dt_ms, 'clear_reply_ms': dt_clear_ms, 'after_second_fault': st2,
@@ -303,7 +303,7 @@ def main():
     b = fresh_bench(man)
     try:
         boot = b.safety()
-        b.cut.set_value('Safety/xClear', 'true')
+        b.cut.set_value('SafetyTest/xClear', 'true')
         time.sleep(0.3)
         cleared = b.safety()
     finally:

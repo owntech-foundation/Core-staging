@@ -616,13 +616,55 @@ void hrtim_eev_set(hrtim_tu_number_t tu_number, hrtim_external_trigger_t eev);
  */
 hrtim_external_trigger_t hrtim_eev_get(hrtim_tu_number_t tu_number);
 
+/* Return codes of hrtim_change_frequency() and spin.pwm.setFrequency() (ADR 0019) */
+#define HRTIM_FREQUENCY_OK               0  /* done */
+#define HRTIM_FREQUENCY_BELOW_MIN       -1  /* below the timer's minimum frequency */
+#define HRTIM_FREQUENCY_TASK_TOLERANCE  -2  /* the critical task period would move more than its tolerance */
+#define HRTIM_FREQUENCY_TASK_REPETITION -3  /* the critical task would need more than 256 PWM periods */
+#define HRTIM_FREQUENCY_DISPATCH_BUFFER -4  /* one task period's conversions would not fit the data dispatch buffer */
+#define HRTIM_FREQUENCY_CURRENT_MODE    -5  /* a timing unit runs in current mode (Core-staging#177) */
+
+/**
+ * @brief Checks a frequency change against the critical task (ADR 0019).
+ *
+ * Called by hrtim_change_frequency() before it writes anything.
+ *
+ * @param[in]  new_master_period the master period the change would set, in counts
+ * @param[out] repetition        master repetition the task needs at that period, or 0 if the task does not use it
+ * @return HRTIM_FREQUENCY_OK, or the code that refuses the change
+ */
+typedef int8_t (*hrtim_frequency_hook_t)(uint32_t new_master_period, uint32_t *repetition);
+
+/**
+ * @brief Sets the check that hrtim_change_frequency() calls, or none (NULL).
+ *        The task API sets it while a critical task is defined on source_hrtim.
+ */
+void hrtim_frequency_hook_set(hrtim_frequency_hook_t hook);
+
+/**
+ * @brief Returns the master counter clock in Hz: 32 x the HRTIM clock / 2^CKPSC.
+ */
+uint64_t hrtim_master_clock_hz(void);
+
+/**
+ * @brief Returns the master period, in counts, that a frequency gives: the
+ *        master counter clock / frequency, rounded to the nearest count.
+ */
+uint32_t hrtim_master_period_for_frequency(uint32_t frequency);
+
 /**
  * @brief Change the frequency/period after it has been initialized.
+ *
+ * Keeps the duty cycles and phase shifts as ratios of the period, and the
+ * duty limits. With a critical task on the master's repetition event, every
+ * new value takes effect together at the task's next period: no PWM period
+ * mixes the old and the new settings (ADR 0019).
+ *
  * @param[in] new_frequency The new frequency in Hz
- * @warning The new frequency can't be inferior to the the one set
- *          in the initialization step.
+ * @return HRTIM_FREQUENCY_OK, or a negative HRTIM_FREQUENCY_* code: then
+ *         nothing changed.
  */
-void hrtim_change_frequency(uint32_t new_frequency);
+int8_t hrtim_change_frequency(uint32_t new_frequency);
 
 
 /**

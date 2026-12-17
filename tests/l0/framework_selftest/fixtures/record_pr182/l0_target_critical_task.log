@@ -1,0 +1,11 @@
+@@	L0-CTK-01	PASS	env CTK builds and flashes over the ST-Link	pio upload exit 0	exit 0, see target_critical_task_flash.log
+@@	L0-CTK-02.a1	PASS	createCritical(5000 us, source_hrtim) is refused	returns -1	returns -1
+@@	L0-CTK-02.a2	PASS	createCritical(1285 us, source_hrtim) is refused	returns -1	returns -1
+@@	L0-CTK-03.a	PASS	createCritical(1280 us, source_hrtim) is accepted	returns 0	returns 0
+@@	L0-CTK-04.a	PASS	source_hrtim task period on-chip (1280 us)	1280 us ±1%	1280.1 us (3235 runs in 4 s)
+@@	L0-CTK-05.a	PASS	source_hrtim task period on PA6 (1280 us)	1280 us ±1%	1280.1 us (median of 5 FREQuency readings)
+@@	L0-CTK-02.b1	PASS	createCritical(10000 us, source_tim6) is refused	returns -1	returns -1
+@@	L0-CTK-02.b2	PASS	createCritical(6554 us, source_tim6) is refused	returns -1	returns -1
+@@	L0-CTK-03.b	PASS	createCritical(6553 us, source_tim6) is accepted	returns 0	returns 0
+@@	L0-CTK-04.b	PASS	source_tim6 task period on-chip (6553 us)	6553 us ±1%	6552.2 us (632 runs in 4 s)
+@@	L0-CTK-05.b	PASS	source_tim6 task period on PA6 (6553 us)	6553 us ±1%	6552.0 us (median of 5 FREQuency readings)

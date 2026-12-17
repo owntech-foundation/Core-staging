@@ -1,0 +1,42 @@
+@@	L0-CMP-01.a	PASS	Comparator trips armed on FLT4 (I1_LOW) and FLT5 (I2_LOW)	armed, FLT4+FLT5, 2 trips	armed 1, mask 111111, 2 trips
+@@	L0-CMP-01.b	PASS	I1_LOW: comparator enabled and locked, inputs and polarity as allocated, DAC threshold	EN, LOCK, INPSEL 0, INMSEL 4, POL 0, DAC 3400	CSR 0x80000041, DAC 3400
+@@	L0-CMP-01.c	PASS	I2_LOW: comparator enabled and locked, inputs and polarity as allocated, DAC threshold	EN, LOCK, INPSEL 1, INMSEL 5, POL 0, DAC 3400	CSR 0x80000151, DAC 3400
+@@	L0-CMP-01.d	PASS	FLT4/FLT5: enabled, active high, internal source, 282 ns filter, locked	E=1 P=1 SRC=01 F=1000 LCK=1	FLT4 {'E': 1, 'P': 1, 'SRC0': 1, 'F': 8, 'LCK': 1}, FLT5 {'E': 1, 'P': 1, 'SRC0': 1, 'F': 8, 'LCK': 1}
+@@	L0-CMP-01.e	PASS	Every timer A-F listens to every armed fault input (FLT1-6), FLTLCK set	FLT1-6EN, FLTLCK on all six	AND of FLTxR 0x8000003f
+@@	L0-CMP-01.f	PASS	Fault interrupt enabled for every armed fault input, not the system fault	IER 0x5f (FLT1-5 bits 0-4, FLT6 bit 6)	IER 0x005f
+@@	L0-CMP-02	PASS	Writes to the locked COMP1/COMP3 CSR, FLTINR1/2 and every FLTxR change nothing	all 5 kept	kept 11111 (b0 COMP1, b1 COMP3, b2 FLTINR1, b3 FLTINR2, b4 FLTxR)
+@@	L0-CMP-03.a	PASS	I1_LOW (PA1, COMP1, FLT4): a step above the limit sets the HRTIM fault flag	flag set	mode output, tripped 001000
+@@	L0-CMP-03.b	PASS	I1_LOW (PA1, COMP1, FLT4): comparator output to HRTIM fault flag (comparator, 282 ns filter, fault input)	<= 0.5 us	0.153 us (26 cycles)
+@@	L0-CMP-03.f	INFO	I1_LOW (PA1, COMP1, FLT4): pin step to fault flag, including the GPIO write, the pad and the polling loop	information	0.718 us (122 cycles)
+@@	L0-CMP-03.c	PASS	I1_LOW (PA1, COMP1, FLT4): every PWM pin at its leg's safe state after the trip	0x020 on mask 0xff3	0x020
+@@	L0-CMP-03.d	PASS	I1_LOW (PA1, COMP1, FLT4): trip latched, PWM refused while latched	latched, refused	latched 1, refused 1
+@@	L0-CMP-03.e	PASS	I1_LOW (PA1, COMP1, FLT4): clear refused while beyond the limit, accepted once back, PWM back	refused, accepted, back	1, 1, 1
+@@	L0-CMP-04.a	PASS	I2_LOW (PC1, COMP3, FLT5): a step above the limit sets the HRTIM fault flag	flag set	mode output, tripped 010000
+@@	L0-CMP-04.b	PASS	I2_LOW (PC1, COMP3, FLT5): comparator output to HRTIM fault flag (comparator, 282 ns filter, fault input)	<= 0.5 us	0.153 us (26 cycles)
+@@	L0-CMP-04.f	INFO	I2_LOW (PC1, COMP3, FLT5): pin step to fault flag, including the GPIO write, the pad and the polling loop	information	0.718 us (122 cycles)
+@@	L0-CMP-04.c	PASS	I2_LOW (PC1, COMP3, FLT5): every PWM pin at its leg's safe state after the trip	0x020 on mask 0xff3	0x020
+@@	L0-CMP-04.d	PASS	I2_LOW (PC1, COMP3, FLT5): trip latched, PWM refused while latched	latched, refused	latched 1, refused 1
+@@	L0-CMP-04.e	PASS	I2_LOW (PC1, COMP3, FLT5): clear refused while beyond the limit, accepted once back, PWM back	refused, accepted, back	1, 1, 1
+@@	L0-CMP-05.a	PASS	A threshold written behind the API (DAC3 DHR) trips within one control period: latched, outputs off	latched TRIP, detail 0x100, outputs off	flags 111, detail 0x100
+@@	L0-CMP-05.b	PASS	Clear accepted once the threshold is restored	cleared	1
+@@	L0-CMP-06	PASS	setTripThreshold(I1_LOW, -7, 5) tightens (DAC 3000); then 6 A (looser) is refused	rc 0, rc -1, DAC 3000	rc 0, rc -1, DAC 3000
+@@	L0-CMP-07	PASS	A trip stays latched across a software reset; PWM refused until clearFault(), then back	latched, refused, cleared, back	1 reset(s), flags 1111
+@@	L0-AWD-01.a	PASS	ADC1/ADC2: overrun mode overwrite, hardware trigger	OVRMOD 1, EXTEN != 0	ADC1 CFGR 0x88c016a3, ADC2 CFGR 0x800016c3
+@@	L0-AWD-01.b	PASS	I1_LOW on ADC1 AWD1: channel 2, single channel, window 0-3441 (backs up the 3400 comparator 41 counts looser, #43), no filter (AWDFILT 0)	AWD1EN AWD1SGL AWD1CH=2, TR1 0x0d710000	CFGR 0x88c016a3, TR1 0x0d710000
+@@	L0-AWD-01.c	PASS	V_HIGH ADC1 AWD2 (ch 9, high 208), V1_LOW ADC1 AWD3 (ch 1, high 225), I2_LOW ADC2 AWD3 (ch 7, 0-215: its 3400 comparator + 41, >> 4); 8-bit windows, low side open for voltages	as allocated	AWD2CR 0x200 TR2 0xd00000, AWD3CR 0x2 TR3 0xe10000, ADC2 AWD3CR 0x80 TR3 0xd70000
+@@	L0-AWD-01.d	PASS	External events 1, 2, 3 and 6 sourced by the ADC watchdogs	EE1/2/3/6 SRC = 11	EECR1 0x000030c3, EECR2 0x00000003
+@@	L0-AWD-01.e	PASS	FLT1, FLT2, FLT3, FLT6: enabled, active high, source external event, no filter, locked	E=1 P=1 SRC=10 F=0 LCK=1	FLT1-3,6 ['0x83', '0x83', '0x83', '0x83'], SRC1 [1, 1, 1, 1]
+@@	L0-AWD-01.f	PASS	Data acquisition started by the Safety API with the watched channels; every watchdog self-test passed	started, ADC1 3 channels, ADC2 1, self-tests passed	started 1, ADC1 3, ADC2 1, passed 1
+@@	L0-AWD-01.g	PASS	All six fault inputs armed (comparators and watchdogs)	111111	111111
+@@	L0-AWD-02.a	PASS	V_HIGH above its window sets the HRTIM fault flag (FLT2)	flag set	mode output
+@@	L0-AWD-02.b	PASS	V_HIGH: step to fault flag	<= 60 us	5.57 us (947 cycles)
+@@	L0-AWD-02.c	PASS	V_HIGH: every PWM pin at its leg's safe state after the trip	0x020 on mask 0xff3	0x020
+@@	L0-AWD-02.d	PASS	V_HIGH: latched, PWM refused, clear refused while beyond, accepted once back, PWM back	latched, refused, refused, cleared, back	flags 11111
+@@	L0-SST-01.a	PASS	Fault levels from the devicetree: LEG1 (timer A) open, LEG2 (timer C) short-low: TC2 (low side) active	A 10/10, C 10/01, expected pins 0x020	A (2, 2), C (2, 1), expected 0x020
+@@	L0-SST-01.b	PASS	One safe output and two legs declared; setSafeState() refused once armed	outputs 1, legs 2, rc -1	outputs 1, legs 2, rc -1
+@@	L0-SST-02	PASS	After a comparator trip and a watchdog trip, LEG2 keeps its low side on and every other switch is off	0x020 both	comparator 0x020, watchdog 0x020
+@@	L0-SST-03	PASS	The safe output (test relay) drops to its safe level on a comparator trip, a watchdog trip and a threshold read-back	all three	111 (b0 comparator, b1 watchdog, b2 read-back)
+@@	L0-SST-04	PASS	A fault found by software (threshold read-back) stops through a real hardware fault (external event forced): LEG2 shorted, not opened	0x020, path external event	0x020, path external event
+@@	L0-SST-05	PASS	The fault description names the sensor, bound and path	contains "I1_LOW high limit (COMP1->FLT4)"	hardware trip: I1_LOW high limit (COMP1->FLT4); clear: PWM off, clearFault()
+@@	L0-SST-06	PASS	A second fault within the repeat-clear window needs a reboot	clear 0, then -2, still -2 later	[0, -2, -2]
+@@	L0-STK-09	PASS	A current reading unchanged for 2000 control periods with the PWM on: frozen-sensor self-test fault latched	fault 4 detail 7, a value read	fault 4 detail 7 sensor 3, value read 1 (0.000)

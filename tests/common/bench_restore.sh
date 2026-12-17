@@ -7,8 +7,8 @@
 ##
 ## On-target tests (those marked "## @flashes-cut") leave their own firmware on the CUT, and the SPOC tests
 ## need Core-CUT. Core-CUT lives in the private SPOC_Software repository (branch Core-CUT), so the bench host
-## keeps a checkout of it and names it in $SPOC_CUT_DIR. This script uploads it over the ST-Link (PlatformIO
-## env STLink), clears the Safety API's latched fault record (TAMP_BKP0R..BKP9R, cut_fault_record.py: these
+## keeps a checkout of it and names it in $SPOC_CUT_DIR. This script builds it (PlatformIO env
+## STLink), uploads it over the CUT's ST-Link (spoc_cut.cfg, $SPOC_CUT_STLINK), clears the Safety API's latched fault record (TAMP_BKP0R..BKP9R, cut_fault_record.py: these
 ## registers survive the reflash), then checks that the CUT's ThingSet shell answers as Core-CUT. The SPOC bench
 ## runner calls it before and after every campaign; run it by hand after a session that reflashed the CUT.
 ## @return 0 when the record is clear and the CUT answers as Core-CUT; 1 otherwise; 2 when $SPOC_CUT_DIR is not
@@ -27,12 +27,21 @@ fi
 . "$here/bench_lock.sh"
 bench_lock "tests/common/bench_restore.sh" || exit 1
 echo "bench_restore: uploading Core-CUT ($(git -C "$cut" rev-parse --short HEAD 2>/dev/null || echo '?')) over the ST-Link"
-if ! "$PIO" run -d "$cut" -e STLink -t upload; then
+# Core-CUT's env STLink builds the image; the upload goes through spoc_cut.cfg, not `pio -t upload`, so that it
+# reaches the probe named by $SPOC_CUT_STLINK when the partner Spin's ST-Link is plugged too (Core-staging#189).
+ocd=$(python3 "$here/openocd_dir.py")
+upload() {
+    mkdir -p "$cut/.pio/build/STLink/Kconfig"
+    "$PIO" run -d "$cut" -e STLink &&
+        "$ocd/bin/openocd" -d1 -s "$ocd/openocd/scripts" -f "$here/spoc_cut.cfg" \
+            -c "program $cut/.pio/build/STLink/firmware.mcuboot.bin 0x8047800 verify reset exit"
+}
+if ! upload; then
     # An interrupted build (a full disk, a killed job) leaves the incremental build inconsistent, and every later
     # restore then fails the same way: retry once from a clean build.
     echo "bench_restore: upload failed; retrying from a clean build of Core-CUT" >&2
     rm -rf "$cut/.pio/build/STLink"
-    if ! "$PIO" run -d "$cut" -e STLink -t upload; then
+    if ! upload; then
         echo "bench_restore: upload failed again" >&2
         exit 1
     fi

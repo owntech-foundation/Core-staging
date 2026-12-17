@@ -260,9 +260,10 @@ def pt(b):
     cid = 'L0-TKD-02'
     rc = s32(b.ret('CREATE_CRIT', HRTIM, 100, FN_NULL)[0])
     good &= line(f'{cid}.a', rc == -1, 'createCritical(nullptr, 100 us, source_hrtim)', 'returns -1', rc)
-    rc = s32(b.ret('CREATE_CRIT', HRTIM, 102, FN_COUNTER)[0])
-    good &= line(f'{cid}.b', rc == -1, 'createCritical(102 us, source_hrtim): not a multiple of the 5 us PWM period',
-                 'returns -1 (TaskAPI.h: an integer multiple of the HRTIM period)', rc)
+    # ADR 0019: the nearest whole number of PWM periods, refused beyond 5 %. 7 us -> 1 period (5 us), 29 % off.
+    rc = s32(b.ret('CREATE_CRIT', HRTIM, 7, FN_COUNTER)[0])
+    good &= line(f'{cid}.b', rc == -1, 'createCritical(7 us, source_hrtim): the nearest whole PWM period (5 us) is 29 % off',
+                 'returns -1 (TaskAPI.h, ADR 0019: more than 5 % from a whole number of PWM periods)', rc)
     rc = s32(b.ret('CREATE_CRIT', HRTIM, 100, FN_COUNTER)[0])
     good &= line(f'{cid}.c', rc == 0, 'createCritical(100 us, source_hrtim)', 'returns 0', rc)
 

@@ -46,7 +46,8 @@ STEP = dict(SET_SPIN_SERIAL=1, GET_SPIN_SERIAL=2, SET_SHIELD_SERIAL=3, GET_SHIEL
             GET_SPIN_VERSION=6, SET_SHIELD_VERSION=7, GET_SHIELD_VERSION=8, SET_SPIN_PASSWORD=9, GET_SPIN_PASSWORD=10,
             SET_SHIELD_PASSWORD=11, GET_SHIELD_PASSWORD=12, SET_EXTRA=13, GET_EXTRA=14, CLEAR_META=15, NVS_INFO=20,
             NVS_CLEAR_ALL=21, NVS_STORE=22, NVS_RETRIEVE=23, DATA_ENABLE=30, DATA_SET_LINEAR=31, DATA_STORE=32, DATA_RETRIEVE=33, DATA_GET=34,
-            SENS_ENABLE=40, SENS_SET_LINEAR=41, SENS_STORE=42, SENS_RETRIEVE=43, SENS_GET=44)
+            SENS_ENABLE=40, SENS_SET_LINEAR=41, SENS_STORE=42, SENS_RETRIEVE=43, SENS_GET=44,
+            SENS_STORE_META=45, SENS_FORGET=46, SENS_CAL=47)
 
 # docs/spin_metaDataAPI.md (MetaDataAPI.h constants)
 SERIAL_LEN = 13
@@ -69,6 +70,12 @@ ADC_1 = 1
 NOT_ADC_PIN = 3        # a Spin GND pin: no ADC channel
 DOC_PIN_NOT_FOUND = -2  # DataAPI.h store/retrieveConversionParametersFromMemory "-2 (ERROR_CHANNEL_NOT_FOUND): no ADC channel"
 V_HIGH_DT_GAIN = 0x3CF57710  # twist_v1_4_2.overlay default-gain of V_HIGH (offset 0)
+# Calibration metadata (calibration_metadata.h): V_HIGH is ADC1 channel 9 (twist_v1_4_2.overlay), so its parameters
+# are key ADC_CALIBRATION | 1 << 4 | 9 and its metadata CALIBRATION_METADATA | 1 << 4 | 9 (nvs_storage.h).
+V_HIGH_PARAMS_ID = 0x0219
+V_HIGH_META_ID = 0x0519
+CAL_DEVICETREE, CAL_STORED, CAL_STORED_NO_METADATA, CAL_SENSOR_MISMATCH = 0, 1, 2, 3
+ORIGIN_UNKNOWN, ORIGIN_FACTORY, ORIGIN_USER = 0, 1, 2
 
 BOOT_TIMEOUT_S = 30.0
 
@@ -89,6 +96,11 @@ CASES = [
     ('L0-NVS-14', 'module duration'),
     ('L0-NVS-15', 'a store on the CUT\'s NVS as found (before the module clears it)'),
     ('L0-NVS-16', 'nvs_storage_store_data / retrieve_data called directly'),
+    ('L0-NVS-17', 'calibration metadata stored with the parameters: origin, date, sensor name'),
+    ('L0-NVS-18', 'after a reset, a calibration naming its sensor is used, with its origin and date'),
+    ('L0-NVS-19', 'a calibration without metadata (stored before it existed, e.g. factory) is still used'),
+    ('L0-NVS-20', 'a calibration made for another sensor (moved channel) is not used: devicetree values'),
+    ('L0-NVS-21', 'forgetParametersInMemory: parameters and metadata gone, devicetree values after a reset'),
 ]
 
 
@@ -646,6 +658,77 @@ def run_phases(b, out):
     good &= clear_meta_keeps_others(b, v)
     good &= unknown_pin(b)
     good &= clear_all(b, v)
+    good &= calibration_metadata(b, v)
+    return good
+
+
+def metadata_entry(origin, date, sensor):
+    """The 32 bytes calibration_metadata.h documents: format 1, origin, 0, 0, date (LE), name NUL-padded to 24."""
+    return bytes([1, origin, 0, 0]) + struct.pack('<I', date) + sensor.encode().ljust(24, b'\0')
+
+
+def cal_state(b):
+    r, _ = b.step('SENS_CAL')
+    return r[0], r[1], r[2] & 0xFFFFFFFF, r[3] & 0xFFFFFFFF, r[4] & 0xFFFFFFFF
+
+
+def calibration_metadata(b, v):
+    """L0-NVS-17..21: the metadata beside V_HIGH's parameters, and the boot decision on the chip."""
+    good = True
+    rng = random.Random()
+    gain_bits, offset_bits = f32(rng.uniform(0.02, 0.04)), f32(rng.uniform(-0.5, 0.5))
+    date = 1765400000 + rng.randrange(1 << 20)   # random, so a value from an earlier run cannot pass
+    b.step('SENS_ENABLE', ADC_1)
+    b.step('SENS_SET_LINEAR', gain_bits, offset_bits)
+    r, _ = b.step('SENS_STORE_META', ORIGIN_USER, date)
+    st = cal_state(b)
+    rm, om = b.step('NVS_RETRIEVE', V_HIGH_META_ID, N_BYTES)
+    want = metadata_entry(ORIGIN_USER, date, 'V_HIGH')
+    good &= line('L0-NVS-17', r[0] == 0 and st[:3] == (CAL_STORED, ORIGIN_USER, date) and st[3] == V_HIGH_DT_GAIN
+                 and st[4] == 0 and rm[0] == 32 and om == want,
+                 'storeParametersInMemory(V_HIGH, user, date); status, origin, date, devicetree defaults; the entry',
+                 f'0; status {CAL_STORED}, origin {ORIGIN_USER}, date {date}; default gain {V_HIGH_DT_GAIN:#010x}, '
+                 f'offset 0; key {V_HIGH_META_ID:#06x} 32 B {want.hex()}',
+                 f'{r[0]}; status {st[0]}, origin {st[1]}, date {st[2]}; default gain {st[3]:#010x}, offset '
+                 f'{st[4]:#010x}; key {rm[0]} B {om[:max(rm[0], 0)].hex()}')
+
+    def after_reset(cid, what, expect_status, expect_origin, expect_date, applied):
+        boot = b.reset()
+        if boot is None:
+            return line(cid, False, f'reset: {what}', 'firmware boots', 'no report')
+        b.step('SENS_ENABLE', ADC_1)
+        st = cal_state(b)
+        s, _ = b.step('SENS_GET')
+        used = (s[1] & 0xFFFFFFFF, s[2] & 0xFFFFFFFF)
+        values = (gain_bits, offset_bits) if applied else (V_HIGH_DT_GAIN, 0)
+        return line(cid, st[:3] == (expect_status, expect_origin, expect_date) and used == values, what,
+                    f'status {expect_status}, origin {expect_origin}, date {expect_date}; V_HIGH uses '
+                    f'{"the stored" if applied else "the devicetree"} gain {values[0]:#010x}, offset {values[1]:#010x}',
+                    f'status {st[0]}, origin {st[1]}, date {st[2]}; gain {used[0]:#010x}, offset {used[1]:#010x}')
+
+    good &= after_reset('L0-NVS-18', 'after a reset, the stored calibration naming V_HIGH',
+                        CAL_STORED, ORIGIN_USER, date, True)
+    # A factory calibration stored before metadata existed: the parameters alone (the metadata entry deleted).
+    r, _ = b.step('NVS_STORE', V_HIGH_META_ID, 0)
+    good &= after_reset('L0-NVS-19', 'after a reset, parameters without metadata (as a factory calibration)',
+                        CAL_STORED_NO_METADATA, ORIGIN_UNKNOWN, 0, True)
+    # The sensor moved: the entry on V_HIGH's channel names V1_LOW, which the devicetree places elsewhere.
+    r, _ = b.step('NVS_STORE', V_HIGH_META_ID, 32, data=metadata_entry(ORIGIN_USER, date, 'V1_LOW'))
+    ok = line('L0-NVS-20.a', r[0] == 0, 'a metadata entry naming V1_LOW written on V_HIGH\'s channel', '0', r[0])
+    good &= ok and after_reset('L0-NVS-20', 'after a reset, a calibration made for another sensor',
+                               CAL_SENSOR_MISMATCH, ORIGIN_UNKNOWN, 0, False)
+    rp, _ = b.step('NVS_RETRIEVE', V_HIGH_PARAMS_ID, N_BYTES)
+    good &= line('L0-NVS-20.b', rp[0] > 0, 'the parameters it did not use are left in NVS',
+                 f'key {V_HIGH_PARAMS_ID:#06x} still read (> 0 B)', f'{rp[0]} B')
+    # Forget: store again, then forget.
+    b.step('SENS_STORE_META', ORIGIN_FACTORY, date)
+    r, _ = b.step('SENS_FORGET')
+    rp, _ = b.step('NVS_RETRIEVE', V_HIGH_PARAMS_ID, N_BYTES)
+    rm, _ = b.step('NVS_RETRIEVE', V_HIGH_META_ID, N_BYTES)
+    good &= line('L0-NVS-21.a', r[0] == 0 and rp[0] < 0 and rm[0] < 0, 'forgetParametersInMemory(V_HIGH)',
+                 'returns 0; both keys read < 0', f'{r[0]}; parameters {rp[0]}, metadata {rm[0]}')
+    good &= after_reset('L0-NVS-21', 'after a reset, a forgotten calibration', CAL_DEVICETREE, ORIGIN_UNKNOWN, 0,
+                        False)
     return good
 
 

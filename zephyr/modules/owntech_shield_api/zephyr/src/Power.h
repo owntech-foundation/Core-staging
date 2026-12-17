@@ -228,8 +228,10 @@ public:
 	 * limits so subsequent duty updates stay aligned with the new period.
 	 *
 	 * @param frequency switching frequency in Hz
+	 * @return `0` when done, or the negative code of spin.pwm.setFrequency()
+	 *         when refused: then nothing changed (ADR 0019).
 	 */
-	void setFrequency(uint32_t frequency);
+	int8_t setFrequency(uint32_t frequency);
 
 	/**
 	 * @brief Gets the currently configured shared PWM frequency in Hz.

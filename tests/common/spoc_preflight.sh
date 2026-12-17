@@ -10,6 +10,10 @@ for role in ${SPOC_ROLES:-mux cut}; do
   p=$($py -c "from spoc.boards import find; print(find('$role') or '')")
   [ -n "$p" ] && ok "$role Spin shell on $p" || miss "$role Spin (2fe3:0100)" "plug its USB, check it runs Core-${role^^}"
 done
+# The CUT's ST-Link: with the partner Spin's plugged too, SPOC_CUT_STLINK names it and its chip is the CUT
+# (cut_stlink.py, Core-staging#189). Here, in L0-CAL, a MISSING stops the campaign before any test flashes.
+line=$($py cut_stlink.py 2>&1 | tail -1)
+case "$line" in OK*) ok "${line#OK }" ;; *) rest=${line#MISSING CUT ST-Link: }; miss "CUT ST-Link" "$rest" ;; esac
 tmc=$($py -c "import rigol_mho as r; print(r.scope_path())")
 if [ ! -e "$tmc" ]; then miss "scope $tmc" "plug the MHO984 USB"
 elif [ ! -w "$tmc" ]; then miss "scope write access" "sudo cp tests/common/udev/99-rigol-usbtmc.rules /etc/udev/rules.d/ && sudo udevadm control --reload, then replug"

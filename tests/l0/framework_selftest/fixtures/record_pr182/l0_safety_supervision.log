@@ -1,0 +1,40 @@
+@@	L0-SUP-01.a	PASS	HRTIM system fault sources connected and locked (SYSCFG_CFGR2)	CLL SPL PVDL ECCL = 1111	1111
+@@	L0-SUP-01.b	PASS	PVD enabled before PVDL locks it	PVDE = 1	1
+@@	L0-SUP-01.c	PASS	Fault state Inactive on every output of timers A, C, D, E, F	FAULT1 = FAULT2 = 10	yes
+@@	L0-SUP-01.d	PASS	Watchdog timeout without a control task, worst case over the LSI range	<= 1000 us	949 us (PR 0, RLR 4095)
+@@	L0-SUP-02.a	PASS	No reset over 2 s with PWM on, watchdog fed by the kernel timer	0 resets	0 resets, flag 1
+@@	L0-SUP-02.b	PASS	No reset over 2 s with PWM on, watchdog fed by a 50 us control task	0 resets, > 30000 calls	0 resets, flag 1
+@@	L0-SUP-03.a	PASS	Watchdog timeout with a 2 ms control task	>= 6000 us (3 periods)	6915 us
+@@	L0-SUP-03.b	PASS	No reset over 1 s with a 2 ms control task	0 resets	0 resets
+@@	L0-SUP-04.a	PASS	Thread stack overflow: fatal error latched across the reset	latched fatal error, >= 1 reset	fault 1, 1 reset(s)
+@@	L0-SUP-04.b	PASS	Thread stack overflow: Zephyr reason recorded	2	2
+@@	L0-SUP-04.c	PASS	Thread stack overflow: every switching PWM pin low right after the handler disabled them	0x000 on mask 0xff3	0x000
+@@	L0-SUP-04.d	PASS	Thread stack overflow: time from the provoked fault to the outputs disabled	<= 10.0 us	0.94 us (159 cycles)
+@@	L0-SUP-04.e	PASS	Thread stack overflow: PWM refused while latched; clear refused with PWM on, accepted with PWM off; PWM back after clear	refused, refused, accepted, back	flags 1111 (b8 refused, b9 cleared, b10 back, b11 clear refused)
+@@	L0-SUP-05.a	PASS	Undefined instruction: fatal error latched across the reset	latched fatal error, >= 1 reset	fault 1, 1 reset(s)
+@@	L0-SUP-05.b	PASS	Undefined instruction: Zephyr reason recorded	0 or 36	36
+@@	L0-SUP-05.c	PASS	Undefined instruction: every switching PWM pin low right after the handler disabled them	0x000 on mask 0xff3	0x000
+@@	L0-SUP-05.d	PASS	Undefined instruction: time from the provoked fault to the outputs disabled	<= 10.0 us	0.99 us (169 cycles)
+@@	L0-SUP-05.e	PASS	Undefined instruction: PWM refused while latched; clear refused with PWM on, accepted with PWM off; PWM back after clear	refused, refused, accepted, back	flags 1111 (b8 refused, b9 cleared, b10 back, b11 clear refused)
+@@	L0-SUP-06.a	PASS	Control task never returns: watchdog reset, fault latched	latched watchdog, >= 1 reset	fault 2, 1 reset(s)
+@@	L0-SUP-06.b	PASS	Control task never returns: PWM refused while latched, back after clear	refused, accepted, back	flags 111
+@@	L0-SUP-07.a	PASS	Interrupts masked forever: watchdog reset, fault latched	latched watchdog, >= 1 reset	fault 2, 1 reset(s)
+@@	L0-SUP-07.b	PASS	Interrupts masked forever: PWM refused while latched, back after clear	refused, accepted, back	flags 111
+@@	L0-SUP-08.a	PASS	Cortex-M4 lockup: watchdog reset, fault latched	latched watchdog, >= 1 reset	fault 2, 1 reset(s)
+@@	L0-SUP-08.b	PASS	Cortex-M4 lockup: PWM refused while latched, back after clear	refused, accepted, back	flags 111
+@@	L0-SUP-08.c	INFO	Cortex-M4 lockup: HRTIM system fault turns the outputs off before the watchdog reset	every PWM pin low within 1 us of the lockup	measured on the SPOC bench with a scope: L0-CPU-01 (tests/l0/spoc_dead)
+@@	L0-SUP-09.a	PASS	A software reset keeps the latched fault	latched before and after the software reset	fault 1, still latched 1
+@@	L0-SUP-09.b	PASS	The latched fault clears with clearFault() after a software reset	cleared	1
+@@	L0-STK-01.a	PASS	Start-up self-tests: CPU registers, RAM, flash reference, clock, VREFINT	all five passed (31)	passed 11111
+@@	L0-STK-01.b	INFO	Start-up self-test durations and coverage	information	CPU 1 us, RAM 24793 us over 124944 B, flash CRC 2361 us over 123288 B, clock 256 us
+@@	L0-STK-01.c	PASS	System clock measured against the LSI (TIM5, 8 LSI periods)	38095 to 48528 counts	42439 counts (LSI 32.05 kHz)
+@@	L0-STK-01.d	PASS	VREF+ from VREFINT against the 2.048 V VREFBUF (±3 %)	1987 to 2109 mV	2050 mV (reading 2427)
+@@	L0-STK-01.e	PASS	Flash CRC covers the image only, not slot 1 or the NVS storage partition	123288 B (_flash_used)	123288 B
+@@	L0-STK-02.a	PASS	Run-time self-tests run: CPU registers, RAM passes, flash CRC passes, clock checks	CPU > 300, >= 1 RAM and flash pass, >= 3 clock	CPU 681, RAM passes 1, flash passes 5, clock 6
+@@	L0-STK-02.b	INFO	Longest run-time self-test slice (system work queue)	information	500 us
+@@	L0-STK-03	PASS	Injected RAM self-test failure: latched, PWM refused, clear refused (reboot only), clean after the reboot	fault 4 detail 2, refused, -2, clean	fault 4 detail 2, flags 111
+@@	L0-STK-04	PASS	Injected flash CRC self-test failure: latched, PWM refused, clear refused (reboot only), clean after the reboot	fault 4 detail 3, refused, -2, clean	fault 4 detail 3, flags 111
+@@	L0-STK-05	PASS	Injected clock self-test failure: latched, PWM refused, clear refused (reboot only), clean after the reboot	fault 4 detail 4, refused, -2, clean	fault 4 detail 4, flags 111
+@@	L0-STK-06	PASS	Injected CPU registers self-test failure: latched, PWM refused, clear refused (reboot only), clean after the reboot	fault 4 detail 1, refused, -2, clean	fault 4 detail 1, flags 111
+@@	L0-STK-07	PASS	A skipped program-flow checkpoint lets the watchdog reset the MCU; watchdog fault latched	>= 1 reset, fault 2, refused	1 reset(s), fault 2, refused 1
+@@	L0-STK-08	PASS	Control interrupts 4x faster than declared: self-test fault latched, PWM refused	fault 4 detail 6, refused, -2	fault 4 detail 6, flags 11

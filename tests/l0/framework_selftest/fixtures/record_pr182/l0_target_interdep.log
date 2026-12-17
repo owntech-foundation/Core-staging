@@ -1,0 +1,73 @@
+@@	L0-IDP-01	PASS	env IDP builds and flashes over the ST-Link	pio upload exit 0	exit 0, see target_interdep_flash.log
+@@	L0-IDP-02.a	PASS	source_hrtim 100 us at 200 kHz, before setFrequency: period and values per run	100 us ±1%, 20 values ±5%	100.0 us, 20.00 values per run (31312 runs in 3 s)
+@@	L0-IDP-03.a	PASS	source_hrtim 100 us: period after setFrequency(100 kHz)	within half a PWM period (5.00 us) of 100 us, +1% measurement	100.0 us, 10.00 values per run (31413 runs in 3 s)
+@@	L0-IDP-04.a	PASS	source_hrtim 100 us: every conversion reaches the task after setFrequency(100 kHz)	values per run = measured period x the PWM frequency ±5%	10.00 values per run, 10.00 conversions per run
+@@	L0-IDP-05.a	INFO	source_hrtim 100 us: HRTIM master after setFrequency(100 kHz)	recorded	MPER 54400, MREP 9 (repetition 10 x 10.000 us = 100.00 us)
+@@	L0-IDP-06.a	PASS	source_hrtim 100 us: setFrequency(100 kHz) return code	0 (done)	0 (done)
+@@	L0-IDP-11.a	PASS	source_hrtim 100 us: ADC trigger point after setFrequency(100 kHz)	CMP3 / PER of PWMA as before, ±1 count	PER 27200 -> 54400, CMP3 1632 -> 3264 (same place: 3264.0)
+@@	L0-IDP-09.a	PASS	source_hrtim: HRTIM master period after setFrequency(100 kHz)	MPER = 32 x 170 MHz / f = 54400 ±1	MPER 54400
+@@	L0-IDP-10.a	PASS	source_hrtim 100 us: task.getCriticalPeriodUs() after setFrequency(100 kHz)	= measured period ±1%	getter 100.00 us, measured 99.99 us
+@@	L0-IDP-02.b	PASS	source_hrtim 100 us at 200 kHz, before setFrequency: period and values per run	100 us ±1%, 20 values ±5%	100.0 us, 20.00 values per run (31413 runs in 3 s)
+@@	L0-IDP-03.b	PASS	source_hrtim 100 us: period after setFrequency(300 kHz)	within half a PWM period (1.67 us) of 100 us, +1% measurement	100.0 us, 30.00 values per run (31414 runs in 3 s)
+@@	L0-IDP-04.b	PASS	source_hrtim 100 us: every conversion reaches the task after setFrequency(300 kHz)	values per run = measured period x the PWM frequency ±5%	30.00 values per run, 30.00 conversions per run
+@@	L0-IDP-05.b	INFO	source_hrtim 100 us: HRTIM master after setFrequency(300 kHz)	recorded	MPER 18133, MREP 29 (repetition 30 x 3.333 us = 100.00 us)
+@@	L0-IDP-06.b	PASS	source_hrtim 100 us: setFrequency(300 kHz) return code	0 (done)	0 (done)
+@@	L0-IDP-11.b	PASS	source_hrtim 100 us: ADC trigger point after setFrequency(300 kHz)	CMP3 / PER of PWMA as before, ±1 count	PER 27200 -> 18133, CMP3 1632 -> 1088 (same place: 1088.0)
+@@	L0-IDP-09.b	PASS	source_hrtim: HRTIM master period after setFrequency(300 kHz)	MPER = 32 x 170 MHz / f = 18133 ±1	MPER 18133
+@@	L0-IDP-10.b	PASS	source_hrtim 100 us: task.getCriticalPeriodUs() after setFrequency(300 kHz)	= measured period ±1%	getter 100.00 us, measured 99.99 us
+@@	L0-IDP-02.c	PASS	source_hrtim 1000 us at 200 kHz, before setFrequency: period and values per run	1000 us ±1%	1000.0 us, 32.00 values per run (3142 runs in 3 s)
+@@	L0-IDP-03.c	PASS	source_hrtim 1000 us: period after setFrequency(400 kHz)	unchanged: 1000 us ±1% (refused)	1000.0 us, 32.00 values per run (3135 runs in 3 s)
+@@	L0-IDP-05.c	INFO	source_hrtim 1000 us: HRTIM master after setFrequency(400 kHz)	recorded	MPER 27200, MREP 199 (repetition 200 x 5.000 us = 1000.00 us)
+@@	L0-IDP-06.c	PASS	source_hrtim 1000 us: setFrequency(400 kHz) return code	-3 (more than 256 PWM periods)	-3 (more than 256 PWM periods)
+@@	L0-IDP-07.c	PASS	source_hrtim 1000 us: a refused setFrequency(400 kHz) changes nothing	MPER 27200 and MREP as before	MPER 27200 -> 27200, MREP 199 -> 199
+@@	L0-IDP-10.c	PASS	source_hrtim 1000 us: task.getCriticalPeriodUs() after setFrequency(400 kHz)	= measured period ±1%	getter 1000.00 us, measured 1000.00 us
+@@	L0-IDP-02.d	PASS	source_tim6 100 us at 200 kHz, before setFrequency: period and values per run	100 us ±1%, 20 values ±5%	100.0 us, 20.00 values per run (31412 runs in 3 s)
+@@	L0-IDP-03.d	PASS	source_tim6 100 us: period after setFrequency(100 kHz)	within half a PWM period (5.00 us) of 100 us, +1% measurement	100.0 us, 10.00 values per run (31413 runs in 3 s)
+@@	L0-IDP-04.d	PASS	source_tim6 100 us: every conversion reaches the task after setFrequency(100 kHz)	values per run = measured period x the PWM frequency ±5%	10.00 values per run, 10.00 conversions per run
+@@	L0-IDP-05.d	INFO	source_tim6 100 us: HRTIM master after setFrequency(100 kHz)	recorded	MPER 54400, MREP 0 (repetition 1, unused by TIM6)
+@@	L0-IDP-06.d	PASS	source_tim6 100 us: setFrequency(100 kHz) return code	0 (done)	0 (done)
+@@	L0-IDP-11.d	PASS	source_tim6 100 us: ADC trigger point after setFrequency(100 kHz)	CMP3 / PER of PWMA as before, ±1 count	PER 27200 -> 54400, CMP3 1632 -> 3264 (same place: 3264.0)
+@@	L0-IDP-10.d	PASS	source_tim6 100 us: task.getCriticalPeriodUs() after setFrequency(100 kHz)	= measured period ±1%	getter 100.00 us, measured 99.99 us
+@@	L0-IDP-02.e	PASS	source_tim6 20 us at 200 kHz, before setFrequency: period and values per run	20 us ±1%, 4 values ±5%	20.0 us, 4.00 values per run (156817 runs in 3 s)
+@@	L0-IDP-03.e	PASS	source_tim6 20 us: period after setFrequency(1000 kHz)	unchanged: 20 us ±1% (refused)	20.0 us, 4.00 values per run (157148 runs in 3 s)
+@@	L0-IDP-04.e	PASS	source_tim6 20 us: every conversion reaches the task after setFrequency(1000 kHz)	values per run = measured period x the PWM frequency ±5%	4.00 values per run, 4.00 conversions per run
+@@	L0-IDP-05.e	INFO	source_tim6 20 us: HRTIM master after setFrequency(1000 kHz)	recorded	MPER 27200, MREP 0 (repetition 1, unused by TIM6)
+@@	L0-IDP-06.e	PASS	source_tim6 20 us: setFrequency(1000 kHz) return code	-4 (a run does not fit the dispatch buffer)	-4 (a run does not fit the dispatch buffer)
+@@	L0-IDP-07.e	PASS	source_tim6 20 us: a refused setFrequency(1000 kHz) changes nothing	MPER 27200 and MREP as before	MPER 27200 -> 27200, MREP 0 -> 0
+@@	L0-IDP-10.e	PASS	source_tim6 20 us: task.getCriticalPeriodUs() after setFrequency(1000 kHz)	= measured period ±1%	getter 20.00 us, measured 20.00 us
+@@	L0-IDP-02.f	PASS	source_hrtim 100 us at 200 kHz, before setFrequency: period and values per run	100 us ±1%, 20 values ±5%	100.0 us, 20.00 values per run (31413 runs in 3 s)
+@@	L0-IDP-03.f	PASS	source_hrtim 100 us: period after setFrequency(50 kHz)	unchanged: 100 us ±1% (refused)	100.0 us, 20.00 values per run (31312 runs in 3 s)
+@@	L0-IDP-04.f	PASS	source_hrtim 100 us: every conversion reaches the task after setFrequency(50 kHz)	values per run = measured period x the PWM frequency ±5%	20.00 values per run, 20.00 conversions per run
+@@	L0-IDP-05.f	INFO	source_hrtim 100 us: HRTIM master after setFrequency(50 kHz)	recorded	MPER 27200, MREP 19 (repetition 20 x 5.000 us = 100.00 us)
+@@	L0-IDP-06.f	PASS	source_hrtim 100 us: setFrequency(50 kHz) return code	-1 (below the minimum frequency)	-1 (below the minimum frequency)
+@@	L0-IDP-07.f	PASS	source_hrtim 100 us: a refused setFrequency(50 kHz) changes nothing	MPER 27200 and MREP as before	MPER 27200 -> 27200, MREP 19 -> 19
+@@	L0-IDP-10.f	PASS	source_hrtim 100 us: task.getCriticalPeriodUs() after setFrequency(50 kHz)	= measured period ±1%	getter 100.00 us, measured 99.99 us
+@@	L0-IDP-02.g	PASS	source_hrtim 100 us at 200 kHz, before setFrequency: period and values per run	100 us ±1%, 20 values ±5%	100.0 us, 20.00 values per run (31413 runs in 3 s)
+@@	L0-IDP-03.g	PASS	source_hrtim 100 us: period after setFrequency(100.1 kHz)	within half a PWM period (5.00 us) of 100 us, +1% measurement	99.9 us, 10.00 values per run (31343 runs in 3 s)
+@@	L0-IDP-04.g	PASS	source_hrtim 100 us: every conversion reaches the task after setFrequency(100.1 kHz)	values per run = measured period x the PWM frequency ±5%	10.00 values per run, 10.00 conversions per run
+@@	L0-IDP-05.g	INFO	source_hrtim 100 us: HRTIM master after setFrequency(100.1 kHz)	recorded	MPER 54346, MREP 9 (repetition 10 x 9.990 us = 99.90 us)
+@@	L0-IDP-06.g	PASS	source_hrtim 100 us: setFrequency(100.1 kHz) return code	0 (done)	0 (done)
+@@	L0-IDP-11.g	PASS	source_hrtim 100 us: ADC trigger point after setFrequency(100.1 kHz)	CMP3 / PER of PWMA as before, ±1 count	PER 27200 -> 54346, CMP3 1632 -> 3261 (same place: 3260.8)
+@@	L0-IDP-09.g	PASS	source_hrtim: HRTIM master period after setFrequency(100.1 kHz)	MPER = 32 x 170 MHz / f = 54346 ±1	MPER 54346
+@@	L0-IDP-10.g	PASS	source_hrtim 100 us: task.getCriticalPeriodUs() after setFrequency(100.1 kHz)	= measured period ±1%	getter 99.90 us, measured 99.89 us
+@@	L0-IDP-02.h	PASS	source_hrtim 10 us at 200 kHz, before setFrequency: period and values per run	10 us ±1%, 2 values ±5%	10.0 us, 2.00 values per run (313498 runs in 3 s)
+@@	L0-IDP-03.h	PASS	source_hrtim 10 us: period after setFrequency(130 kHz)	unchanged: 10 us ±1% (refused)	10.0 us, 2.00 values per run (313532 runs in 3 s)
+@@	L0-IDP-04.h	PASS	source_hrtim 10 us: every conversion reaches the task after setFrequency(130 kHz)	values per run = measured period x the PWM frequency ±5%	2.00 values per run, 2.00 conversions per run
+@@	L0-IDP-05.h	INFO	source_hrtim 10 us: HRTIM master after setFrequency(130 kHz)	recorded	MPER 27200, MREP 1 (repetition 2 x 5.000 us = 10.00 us)
+@@	L0-IDP-06.h	PASS	source_hrtim 10 us: setFrequency(130 kHz) return code	-2 (task period beyond the tolerance)	-2 (task period beyond the tolerance)
+@@	L0-IDP-07.h	PASS	source_hrtim 10 us: a refused setFrequency(130 kHz) changes nothing	MPER 27200 and MREP as before	MPER 27200 -> 27200, MREP 1 -> 1
+@@	L0-IDP-10.h	PASS	source_hrtim 10 us: task.getCriticalPeriodUs() after setFrequency(130 kHz)	= measured period ±1%	getter 10.00 us, measured 10.00 us
+@@	L0-IDP-02.i	PASS	source_hrtim 100 us at 200 kHz, before setFrequency: period and values per run	100 us ±1%, 20 values ±5%	100.0 us, 20.00 values per run (31413 runs in 3 s)
+@@	L0-IDP-03.i	PASS	source_hrtim 100 us: period after setFrequency(100 kHz)	unchanged: 100 us ±1% (refused)	100.0 us, 20.00 values per run (31415 runs in 3 s)
+@@	L0-IDP-04.i	PASS	source_hrtim 100 us: every conversion reaches the task after setFrequency(100 kHz)	values per run = measured period x the PWM frequency ±5%	20.00 values per run, 20.00 conversions per run
+@@	L0-IDP-05.i	INFO	source_hrtim 100 us: HRTIM master after setFrequency(100 kHz)	recorded	MPER 27200, MREP 19 (repetition 20 x 5.000 us = 100.00 us)
+@@	L0-IDP-06.i	PASS	source_hrtim 100 us: setFrequency(100 kHz) return code	-5 (a unit in current mode)	-5 (a unit in current mode)
+@@	L0-IDP-07.i	PASS	source_hrtim 100 us: a refused setFrequency(100 kHz) changes nothing	MPER 27200 and MREP as before	MPER 27200 -> 27200, MREP 19 -> 19
+@@	L0-IDP-10.i	PASS	source_hrtim 100 us: task.getCriticalPeriodUs() after setFrequency(100 kHz)	= measured period ±1%	getter 100.00 us, measured 100.02 us
+@@	L0-IDP-09.ca	PASS	HRTIM master period after setFrequency(250 kHz)	MPER = 32 x 170 MHz / f = 21760 ±1	MPER 21760
+@@	L0-IDP-08.a	PASS	createCritical(100 us, source_hrtim) at 250 kHz	0, and the period within half a PWM period (2.00 us) of 100 us, +1% measurement	createCritical returned 0, 100.0 us, 25.00 values per run (31413 runs in 3 s)
+@@	L0-IDP-09.cb	PASS	HRTIM master period after setFrequency(300 kHz)	MPER = 32 x 170 MHz / f = 18133 ±1	MPER 18133
+@@	L0-IDP-08.b	PASS	createCritical(100 us, source_hrtim) at 300 kHz	0, and the period within half a PWM period (1.67 us) of 100 us, +1% measurement	createCritical returned 0, 100.0 us, 30.00 values per run (31414 runs in 3 s)
+@@	L0-IDP-09.cc	PASS	HRTIM master period after setFrequency(300 kHz)	MPER = 32 x 170 MHz / f = 18133 ±1	MPER 18133
+@@	L0-IDP-08.c	PASS	createCritical(99 us, source_hrtim) at 300 kHz	0, and the period within half a PWM period (1.67 us) of 99 us, +1% measurement	createCritical returned 0, 100.0 us, 30.00 values per run (31313 runs in 3 s)
+@@	L0-IDP-08.d	PASS	createCritical(7 us, source_hrtim) at 200 kHz	refused (-1): the task does not start	createCritical returned -1

@@ -1,0 +1,34 @@
+@@	L0-TIM-01	PASS	env TIM builds, flashes and runs	upload exit 0, createCritical 0, state DONE	state DONE, createCritical 0, 26998 task runs, 2.7 s
+@@	L0-TIM-02.probe_empty	INFO	probe.empty	recorded (INFO until a reference exists)	mean 15.0, sigma 0.0, worst 15, min 15 cycles (0.088 us, n 100); reported, not judged
+@@	L0-TIM-02.pwm_setDutyCycle	PASS	pwm.setDutyCycle	mean within reference 188.32 ± (max(10 %, 3 sigma) + 50)	mean 188.2, sigma 1.6, worst 204, min 188 cycles (1.107 us, n 100); -0 cycles within ±69
+@@	L0-TIM-02.pwm_setDutyCycleRaw	PASS	pwm.setDutyCycleRaw	mean within reference 168.0 ± (max(10 %, 3 sigma) + 50)	mean 173.0, sigma 0.0, worst 173, min 173 cycles (1.018 us, n 100); +5 cycles within ±67
+@@	L0-TIM-02.pwm_setPhaseShift	PASS	pwm.setPhaseShift	mean within reference 395.0 ± (max(10 %, 3 sigma) + 50)	mean 392.0, sigma 0.0, worst 392, min 392 cycles (2.306 us, n 100); -3 cycles within ±90
+@@	L0-TIM-02.pwm_setAdcTrigInstant	PASS	pwm.setAdcTrigInstant	mean within reference 235.11 ± (max(10 %, 3 sigma) + 50)	mean 236.2, sigma 1.5, worst 247, min 236 cycles (1.390 us, n 100); +1 cycles within ±74
+@@	L0-TIM-02.pwm_stopDualOutput	PASS	pwm.stopDualOutput	mean within reference 115.0 ± (max(10 %, 3 sigma) + 50)	mean 103.0, sigma 0.0, worst 103, min 103 cycles (0.606 us, n 100); -12 cycles within ±62
+@@	L0-TIM-02.pwm_startDualOutput	PASS	pwm.startDualOutput	mean within reference 273.0 ± (max(10 %, 3 sigma) + 50)	mean 301.0, sigma 0.0, worst 301, min 301 cycles (1.771 us, n 100); +28 cycles within ±77
+@@	L0-TIM-02.pwm_stopSingleOutput	PASS	pwm.stopSingleOutput	mean within reference 107.0 ± (max(10 %, 3 sigma) + 50)	mean 112.0, sigma 0.0, worst 112, min 112 cycles (0.659 us, n 100); +5 cycles within ±61
+@@	L0-TIM-02.pwm_startSingleOutput	PASS	pwm.startSingleOutput	mean within reference 289.0 ± (max(10 %, 3 sigma) + 50)	mean 297.0, sigma 0.0, worst 297, min 297 cycles (1.747 us, n 100); +8 cycles within ±79
+@@	L0-TIM-02.pwm_getPeriod	PASS	pwm.getPeriod	mean within reference 91.0 ± (max(10 %, 3 sigma) + 50)	mean 87.0, sigma 0.0, worst 87, min 87 cycles (0.512 us, n 100); -4 cycles within ±59
+@@	L0-TIM-02.data_getLatestValue	PASS	data.getLatestValue	mean within reference 564.3 ± (max(10 %, 3 sigma) + 50)	mean 569.3, sigma 2.4, worst 586, min 569 cycles (3.349 us, n 100); +5 cycles within ±106
+@@	L0-TIM-02.data_getLatestValueV	PASS	data.getLatestValueV	mean within reference 574.3 ± (max(10 %, 3 sigma) + 50)	mean 579.3, sigma 2.4, worst 596, min 579 cycles (3.408 us, n 100); +5 cycles within ±107
+@@	L0-TIM-02.data_peekLatestValue	PASS	data.peekLatestValue	mean within reference 467.35 ± (max(10 %, 3 sigma) + 50)	mean 470.2, sigma 1.7, worst 487, min 470 cycles (2.766 us, n 100); +3 cycles within ±97
+@@	L0-TIM-02.data_getRawValues	PASS	data.getRawValues	mean within reference 438.01 ± (max(10 %, 3 sigma) + 50)	mean 441.0, sigma 0.0, worst 441, min 441 cycles (2.594 us, n 100); +3 cycles within ±94
+@@	L0-TIM-02.data_getValues	PASS	data.getValues	mean within reference 1209.51 ± (max(10 %, 3 sigma) + 50)	mean 1209.3, sigma 2.4, worst 1226, min 1208 cycles (7.114 us, n 100); -0 cycles within ±171
+@@	L0-TIM-02.data_convertValue	PASS	data.convertValue	mean within reference 294.3 ± (max(10 %, 3 sigma) + 50)	mean 290.3, sigma 2.4, worst 307, min 290 cycles (1.708 us, n 100); -4 cycles within ±79
+@@	L0-TIM-02.data_triggerAcq	PASS	data.triggerAcq	mean within reference 193.12 ± (max(10 %, 3 sigma) + 50)	mean 193.0, sigma 0.0, worst 193, min 193 cycles (1.135 us, n 100); -0 cycles within ±69
+@@	L0-TIM-03.task0_period	INFO	task0.period	recorded (INFO until a reference exists)	mean 17000.0, sigma 7.0, worst 17280, min 16721 cycles (100.000 us, n 10000); error +0 ppm of 17000; reported, not judged
+@@	L0-TIM-04.task0_entryLatency	PASS	task0.entryLatency	mean within reference 328.76 ± (max(10 %, 3 sigma) + 50)	mean 320.4, sigma 894.5, worst 71815, min 221 cycles (1.885 us, n 9996); -8 cycles within ±3275
+@@	L0-TIM-04.task0_exitLatency	PASS	task0.exitLatency	mean within reference 538.62 ± (max(10 %, 3 sigma) + 50)	mean 513.0, sigma 734.9, worst 13123, min 408 cycles (3.018 us, n 9996); -26 cycles within ±2176
+@@	L0-TIM-04.task0_isrOverhead	PASS	task0.isrOverhead	mean within reference 867.38 ± (max(10 %, 3 sigma) + 50)	mean 833.4, sigma 1329.7, worst 77570, min 667 cycles (4.902 us, n 9996); -34 cycles within ±4466
+@@	L0-TIM-05.task0_irqHeldOff	PASS	task0.irqHeldOff	mean within reference 732.42 ± (max(10 %, 3 sigma) + 50)	mean 759.3, sigma 196.6, worst 849, min 0 cycles (4.466 us, n 9996); +27 cycles within ±789
+@@	L0-TIM-04.task0_body	PASS	task0.body	mean within reference 163.04 ± (max(10 %, 3 sigma) + 50)	mean 163.0, sigma 0.8, worst 170, min 90 cycles (0.959 us, n 10000); -0 cycles within ±66
+@@	L0-TIM-05.task0_otherIrq	INFO	task0.otherIrq	recorded (INFO until a reference exists)	mean 81.5, sigma 47.6, worst 13254, min 80 cycles (0.479 us, n 1964562); reported, not judged
+@@	L0-TIM-03.task_period	INFO	task.period	recorded (INFO until a reference exists)	mean 17000.0, sigma 7.0, worst 17301, min 16701 cycles (100.000 us, n 10000); error +0 ppm of 17000; reported, not judged
+@@	L0-TIM-04.task_entryLatency	PASS	task.entryLatency	mean within reference 1961.27 ± (max(10 %, 3 sigma) + 50)	mean 1990.8, sigma 1166.0, worst 97272, min 1886 cycles (11.711 us, n 9995); +30 cycles within ±2922
+@@	L0-TIM-04.task_exitLatency	PASS	task.exitLatency	mean within reference 562.44 ± (max(10 %, 3 sigma) + 50)	mean 517.7, sigma 713.2, worst 13422, min 401 cycles (3.045 us, n 9995); -45 cycles within ±2639
+@@	L0-TIM-04.task_isrOverhead	PASS	task.isrOverhead	mean within reference 2523.71 ± (max(10 %, 3 sigma) + 50)	mean 2508.5, sigma 1533.7, worst 100005, min 2340 cycles (14.756 us, n 9995); -15 cycles within ±4471
+@@	L0-TIM-05.task_irqHeldOff	PASS	task.irqHeldOff	mean within reference 557.64 ± (max(10 %, 3 sigma) + 50)	mean 659.7, sigma 321.2, worst 849, min 0 cycles (3.881 us, n 9995); +102 cycles within ±1187
+@@	L0-TIM-04.task_body	PASS	task.body	mean within reference 186.99 ± (max(10 %, 3 sigma) + 50)	mean 187.0, sigma 0.7, worst 187, min 115 cycles (1.100 us, n 10000); +0 cycles within ±69
+@@	L0-TIM-05.task_otherIrq	INFO	task.otherIrq	recorded (INFO until a reference exists)	mean 81.7, sigma 37.2, worst 13367, min 80 cycles (0.480 us, n 1751745); reported, not judged
+@@	L0-TIM-04.data_dispatch	PASS	data.dispatch	mean within reference 1632.51 ± (max(10 %, 3 sigma) + 50)	mean 1670.4, sigma 1469.6, worst 97051, min 1665 cycles (9.826 us, n 9995); +38 cycles within ±4368
+@@	L0-TIM-06	BLOCKED	PA6 task marker (high from task entry to exit) on the scope	period and pulse width on the MHO984	needs scope: PA6 is driven, the SPOC read is not written yet

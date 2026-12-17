@@ -256,6 +256,21 @@ static void _data_dispatch_release_all()
 	enabled_channels_count = nullptr;
 }
 
+bool data_dispatch_fits(uint32_t conversions)
+{
+	if ( (dispatch_ready == false) || (dispatch_type != task) || (enabled_channels_count == nullptr) )
+		return true;
+
+	for (uint8_t adc_index = 0 ; adc_index < ADC_COUNT ; adc_index++)
+	{
+		uint32_t channels = enabled_channels_count[adc_index];
+		if ( (channels > 0) &&
+		     ((uint64_t)conversions * channels * 2U > dma_buffer_sizes[adc_index]) )
+			return false;
+	}
+	return true;
+}
+
 void data_dispatch_init(dispatch_t dispatch_method, uint32_t repetitions)
 {
 	/* Restart: the DMA channels were stopped by data_dispatch_stop() */

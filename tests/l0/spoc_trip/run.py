@@ -19,6 +19,7 @@
 ##   .venv/bin/python tests/l0/spoc_trip/run.py --out DIR --env SAFETY_L0_TWIST --shield twist:1_4_2
 import argparse
 import json
+import re
 import struct
 import os
 import subprocess
@@ -37,6 +38,7 @@ from spoc.injector import Injector  # noqa: E402
 from mux_controller import MuxController, PIN_TO_ROUTE  # noqa: E402
 from thingset import ThingSetShell  # noqa: E402
 from openocd_dir import openocd_dir  # noqa: E402
+from cut_stlink import CFG as SPOC_CUT_CFG  # noqa: E402  (names the CUT's ST-Link, #189)
 
 PIO = os.path.expanduser(os.environ.get('PIO', '~/.platformio/penv/bin/pio'))
 MUX_FW = 'owntech-foundation/SPOC_Software mux-injector fe04fe3'
@@ -119,7 +121,7 @@ def check_running_image(path, wait_s=40):
     while time.time() < deadline:
         time.sleep(5)
         r = subprocess.run([os.path.join(ocd, 'bin', 'openocd'), '-d1', '-s', os.path.join(ocd, 'openocd', 'scripts'),
-                            '-f', 'interface/stlink.cfg', '-f', 'target/stm32g4x.cfg',
+                            '-f', SPOC_CUT_CFG,
                             '-c', 'init', '-c', f'mdw {addr} 8', '-c', 'exit'],   # one -c per command: a
                            capture_output=True, text=True, timeout=30)       # single 'init; mdw' prints nothing
         words = [w for ln in (r.stdout + r.stderr).splitlines() if ln.startswith(addr + ':')
@@ -134,7 +136,7 @@ def check_running_image(path, wait_s=40):
 def reset_cut():
     ocd = openocd_dir()
     subprocess.run([os.path.join(ocd, 'bin', 'openocd'), '-d0', '-s', os.path.join(ocd, 'openocd', 'scripts'),
-                    '-f', 'interface/stlink.cfg', '-f', 'target/stm32g4x.cfg', '-c', 'init; reset run; exit'],
+                    '-f', SPOC_CUT_CFG, '-c', 'init; reset run; exit'],
                    capture_output=True, timeout=30)
 
 
@@ -328,7 +330,22 @@ class Bench:
         return sensor_pin(self.man, sensor, lim['paths']['low'])
 
     def safety(self):
-        return self.group('Safety')
+        return self.group('SafetyTest')
+
+    def core_safety(self):
+        """Core's own Safety group, in every firmware with ThingSet (Core-staging#173); {} when the firmware has
+        none (Core before #173), so L0-TRP-08 fails instead of stopping the module."""
+        try:
+            return self.group('Safety')
+        except ValueError:
+            return {}
+
+    def core_clear(self):
+        """!Safety/xClearFault: (clearFault()'s return code or None, Core's group after it)."""
+        ok, resp = self.cut.exec_node('Safety/xClearFault')
+        m = re.search(r':8[45]\s+(-?\d+)', resp)
+        time.sleep(0.1)
+        return (int(m.group(1)) if ok and m else None), self.core_safety()
 
     def first_arming(self, held):
         """Arms once per boot with every held current pin at its 0 A level: the arming self-tests (window, idle
@@ -350,7 +367,7 @@ class Bench:
         time.sleep(0.2)
         st = self.safety()
         if st['rFault']:
-            self.cut.set_value('Safety/xClear', 'true')
+            self.cut.set_value('SafetyTest/xClear', 'true')
             time.sleep(0.2)
             st = self.safety()
             if st['rFault']:
@@ -412,6 +429,61 @@ def run_case(b, c):
     if fine is not None:
         res['error_mV'] = fine - thr
     return res
+
+
+def run_core_safety(b, c):
+    """L0-TRP-08: the latched fault over Core's ThingSet group (Core-staging#173), on the first comparator case that
+    passed: its text, a clear refused while the cause is still there, a clear accepted once it is gone, a new start."""
+    what = 'Core ThingSet group Safety (Core-staging#173)'
+    if c is None:
+        for x in 'abcd':
+            line(f'L0-TRP-08.{BOARD}.{x}', 'BLOCKED', what, 'a comparator case that passed', 'none passed')
+        return
+    sensor, thr, start = c['sensor'], c['threshold_mV'], c['start_mV']
+    sign = 1 if c['rises'] else -1
+    b.route(c['pin'], c['holds'])
+    ok, why, _ = b.arm(start, None)
+    trip = None
+    if ok:
+        trip, _, _, _ = b.ramp(start, min(max(thr + sign * BEYOND_MV, 0.0), b.vref), COARSE_MV)
+    b.pwm(False)
+    if trip is None:
+        for x in 'abcd':
+            line(f'L0-TRP-08.{BOARD}.{x}', 'BLOCKED', what, f'{sensor} tripped', why or 'no trip on the ramp')
+        return
+    beyond = trip + sign * 2 * COARSE_MV                      # the cause stays: the pin past its threshold
+    b.level(min(max(beyond, 0.0), b.vref))
+    time.sleep(SETTLE_S)
+    core, test = b.core_safety(), b.safety()
+    text = core.get('rFault', '')
+    line(f'L0-TRP-08.{BOARD}.a', judge(text.startswith('hardware trip') and sensor in text
+                                       and text == test.get('rText') and core.get('rClearRefusedUntilReboot') is False),
+         f'{sensor} trip latched: ?Safety rFault and rClearRefusedUntilReboot',
+         "the console's sentence (the test firmware's rText), naming the sensor; false",
+         f"{text!r}; rClearRefusedUntilReboot {core.get('rClearRefusedUntilReboot')}")
+    rc, after = b.core_clear()
+    res = after.get('rClearResult', '')
+    still = b.safety()['rFault']
+    line(f'L0-TRP-08.{BOARD}.b', judge(rc == -1 and res.startswith('refused: the cause is still there')
+                                       and sensor in res and bool(still)),
+         f'!Safety/xClearFault with PWM off and {sensor} still {abs(beyond - thr):.0f} mV past its threshold',
+         '-1; rClearResult "refused: the cause is still there (<fault>) ..."; fault still latched',
+         f'rc {rc}; {res!r}; latched {bool(still)}')
+    b.level(start)
+    time.sleep(SETTLE_S)
+    rc, after = b.core_clear()
+    res, text = after.get('rClearResult', ''), after.get('rFault', '')
+    line(f'L0-TRP-08.{BOARD}.c', judge(rc == 0 and res == 'cleared' and text == 'no fault'
+                                       and not b.safety()['rFault']),
+         f'!Safety/xClearFault with PWM off and {sensor} back inside its limit', '0; "cleared"; rFault "no fault"',
+         f'rc {rc}; {res!r}; rFault {text!r}')
+    b.pwm(True)
+    time.sleep(QUIET_S)
+    st = b.safety()
+    line(f'L0-TRP-08.{BOARD}.d', judge(bool(st['rArmed']) and st['rOutputs'] != 0 and not st['rFault']),
+         'PWM on again after the clear over ThingSet (no power cycle)', 'armed, outputs on, no fault',
+         f"armed {bool(st['rArmed'])}, outputs 0x{st['rOutputs']:x}, fault {st['rFault']}")
+    b.pwm(False)
 
 
 def verdict(c):
@@ -644,6 +716,8 @@ def main():
             results.append(r)
             line(case_id(c), v, what, f'trip fault on its path, outputs off, within ±{TOL_MV:g} mV of '
                  f"{c['threshold_mV']:.1f} mV", measured)
+        run_core_safety(b, next((r for r in results if r.get('kind') == 'comparator' and r.get('verdict') == 'PASS'),
+                                None))
         snapshot_idn = b.idn
     finally:
         b.close()

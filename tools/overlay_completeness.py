@@ -53,7 +53,7 @@ OUTSIDE = {'mux-spin-pin-1', 'mux-spin-pin-2'}
 
 # Gaps already ticketed: reported as KNOWN, not failing the check. A known gap that no longer occurs is reported, so
 # the entry can go.
-KNOWN = {'ownverter_v0_9_0: /power-shield: min-frequency': '#114'}
+KNOWN = {}
 BINDINGS = os.path.join(REPO, 'zephyr', 'dts', 'bindings')
 DT_CALL = re.compile(r'\bDT_(PROP|PROP_OR|PROP_BY_IDX|STRING_TOKEN|NODE_HAS_PROP|PHA_BY_IDX|PHANDLE)\s*\(')
 

@@ -1,0 +1,87 @@
+@@	L0-TKD-01	PASS	env TKD builds, flashes and answers over SWD	pio upload exit 0, magic 0x544b4431	magic 0x544b4431, boot 29
+@@	L0-TKD-03.a	PASS	startCritical before any createCritical does nothing	no critical run	0 runs
+@@	L0-TKD-02.a	PASS	createCritical(nullptr, 100 us, source_hrtim)	returns -1	-1
+@@	L0-TKD-02.b	PASS	createCritical(7 us, source_hrtim): the nearest whole PWM period (5 us) is 29 % off	returns -1 (TaskAPI.h, ADR 0019: more than 5 % from a whole number of PWM periods)	-1
+@@	L0-TKD-02.c	PASS	createCritical(100 us, source_hrtim)	returns 0	0
+@@	L0-TKD-03.b	PASS	startCritical(false) runs the 100 us HRTIM task	10000 runs/s ±1%	10000 runs/s (11374 runs)
+@@	L0-TKD-03.c	PASS	startCritical(false) leaves the DataAPI stopped	spin.data.started() false	started() False
+@@	L0-TKD-02.d	PASS	createCritical while the critical task runs	returns -1 (TaskAPI.h)	-1
+@@	L0-TKD-05.a	INFO	source_hrtim: critical runs during a 20 ms irq_lock(); interrupt priority	recorded	200 runs (200 if not masked); IPR 0x00, irq_lock BASEPRI 0x20
+@@	L0-TKD-04.a	PASS	stopCritical stops the task	no critical run over 0.3 s	0 runs
+@@	L0-TKD-04.b	PASS	startCritical after stopCritical resumes the task at its period	10000 runs/s ±1%	9999 runs/s
+@@	L0-TKD-02.e	PASS	createCritical(200 us, source_tim6) after stopCritical redefines the task	returns 0 (TaskAPI.h: the previous task must have been suspended)	0
+@@	L0-TKD-02.f	PASS	the redefined task runs at its own period and source	5000 runs/s ±1%	4999 runs/s (5687 runs)
+@@	L0-TKD-05.b	PASS	source_tim6: the task keeps running during a 20 ms irq_lock()	>= 95 of the 100 runs (zero-latency: above the kernel's masking)	100 runs
+@@	L0-TKD-05.c	PASS	source_tim6: interrupt priority above irq_lock()'s BASEPRI (Zephyr IRQ_ZERO_LATENCY)	IPR(TIM6_DAC) < BASEPRI	IPR 0x00, BASEPRI 0x20
+@@	L0-TKD-06.a	PASS	createBackground numbers the tasks after the executor (task 0)	returns 1, then 2	[1, 2]
+@@	L0-TKD-06.b	PASS	createBackground past CONFIG_OWNTECH_TASK_MAX_ASYNCHRONOUS_TASKS (3)	returns -1 (TaskAPI.h)	-1
+@@	L0-TKD-07.a	PASS	a created task does not run before startBackground	no loop	task 1: 0, task 2: 0
+@@	L0-TKD-07.b	PASS	startBackground runs the tasks	task 1 > 100 loops, task 2 > 1000 loops in 2.3 s	task 1: 327, task 2: 4937
+@@	L0-TKD-07.c	INFO	background task thread priority	recorded	task 1: 14, task 2: 14
+@@	L0-TKD-08.a	PASS	suspendBackgroundMs(10): mean loop period	10.0 to 10.2 ms (never shorter; +2 kernel ticks)	10.108 ms (min 10.080, max 10.135, n 230)
+@@	L0-TKD-09.a	PASS	suspendBackgroundUs(500): mean loop period	500 to 700 us (never shorter; +2 kernel ticks of 100 us)	600 us (min 537, max 662, n 3891)
+@@	L0-TKD-09.b	PASS	suspendBackgroundUs(2500): mean loop period	2500 to 2700 us (never shorter; +2 kernel ticks of 100 us)	2600 us (min 2540, max 2660, n 704)
+@@	L0-TKD-07.d	PASS	stopBackground(1) stops task 1 only	task 1 frozen, task 2 running over 0.5 s	task 1 +0, task 2 +246
+@@	L0-TKD-07.e	PASS	startBackground(1) after stopBackground resumes it	> 20 loops in 0.5 s	+83
+@@	L0-TKD-10.a	PASS	started() on a fresh boot	false	False
+@@	L0-TKD-10.b	PASS	peekLatestValue(34) before enable and start	NO_VALUE	NO_VALUE
+@@	L0-TKD-10.c	PASS	getLatestValue(34, &dataValid) before enable and start	NO_VALUE, DATA_IS_MISSING	NO_VALUE, dataValid 2
+@@	L0-TKD-18.d	FAIL	convertValue on a pin not enabled	returns -5000 (DataAPI.h)	-2
+@@	L0-TKD-19.d	PASS	getConversionParameterType on a pin not enabled	returns -5 (DataAPI.h)	-5
+@@	L0-TKD-19.e	FAIL	getConversionParameterValue(gain) on a pin not enabled	returns -5000 (DataAPI.h)	-2
+@@	L0-TKD-18.e	PASS	convertValue(34, 1000) after enable, before start, no parameters set	NO_VALUE (DataAPI.h); never a read through a null pointer	NO_VALUE
+@@	L0-TKD-19.a	PASS	setConversionParametersLinear(35, 0.5, 10) then getConversionParameterValue	gain 0.5, offset 10	gain 0.5, offset 10
+@@	L0-TKD-19.b	PASS	getConversionParameterType after setConversionParametersLinear	conversion_linear (0)	0
+@@	L0-TKD-21.g	INFO	NVS before the store: storage version in NVS, current version, free bytes	recorded	in NVS 0x0001, current 0x0001, free 2008; raw nvs_storage_store_data of 32 bytes 0, delete 0
+@@	L0-TKD-21.a	PASS	storeConversionParametersInMemory(52), linear 0.25 / 3	returns 0	0
+@@	L0-TKD-21.b	PASS	storeConversionParametersInMemory(51), NTC	returns 0	0
+@@	L0-TKD-21.c	PASS	storeConversionParametersInMemory on a pin with no ADC	returns -2 (DataAPI.h: ERROR_CHANNEL_NOT_FOUND)	-2
+@@	L0-TKD-20.a	PASS	getConversionParameterType after setConversionParametersNtcThermistor	conversion_therm (1)	1
+@@	L0-TKD-20.b	PASS	getConversionParameterValue(r0, b, rdiv, t0) after setConversionParametersNtcThermistor	r0 10000, b 3950, rdiv 10000, t0 298.15	10000, 3950, 10000, 298.15
+@@	L0-TKD-11.a	PASS	start()	returns 0	0
+@@	L0-TKD-11.b	PASS	started() after start()	true	True
+@@	L0-TKD-11.c	PASS	start() a second time	returns -1 (DataAPI.h)	-1
+@@	L0-TKD-11.d	PASS	enableAcquisition(32) after start()	returns -1 (DataAPI.h: before start)	-1
+@@	L0-TKD-12.a	PASS	configureTriggerSource(ADC_2, TRIG_SOFTWARE)	ADC2 CFGR EXTEN 0 (software)	CFGR 0x80000003 (EXTEN 0, EXTSEL 0, DISCEN 0, DISCNUM 0), CR 0x50000001
+@@	L0-TKD-12.b	FAIL	ADC_1 left at its default trigger source	TRIG_PWM (DataAPI.h): EXTEN 1 (rising), EXTSEL 21 (HRTIM_ADC_TRG1)	CFGR 0x80000003 (EXTEN 0, EXTSEL 0, DISCEN 0, DISCNUM 0), CR 0x50000001
+@@	L0-TKD-13.a	PASS	discontinuous mode by default	ADC2 CFGR DISCEN 0 (DataAPI.h)	CFGR 0x80000003 (EXTEN 0, EXTSEL 0, DISCEN 0, DISCNUM 0), CR 0x50000001
+@@	L0-TKD-13.b	PASS	DMA on for the enabled ADC	ADC2 CFGR DMAEN 1	CFGR 0x80000003 (EXTEN 0, EXTSEL 0, DISCEN 0, DISCNUM 0), CR 0x50000001
+@@	L0-TKD-14.a	PASS	peekLatestValue(34) after start, before any trigger	NO_VALUE	NO_VALUE
+@@	L0-TKD-14.b	PASS	triggerAcquisition(ADC_2) once, then getRawValues(34)	1 value, 1000 ±150 (DAC2 level)	1 value(s), 990
+@@	L0-TKD-14.c	PASS	getRawValues(35): the other channel of the sequence	1 value	1 value(s)
+@@	L0-TKD-14.d	PASS	getRawValues(34) again, no trigger since	0 values (consumed)	0 value(s)
+@@	L0-TKD-14.e	PASS	triggerAcquisition(ADC_2) x10, then getRawValues(34)	10 values, each 1000 ±150	10 values, min 990, max 991
+@@	L0-TKD-14.f	PASS	the values follow the input (DAC2 to 3000)	3 values, last 3000 ±150	3 values, last 2991
+@@	L0-TKD-15.a	PASS	peekLatestValue(34) twice after 3 triggers	3000 ±150 (default gain 1), the same value twice	2990, 2990
+@@	L0-TKD-15.b	PASS	getRawValues(34) after the peeks	3 values (peek consumed nothing)	3 value(s)
+@@	L0-TKD-15.c	PASS	peekLatestValue on a pin with no ADC	NO_VALUE	NO_VALUE
+@@	L0-TKD-16.a	PASS	getLatestValue(35, &dataValid) after a trigger	DATA_IS_OK, value = 0.5 x raw + 10 (integer raw)	535.5 (raw 1051), dataValid 0
+@@	L0-TKD-16.b	PASS	getLatestValue(35, &dataValid) again, no trigger since	the same value, DATA_IS_OLD	535.5, dataValid 1
+@@	L0-TKD-16.c	PASS	getLatestValue(34) without dataValid	3000 ±150	2991
+@@	L0-TKD-16.d	PASS	getLatestValue on a pin with no ADC	NO_VALUE, DATA_IS_MISSING	NO_VALUE, dataValid 2
+@@	L0-TKD-17.a	PASS	getValues(35) after 5 triggers (gain 0.5, offset 10)	5 values, each 0.5 x raw + 10 for an integer raw in 0..4095	5 values, 0 not of that form, first 535.5, last 542.5
+@@	L0-TKD-17.b	PASS	getValues(34) (default gain 1, offset 0)	5 values, integer, last 3000 ±150	5 values, 0 not integer, last 2991
+@@	L0-TKD-17.c	PASS	getValues(34) again, no trigger since	0 values	0 values
+@@	L0-TKD-18.a	PASS	convertValue(35, 1000), linear 0.5 / 10	510 exactly	510
+@@	L0-TKD-18.b	PASS	convertValue(51, 2048), NTC r0 10k, B 3950, rdiv 10k, T0 298.15 K	44.13 °C ±0.05 (Beta model, VREF 2.048 V, divider on 3.3 V)	44.128
+@@	L0-TKD-18.c	FAIL	convertValue on a pin with no ADC	returns -5000 (DataAPI.h)	-2
+@@	L0-TKD-23.a	PASS	heap bytes allocated around 100 rounds of the hot-path calls	unchanged (triggerAcquisition, getRawValues, getValues, peekLatestValue, getLatestValue, convertValue)	2504 -> 2504 bytes over 600 calls
+@@	L0-TKD-22.a	PASS	stop()	returns 0	0
+@@	L0-TKD-22.b	PASS	started() after stop()	false	False
+@@	L0-TKD-22.c	PASS	stop() a second time	returns -1 (DataAPI.h)	-1
+@@	L0-TKD-22.d	PASS	getRawValues(34) after stop()	0 values	0 value(s)
+@@	L0-TKD-22.e	PASS	start() again after stop()	returns 0	0
+@@	L0-TKD-22.f	PASS	samples after the restart (2 triggers)	2 values, 3000 ±150	2 value(s), last 2990
+@@	L0-TKD-22.g	PASS	ten more stop()/start() cycles, then 2 triggers	all return 0, heap bytes unchanged, at least 2 values, last 3000 ±150	returns [0]; heap 2504 -> 2504; 2 value(s), last 2991
+@@	L0-TKD-21.d	PASS	retrieveConversionParametersFromMemory(52) after a reset	returns 0; linear, gain 0.25, offset 3	returns 0; type 0, gain 0.25, offset 3
+@@	L0-TKD-21.e	PASS	retrieveConversionParametersFromMemory(51) after a reset (NTC)	returns 0; conversion_therm, convertValue(51, 2048) 44.13 °C	returns 0; type 1, convertValue 44.128
+@@	L0-TKD-21.f	INFO	retrieve after the clean-up deleted the entries	recorded (-4: nothing for this pin)	-4
+@@	L0-TKD-24.a	PASS	createCritical(data task, 100 us, source_tim6)	returns 0	0
+@@	L0-TKD-24.b	PASS	startCritical(true) starts the DataAPI	spin.data.started() true (TaskAPI.h)	True
+@@	L0-TKD-12.c	PASS	configureTriggerSource(ADC_2, TRIG_PWM)	ADC2 CFGR EXTEN 1 (rising), EXTSEL 22 (HRTIM_ADC_TRG3)	CFGR 0x800106c3 (EXTEN 1, EXTSEL 22, DISCEN 1, DISCNUM 0), CR 0x50000005
+@@	L0-TKD-13.c	PASS	configureDiscontinuousMode(ADC_2, 1)	ADC2 CFGR DISCEN 1, DISCNUM 0 (one rank per trigger)	CFGR 0x800106c3 (EXTEN 1, EXTSEL 22, DISCEN 1, DISCNUM 0), CR 0x50000005
+@@	L0-TKD-24.c	PASS	the TIM6 task keeps running with the hot-path calls, the board alive	>= 90 % of 10000 runs/s over 2.3 s, executor answering	23365 runs
+@@	L0-TKD-24.d	PASS	getValues(35) in the task: every sample	233650 (10 per run) ±2 %	getValues 233650
+@@	L0-TKD-24.e	PASS	convertValue and getValues in the task	convertValue(35, 1000) = 510; getValues = 0.5 raw + 10	convertValue 510; last value 161.5
+@@	L0-TKD-24.f	PASS	peekLatestValue(34) and getLatestValue(34, &dataValid) in the task	2000 ±150 (DAC2 level); DATA_IS_OK in >= 99 % of runs (10 new samples each run)	peek 1990, latest 1990, DATA_IS_OK in 23365 of 23365 runs
+@@	L0-TKD-25	INFO	module duration (flash, three profiles)	recorded	160 s, 141 steps

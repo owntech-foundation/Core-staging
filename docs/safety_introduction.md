@@ -56,6 +56,24 @@ The PWM stays refused until you call `safety.clearFault()` with the PWM off. `sa
 software trip: V_HIGH 52.3 above high limit; clear: PWM off, clearFault()
 ```
 
+### From a computer, over ThingSet
+
+When your firmware has ThingSet on, Core publishes the latched fault in the `Safety` group, so a tool on the computer (OwnStudio, a terminal) can show it and clear it without a power cycle:
+
+| Item | What it is |
+|---|---|
+| `rFault` | the text above, or `no fault` |
+| `rClearRefusedUntilReboot` | `true` when only a reboot clears the fault (`safety.rebootRequired()`) |
+| `xClearFault` | calls `safety.clearFault()`; answers 0 (cleared), -1 (refused) or -2 (reboot only) |
+| `rClearResult` | why the last clear was refused, for example `refused: a PWM output is still enabled; turn the PWM off, then clear` |
+
+```
+?Safety
+!Safety/xClearFault
+```
+
+Turn it off with `CONFIG_OWNTECH_SAFETY_THINGSET=n` in `prj.conf`.
+
 The older functions still work:
 
 - `setChannelReaction()` sets the safe state of every leg. Call it before the PWM is initialised.

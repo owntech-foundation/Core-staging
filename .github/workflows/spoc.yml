@@ -200,17 +200,12 @@ jobs:
             echo "No record written: see the Campaign step's log." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
+          # The record holds the coverage matrix (before the results) and the calls by module (at the end).
           awk 'NR==1 && /^---$/ {fm=1; next} fm && /^---$/ {fm=0; next} !fm' "$rec" >> "$GITHUB_STEP_SUMMARY"
           verdict=$(sed -n 's/^verdict: //p' "$rec" | head -1)
           summary=$(grep -m1 '^\*\*Campaign verdict' "$rec" | sed 's/\*\*//g')
           echo "verdict=${verdict:-UNKNOWN}" >> "$GITHUB_OUTPUT"
           echo "summary=${summary}" >> "$GITHUB_OUTPUT"
-
-      - name: Coverage matrix
-        if: always()
-        run: |
-          cov=$(ls -1d tests/out/*/coverage.md 2>/dev/null | tail -1)
-          [ -n "$cov" ] && cat "$cov" >> "$GITHUB_STEP_SUMMARY" || echo "No coverage matrix written." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the campaign
         if: always()

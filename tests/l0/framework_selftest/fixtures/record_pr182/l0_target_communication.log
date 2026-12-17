@@ -1,0 +1,26 @@
+@@	L0-COM-01	PASS	env COM builds, flashes and answers over SWD	pio upload exit 0, magic 0x434f4d31	magic 0x434f4d31, boot 1
+@@	L0-COM-02.a	PASS	configure() with the default speed: USART3 on, receiver and transmitter on, 10.625 Mbit/s	UE, RE, TE 1; BRR 16 (170 MHz / 10.625 MHz), OVER8 0	CR1 0x3ff000d (UE 1, RE 1, TE 1), BRR 16, OVER8 0
+@@	L0-COM-02.b	PASS	configure(): driver enable on PB14, active high, longest assertion and deassertion	DEM 1, DEP 0, DEAT 31, DEDT 31; PB14 alternate function 7	DEM 1, DEP 0, DEAT 31, DEDT 31; PB14 mode 2, AF 7
+@@	L0-COM-02.c	PASS	configure(): DMA1 channel 6 set up for transmission, not started	EN 0, DIR 1, CIRC 0, MINC 1, request 29, 8 bytes from the user buffer	CCR 0x92, request 29, CNDTR 8, CMAR 0x20003896 (buffer 0x20003896)
+@@	L0-COM-02.d	PASS	configure(): DMA1 channel 7 receiving in circles into the user buffer, USART3 DMA requests on	EN 1, TCIE 1, DIR 0, CIRC 1, MINC 1, request 28; DMAR, DMAT 1	CCR 0xa3, request 28, CMAR 0x2000388e (buffer 0x2000388e), CR3 0x40c0
+@@	L0-COM-03.a	PASS	configure(..., SPEED_2M)	BRR 64, OVER8 0 (2.656 Mbit/s)	BRR 64, OVER8 0 (2.656 Mbit/s)
+@@	L0-COM-03.b	PASS	configure(..., SPEED_5M)	BRR 32, OVER8 0 (5.312 Mbit/s)	BRR 32, OVER8 0 (5.312 Mbit/s)
+@@	L0-COM-03.c	PASS	configure(..., SPEED_10M)	BRR 16, OVER8 0 (10.625 Mbit/s)	BRR 16, OVER8 0 (10.625 Mbit/s)
+@@	L0-COM-03.d	PASS	configure(..., SPEED_20M)	BRR 16, OVER8 1 (21.250 Mbit/s)	BRR 16, OVER8 1 (21.250 Mbit/s)
+@@	L0-COM-04.a	PASS	configureCustom(..., 1000000, false)	BRR 170, OVER8 0, UE 1	BRR 170, OVER8 0, UE 1
+@@	L0-COM-05.a	PASS	turnOffCommunication()	USART3 UE 0	UE 0
+@@	L0-COM-05.b	PASS	turnOnCommunication()	USART3 UE 1	UE 1
+@@	L0-COM-06.a	PASS	PC10 during the frame: 8 bytes 0x55 back to back	500 kHz ±1 %, 40 falling edges	500.0 kHz, 40 falling edges
+@@	L0-COM-06.b	PASS	PB14 (driver enable) around the frame: rises before the first start bit, one pulse	83.9 us ±2 us (80 bits + 2 x 31/16 bit)	1 rise, 1 fall, high 83.6 us, first start bit +1.61 us
+@@	L0-COM-04.b	PASS	configureCustom(..., 1000000, true)	OVER8 1, BRR 170 as without (Rs485Communication.h: "multiply communication speed by 2")	OVER8 1, BRR 170
+@@	L0-COM-07.a	PASS	analog.init(): PC4 (reads the bus) and PA6 (drives it) analog, DAC2 at 0	PC4 and PA6 mode 3, DAC2 DOR1 0 (DAC levels on PA6: L0-DAC-03/04)	PC4 mode 3, PA6 mode 3, DOR1 0
+@@	L0-COM-07.b	PASS	getAnalogCommValue() before spin.data.start()	NO_VALUE (-10000)	-10000
+@@	L0-COM-08.a	PASS	initMaster(): positive pulse on SCOUT at each start of timer A, timer A counting	MCR SYNC_OUT 2, SYNC_SRC 2, TACEN 1	MCR 0x2803a008: SYNC_OUT 2, SYNC_SRC 2, TACEN 1
+@@	L0-COM-08.b	PASS	initMaster(): PB1 set for HRTIM SCOUT	alternate function 13 (RM0440)	AF 13, mode 3 (2 is alternate: the user's task enables the pin)
+@@	L0-COM-09	PASS	SCOUT pulse on PB1 (MUX CH1) with the pin enabled	200 kHz ±0.5 %, 94 ns ±30 ns (16 HRTIM clock periods; MUX edges 6-21 ns)	200.00 kHz, 94 ns
+@@	L0-COM-10.a	PASS	initSlave(): master timer reset by an external event on SCIN, master timer counting	MCR SYNC_IN 3, SYNCRSTM 1, MCEN 1	MCR 0x28030708: SYNC_IN 3, SYNCRSTM 1, MCEN 1
+@@	L0-COM-10.b	PASS	initSlave(): PB6 as HRTIM SCIN (Twist 1.4.2)	mode 2, alternate function 12	mode 2, AF 12
+@@	L0-COM-20	BLOCKED	loopback: rs485 frame received, callback once per frame	-	nightly tier: tests/run_all.sh --l0 --target --nightly (or run.sh --run)
+@@	L0-COM-21	BLOCKED	loopback: rs485 off sends nothing, on again works	-	nightly tier: tests/run_all.sh --l0 --target --nightly (or run.sh --run)
+@@	L0-COM-22	BLOCKED	loopback: getAnalogCommValue follows setAnalogCommValue	-	nightly tier: tests/run_all.sh --l0 --target --nightly (or run.sh --run)
+@@	L0-COM-23	INFO	module duration (flash, profiles, scope)	recorded	137 s, 18 steps

@@ -86,5 +86,12 @@ void scheduling_start_uninterruptible_synchronous_task(
  */
 void scheduling_stop_uninterruptible_synchronous_task();
 
+/**
+ * @brief Real period of the critical task, in us: with source_hrtim, the
+ *        nearest whole number of PWM periods to the requested period
+ *        (ADR 0019); with source_tim6, the requested period. 0 if no task.
+ */
+float scheduling_get_uninterruptible_synchronous_task_period_us();
+
 
 #endif /* UNINTERRUPTIBLESYNCHRONOUSTASK_H_ */

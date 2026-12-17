@@ -1,0 +1,2 @@
+@@	L0-CPU-01	BLOCKED	The protection with the CPU dead	on the SPOC bench	nightly tier: run tests/run_all.sh --l0 --target --nightly or /var/lib/spoc-runner/actions-runner/_work/Core-staging/Core-staging/tests/l0/spoc_dead/run.sh --run
+@@	L0-CPU-02	BLOCKED	The protection with the CPU dead	on the SPOC bench	nightly tier: run tests/run_all.sh --l0 --target --nightly or /var/lib/spoc-runner/actions-runner/_work/Core-staging/Core-staging/tests/l0/spoc_dead/run.sh --run

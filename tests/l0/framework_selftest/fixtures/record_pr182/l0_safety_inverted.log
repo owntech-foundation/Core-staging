@@ -1,0 +1,9 @@
+@@	L0-INV-01.a	PASS	Low bound (-7 A) on COMP1, non-inverted (counts rise as the value falls), DAC from the negative gain	comparator COMP1, non-inverted, DAC 3400	comparator COMP1, non-inverted, DAC 3400
+@@	L0-INV-01.b	PASS	High bound (11 A) on an ADC watchdog: window 0..3441 (11 A clamps to 0; at the top it backs up the -7 A comparator, 41 counts looser)	adc_watchdog, window 0..3441	adc_watchdog, window 0..3441
+@@	L0-INV-01.c	PASS	The manifest marks I1_LOW inverted	inverted	True
+@@	L0-INV-00	PASS	Every case acknowledged over SWD	all acknowledged	CLEAR acknowledged, CONFIG acknowledged, TRIP_LOW acknowledged, TIGHTEN acknowledged
+@@	L0-INV-02.a	PASS	Comparator trips armed on FLT4 (I1_LOW low bound) and FLT5 (I2_LOW high bound)	armed, FLT4+FLT5, 2 trips	armed 1, mask 111111, 2 trips
+@@	L0-INV-02.b	PASS	COMP1 enabled and locked on PA1 against DAC3_CH1, DAC at the -7 A count	EN, LOCK, INPSEL 0, INMSEL 4, POL 0, DAC 3400	CSR 0x80000041, DAC 3400
+@@	L0-INV-02.c	PASS	FLT4 active high: the low bound of an inverted sensor trips on rising counts	E=1 P=1 SRC=01 F=1000 LCK=1	{'E': 1, 'P': 1, 'SRC0': 1, 'F': 8, 'LCK': 1}
+@@	L0-INV-03	PASS	PA1 stepped to 3.3 V (-10.5 A): FLT4 trips, TRIP latched, PWM refused, clear refused while beyond, accepted once back, PWM back	all six, FLT4 among the tripped inputs	flags 111111, tripped 001000
+@@	L0-INV-04	PASS	setTripThreshold(I1_LOW, -5, 11) tightens the low bound to DAC 3000 (a lower code); then -6 A (looser, DAC 3200) is refused	rc 0, rc -1, DAC 3000	rc 0, rc -1, DAC 3000

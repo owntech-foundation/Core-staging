@@ -472,13 +472,13 @@ void PwmHAL::setAdcDecimation(hrtim_tu_number_t pwmX, uint32_t decimation)
 	hrtim_adc_trigger_set_postscaler(pwmX, decimation - 1);
 }
 
-void PwmHAL::setFrequency(uint32_t frequency_update)
+int8_t PwmHAL::setFrequency(uint32_t frequency_update)
 {
 	if (!hrtim_get_status(PWMA))
 	/* Initialize default parameters before */
 		hrtim_init_default_all();
 
-	hrtim_change_frequency(frequency_update);
+	return hrtim_change_frequency(frequency_update);
 }
 
 uint32_t PwmHAL::getFrequencyMax(hrtim_tu_number_t pwmX)

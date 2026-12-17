@@ -218,7 +218,7 @@ def one_trip(b, zero1, hold2, level_mv, thr_v, rising, scale_s, offset_s, flt, k
     b.inj.level(int(round(hold2)))
     b.pwm(False)
     time.sleep(REPEAT_CLEAR_MS / 1000 + 0.1)
-    b.cut.set_value('Safety/xClear', 'true')
+    b.cut.set_value('SafetyTest/xClear', 'true')
     time.sleep(0.15)
     return a
 

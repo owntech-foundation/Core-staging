@@ -276,4 +276,52 @@ else
     line L0-FWK-12 FAIL "the harness picks OpenOCD 3.1200.0 by its version" "3.1200.0 found as tool-openocd or tool-openocd@3.1200.0; SPOC_OPENOCD_DIR wins" "$fwk12"
     rc=1
 fi
+# L0-FWK-13: the record's layout, on the result lines of PR #182's campaign: the coverage matrix before the results,
+# one section per catalogue tab (plain paragraph, criteria count, log files), the calls by module last.
+fx="$repo/tests/l0/framework_selftest/fixtures/record_pr182"
+work=$(mktemp -d)
+camp="$work/out/2026-12-16_3f795ef_082051_jvHDuJ"
+mkdir -p "$camp" && cp "$fx"/*.log "$camp/"
+python3 "$repo/tests/common/coverage.py" render --campaigns "$work/out" --write "$camp" >/dev/null 2>&1
+python3 "$repo/tests/common/make_record.py" --out "$camp" --levels L0 "$camp"/*.log >/dev/null 2>&1
+fwk13=$(python3 "$repo/tests/l0/framework_selftest/check_record_layout.py" "$camp/record.md" "$repo/tests/catalogue.json" "$fx" 2>&1 | tail -1)
+rm -rf "$work"
+if [ "$fwk13" = ok ]; then
+    line L0-FWK-13 PASS "the record's layout (PR #182's campaign)" "matrix, results by tab (paragraph, count, logs), calls by module last" "as expected"
+else
+    line L0-FWK-13 FAIL "the record's layout (PR #182's campaign)" "matrix, results by tab (paragraph, count, logs), calls by module last" "$fwk13"
+    rc=1
+fi
+# L0-FWK-14: with two ST-Links on the bench (the partner Spin's and the CUT's), OpenOCD with no `adapter serial`
+# takes the first it finds, and the campaign flashed the partner (Core-staging#189). cut_stlink.check on stand-in
+# probes: two plugged and SPOC_CUT_STLINK unset -> MISSING; set to the partner's -> its chip is not the CUT;
+# set to the CUT's -> OK; one probe, unset -> OK; a serial not plugged -> MISSING.
+fwk14=$(cd "$repo/tests/common" && python3 - <<'PY'
+import cut_stlink as c
+CUT, PARTNER = '001E00234D4B500D20373831', '002100323331510D34333834'
+chips = {CUT: '5843500300470041', PARTNER: '3435510500220030', None: '5843500300470041'}
+cut_usb = '5843500300470041'
+cases = [((CUT, PARTNER), None, False, 'SPOC_CUT_STLINK'),
+         ((CUT, PARTNER), PARTNER, False, '3435510500220030'),
+         ((CUT, PARTNER), CUT, True, CUT),
+         ((CUT,), None, True, ''),
+         ((CUT,), PARTNER, False, 'not plugged')]
+bad = []
+for serials, setting, want_ok, want_text in cases:
+    ok, text = c.check(list(serials), setting, chips.get, cut_usb)
+    if ok != want_ok or want_text not in text:
+        bad.append(f'{len(serials)} probe(s), setting {setting}: {ok} {text}')
+w = c.usb_serial([0x00470041, 0x58435003])
+if w != cut_usb:
+    bad.append(f'usb_serial gave {w}')
+print('ok' if not bad else '; '.join(bad))
+PY
+)
+if [ "$fwk14" = ok ]; then
+    line L0-FWK-14 PASS "the harness names the CUT's ST-Link when two are plugged" "unset or partner's -> MISSING; CUT's -> OK; one probe -> OK" "as expected"
+else
+    line L0-FWK-14 FAIL "the harness names the CUT's ST-Link when two are plugged" "unset or partner's -> MISSING; CUT's -> OK; one probe -> OK" "$fwk14"
+    rc=1
+fi
+
 exit $rc

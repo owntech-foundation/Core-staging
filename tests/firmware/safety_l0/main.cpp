@@ -925,7 +925,7 @@ static void nvs_cb(enum thingset_callback_reason reason)
 #define ID_ADCJ   0x97
 #define ID_NVS    0x98
 
-THINGSET_ADD_GROUP(TS_ID_ROOT, ID_SAFETY, "Safety", &safety_cb);
+THINGSET_ADD_GROUP(TS_ID_ROOT, ID_SAFETY, "SafetyTest", &safety_cb);  /* Core publishes "Safety" (#173) */
 THINGSET_ADD_ITEM_BOOL(ID_SAFETY, 0x9001, "rArmed", &safety_armed, THINGSET_ANY_R, 0);
 THINGSET_ADD_ITEM_UINT8(ID_SAFETY, 0x9002, "rFault", &fault_now, THINGSET_ANY_R, 0);
 THINGSET_ADD_ITEM_UINT32(ID_SAFETY, 0x9003, "rTripped", &tripped_now, THINGSET_ANY_R, 0);

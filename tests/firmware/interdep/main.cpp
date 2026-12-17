@@ -11,7 +11,12 @@
  * req_period_us, req_freq_hz, then req_seq):
  *  - kind 1, start: createCritical(req_period_us, req_source), then startCritical(true): the scheduler dispatches
  *    the ADC data before each run;
- *  - kind 2, frequency: spin.pwm.setFrequency(req_freq_hz) while the task runs.
+ *  - kind 3, current mode: PWMB set to current mode and initialised (outputs not started);
+ *  - kind 2, frequency: spin.pwm.setFrequency(req_freq_hz), while the task runs or before it is created; its
+ *    return code goes to freq_rc (ADR 0019, Core-staging#180).
+ * After each request the firmware writes the real task period from task.getCriticalPeriodUs() (ADR 0019), in ns.
+ * Both are read only when the Core under test has them (FREQ_RC_VOID, NO_GETTER otherwise), so that the same firmware
+ * also builds on a Core from before ADR 0019 (the before campaign).
  * The critical task fetches pin 35 every run: the values it gets are the conversions dispatched since its last
  * run. The host compares runs and values with uptime: the task period, and the values per run against the
  * conversions one task period holds at the PWM frequency.
@@ -25,7 +30,9 @@
 #include "TaskAPI.h"
 
 static constexpr uint32_t REPORT_MAGIC = 0x49445031U; /* "IDP1" */
-static constexpr uint32_t REPORT_LAYOUT = 1U;
+static constexpr uint32_t REPORT_LAYOUT = 2U;
+static constexpr int32_t FREQ_RC_VOID = 127;          /* setFrequency() returns void */
+static constexpr uint32_t NO_GETTER = 0xFFFFFFFFU;     /* no task.getCriticalPeriodUs() */
 static constexpr uint32_t PWM_FREQUENCY_HZ = 200000U;
 static constexpr uint8_t ADC_PIN = 35U;
 
@@ -45,6 +52,8 @@ struct idp_report_t {
 	uint32_t stamp_runs;    /* runs at the last stamp (background) */
 	uint32_t stamp_fetched; /* fetched at the last stamp */
 	uint32_t stamp_ms;      /* k_uptime_get_32() at the last stamp */
+	int32_t freq_rc;        /* firmware: setFrequency() return code, FREQ_RC_VOID if it returns void */
+	uint32_t period_ns;     /* firmware: task.getCriticalPeriodUs() x 1000, NO_GETTER if absent */
 };
 
 __attribute__((used)) volatile idp_report_t g_idp_report;
@@ -61,6 +70,33 @@ void critical_task()
 	g_idp_report.runs = g_idp_report.runs + 1U;
 }
 
+/* setFrequency() returns void before ADR 0019 and int8_t after: the first overload exists only when it returns a
+ * value (a void cannot be cast to int32_t), and the int argument prefers it to the long one. No <type_traits> in this
+ * toolchain's C++ library. */
+template <typename P>
+static auto set_frequency(P &pwm, uint32_t f, int) -> decltype((int32_t)pwm.setFrequency(f))
+{
+	return pwm.setFrequency(f);
+}
+template <typename P>
+static int32_t set_frequency(P &pwm, uint32_t f, long)
+{
+	pwm.setFrequency(f);
+	return FREQ_RC_VOID;
+}
+
+/* task.getCriticalPeriodUs() exists only after ADR 0019: same overload choice. */
+template <typename T>
+static auto period_ns(T &t, int) -> decltype((uint32_t)(t.getCriticalPeriodUs() * 1000.0f))
+{
+	return (uint32_t)(t.getCriticalPeriodUs() * 1000.0f + 0.5f);
+}
+template <typename T>
+static uint32_t period_ns(T &, long)
+{
+	return NO_GETTER;
+}
+
 static void handle(uint32_t kind)
 {
 	if (kind == 1U) {
@@ -69,9 +105,14 @@ static void handle(uint32_t kind)
 		if (g_idp_report.rc == 0) {
 			task.startCritical(true);
 		}
+	} else if (kind == 3U) {
+		/* PWMB in current mode: setFrequency() refuses it (ADR 0019, #177) */
+		spin.pwm.setMode(PWMB, CURRENT_MODE);
+		spin.pwm.initUnit(PWMB);
 	} else if (kind == 2U) {
-		spin.pwm.setFrequency(g_idp_report.req_freq_hz);
+		g_idp_report.freq_rc = set_frequency(spin.pwm, g_idp_report.req_freq_hz, 0);
 	}
+	g_idp_report.period_ns = period_ns(task, 0);
 }
 
 void loop_background_task()
@@ -96,6 +137,8 @@ int main(void)
 	g_idp_report.runs = 0U;
 	g_idp_report.fetched = 0U;
 	g_idp_report.empty_runs = 0U;
+	g_idp_report.freq_rc = 0;
+	g_idp_report.period_ns = 0U;
 	spin.pwm.setFrequency(PWM_FREQUENCY_HZ);
 	spin.pwm.initUnit(PWMA);
 	spin.pwm.setDutyCycle(PWMA, 0.5);

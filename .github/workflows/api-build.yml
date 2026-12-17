@@ -6,6 +6,8 @@
 #   usart1, ThingSet CAN on Twist 1.3.0) must stop the build with a message naming it.
 #   Then the overlay completeness check (tools/overlay_completeness.py): every Twist and Ownverter overlay declares
 #   every property the Shield API reads (overlay structure; also the calibration change class's devicetree check).
+#   Then the Spin header check (tools/spin_header_check.py): spin_header.dtsi maps each header pin to the MCU pin GpioHAL
+#   gives it, and no MCU pin twice (Core-staging#166).
 # - docs-calls: every API call written in docs/*.md names a public call declared in the headers.
 name: API build tier
 
@@ -56,6 +58,8 @@ jobs:
           python -m pip install -q pyyaml
           python tools/overlay_completeness.py --self-test
           python tools/overlay_completeness.py --summary "$GITHUB_STEP_SUMMARY"
+          python tools/spin_header_check.py --self-test
+          python tools/spin_header_check.py --summary "$GITHUB_STEP_SUMMARY"
       - name: Summary
         if: always()
         run: cat api-compile/summary.md >> "$GITHUB_STEP_SUMMARY"

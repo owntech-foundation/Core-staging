@@ -86,9 +86,12 @@ public:
 	 * 
 	 * @param task_period_us Period of the function in µs.
 	 *        With TIM6 as the source: 1 to 6553 µs.
-	 *        With the `HRTIM` as the source: an integer multiple of the
-	 *        `HRTIM` period, at most 256 periods (1280 µs at 200 kHz).
-	 *        A period out of range is refused (`-1`, with a message).
+	 *        With the `HRTIM` as the source: the task runs every whole
+	 *        number of `HRTIM` periods, the nearest to this period, at
+	 *        most 256 periods (1280 µs at 200 kHz). A period more than
+	 *        5 % from that whole number, or beyond 256 periods, is
+	 *        refused (`-1`, with a message). getCriticalPeriodUs() gives
+	 *        the real period (ADR 0019).
 	 * 
 	 * @param int_source Interrupt source that triggers the task.
 	 *        By default, the `HRTIM` is the source, but this optional
@@ -143,6 +146,20 @@ public:
 	 *        startCritical() again.
 	 */
 	void stopCritical();
+
+	/**
+	 * @brief Returns the real period of the critical task, in µs.
+	 *
+	 *        With source_hrtim the task runs every whole number of PWM
+	 *        periods: the nearest to the period given to createCritical(),
+	 *        at most half a PWM period from it (ADR 0019). It changes when
+	 *        spin.pwm.setFrequency() changes the PWM period. Use it for the
+	 *        sampling time of a control loop. With source_tim6 it is the
+	 *        period given to createCritical().
+	 *
+	 * @return the real period in µs, or 0 if no critical task is defined.
+	 */
+	float getCriticalPeriodUs();
 
 
 #ifdef CONFIG_OWNTECH_TASK_ENABLE_ASYNCHRONOUS_TASKS

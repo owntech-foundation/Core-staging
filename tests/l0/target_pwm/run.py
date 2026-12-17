@@ -95,6 +95,7 @@ CASES = [
     ('L0-PWM-19', 'initVariableFrequency, setFrequency within and below its range'),
     ('L0-PWM-20', 'dead time across PWMA and PWMC on the direct probes'),
     ('L0-PWM-21', 'ns low-duty sweep on the direct probes'),
+    ('L0-PWM-23', 'up-down unit, zero phase shift: still reset by the master period (Core-staging#81)'),
 ]
 NIGHTLY = {'L0-PWM-20', 'L0-PWM-21'}
 DEAD_TOL_NS = 1.0    # measured 0.0-0.5 ns off with both ground springs seated, 2 ns with one lifted (#74)
@@ -945,6 +946,38 @@ def low_duty_probes(b, scope):
     return good
 
 
+# The driver decides "same frequency as the master" on rounded frequencies (hrtim_phase_shift_set). Modelled: an up-down
+# unit's stored frequency is 2 Hz off the master's when the master period is odd in counts (101 kHz: MPER 53861,
+# PERCR 26930; 300 kHz: 18133 / 9066), and then a zero shift clears RSTxR.MSTPER. 100 kHz (54400 / 27200) is the control.
+ZERO_SHIFT_FREQS = [(100000, 'a', 'even master period, the control'), (101000, 'b', 'odd master period'),
+                    (300000, 'c', 'odd master period')]
+
+
+def p6(b, sc):
+    """L0-PWM-23: PWMC up-down after initUnit, then setPhaseShift(PWMC, 90) and (PWMC, 0): reset by the master period
+    (RSTCR.MSTPER), not by master CMP2 (MSTCMP2), at each frequency. Registers only: an up-down unit's edges are
+    centred, so its phase against PWMA (left-aligned) is not 0 even when synchronised."""
+    good = True
+    for f, sub, why in ZERO_SHIFT_FREQS:
+        b.reset()
+        b.step('SET_FREQUENCY', f)
+        b.step('MODULATION', C, 1)
+        b.step('INIT_UNIT', A)
+        rep, r = b.step('INIT_UNIT', C)
+        rst_init = r.t(C, 'RST')
+        b.step('PHASE', C, 90)
+        rep, r = b.step('PHASE', C, 0)
+        rst = r.t(C, 'RST')
+        mper, per = r.m('MPER'), r.t(C, 'PER')
+        ok = all(x >> 4 & 1 and not x >> 6 & 1 for x in (rst_init, rst))
+        good &= line(f'L0-PWM-23.{sub}', ok,
+                     f'{f / 1000:g} kHz ({why}), PWMC up-down: after initUnit, then setPhaseShift(PWMC, 90) and '
+                     '(PWMC, 0), timer C is reset by the master period',
+                     'RSTCR MSTPER 1, MSTCMP2 0, both times',
+                     f'RSTCR {rst_init:#x} after initUnit, {rst:#x} after the zero shift; MPER {mper}, PERCR {per}')
+    return good
+
+
 # ----------------------------------------------------------------------------------------------------------- main
 
 
@@ -1006,6 +1039,7 @@ def main():
         good &= run_profile('P2 up-down, low duty', p2, b, sc, ['L0-PWM-14'])
         good &= run_profile('P3 fixed frequency', p3, b, sc, ['L0-PWM-18'])
         good &= run_profile('P4 variable frequency', p4, b, sc, ['L0-PWM-19'])
+        good &= run_profile('P6 up-down, zero phase shift', p6, b, sc, ['L0-PWM-23'])
         if os.environ.get('CORE_NIGHTLY') == '1' or '--run' in sys.argv:
             mux.disable_all()
             sc.route = None

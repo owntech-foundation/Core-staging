@@ -82,7 +82,7 @@ python3 tests/common/coverage.py render    # tests/out/coverage/{coverage.svg,co
 python3 tests/common/coverage.py render --campaigns <other>/tests/out --write /tmp/cov   # from another checkout's campaigns (read only)
 ```
 
-Every campaign also writes `coverage.svg` and `coverage.md` into its folder (the SPOC job summary shows `coverage.md`), and the control center has an **API coverage** card, a **Coverage** tab (latest campaign of each tier, the picture, calls by module with their gap reasons) and the cost-per-call table in the **Timing** tab.
+Every campaign also writes `coverage.svg`, `coverage.md` and `coverage-calls.md` into its folder; `record.md`, which the SPOC job summary shows, puts the matrix before the results and the calls by module at the end, and the control center has an **API coverage** card, a **Coverage** tab (latest campaign of each tier, the picture, calls by module with their gap reasons) and the cost-per-call table in the **Timing** tab.
 
 **Coverage rule**: a PR that adds or changes a public call adds its test (`covers`) or its gap entry. Once a test covers a call, remove its gap entry (the check warns).
 

@@ -420,8 +420,28 @@ static inline void hrtim_cycle_wait_us(uint32_t us)
  * - Executes the user-defined callback if it is not `NULL`.
  *
  */
+/* A frequency change waiting for the master's next update (ADR 0019): the
+ * timing units take their update from the master's until it is done. */
+static volatile bool frequency_switch_pending = false;
+static uint32_t unit_update_trig[PWMF + 1];
+
 void _hrtim_callback()
 {
+    /* The master's update event that ran this interrupt also transferred a
+     * pending frequency change, unless updates were still suspended while
+     * it was written: give the timing units their own updates back. */
+    if (frequency_switch_pending &&
+        (HRTIM1->sCommonRegs.CR1 & HRTIM_CR1_MUDIS) == 0U)
+    {
+        for (uint8_t channel = PWMA; channel <= PWMF; channel++)
+        {
+            LL_HRTIM_TIM_SetUpdateTrig(HRTIM1,
+                                       tu_channel[channel]->pwm_conf.pwm_tu,
+                                       unit_update_trig[channel]);
+        }
+        frequency_switch_pending = false;
+    }
+
     if (LL_HRTIM_GetSyncInSrc(HRTIM1) == LL_HRTIM_SYNCIN_SRC_NONE)
     {
         LL_HRTIM_ClearFlag_REP(HRTIM1, LL_HRTIM_TIMER_MASTER);
@@ -1338,12 +1358,29 @@ void hrtim_phase_shift_set(hrtim_tu_number_t tu_number, uint16_t shift)
     else
     { 
         /* Handle cases where phase shift is 0 */
-        uint32_t master_freq = timerMaster.pwm_conf.frequency;
-        uint32_t local_tu_freq = tu_channel[tu_number]->pwm_conf.frequency;
         hrtim_reset_trig_t local_tu_reset = tu_channel[tu_number]->phase_shift.reset_trig;
 
-        bool same_freq = (master_freq == local_tu_freq);
-        bool double_freq = (2*master_freq == local_tu_freq);
+        /* Decide on the periods in counts, not on the stored frequencies:
+         * both are rounded, and an up-down unit's frequency is rounded from
+         * twice the master's, so they often differ by a few Hz while the
+         * unit runs at the master's frequency (Core-staging#81). An up-down
+         * unit's switching period is twice its counter period. The tolerance
+         * is the rounding of the counter period, scaled the same way. */
+        timer_hrtim_t *tu = tu_channel[tu_number];
+        uint32_t mult = (tu->pwm_conf.modulation == UpDwn &&
+                         tu->pwm_conf.pwm_mode == VOLTAGE_MODE) ? 2U : 1U;
+        uint32_t master_per = (uint32_t)timerMaster.pwm_conf.period
+                              << timerMaster.pwm_conf.ckpsc;
+        uint32_t tu_per = ((uint32_t)tu->pwm_conf.period * mult)
+                          << tu->pwm_conf.ckpsc;
+        uint32_t tol = mult << tu->pwm_conf.ckpsc;
+
+        /* Same frequency: equal periods; double frequency: the unit's
+         * period is half the master's */
+        bool same_freq = (tu_per + tol >= master_per) &&
+                         (tu_per <= master_per + tol);
+        bool double_freq = (2U * tu_per + 2U * tol >= master_per) &&
+                           (2U * tu_per <= master_per + 2U * tol);
 
         if( same_freq || double_freq ) 
         {
@@ -1769,28 +1806,107 @@ void DualDAC_init(hrtim_tu_number_t tu_number)
                                       tu_channel[tu_number]->pwm_conf.pwm_tu);
 }
 
-void hrtim_change_frequency(uint32_t new_frequency)
+static hrtim_frequency_hook_t frequency_hook = NULL;
+
+void hrtim_frequency_hook_set(hrtim_frequency_hook_t hook)
 {
+    frequency_hook = hook;
+}
 
-    if(new_frequency >= timerMaster.pwm_conf.min_frequency)
+uint64_t hrtim_master_clock_hz(void)
+{
+    #if defined(CONFIG_SOC_SERIES_STM32F3X)
+        uint64_t f_hrtim = (uint64_t)hrtim_get_apb2_clock() * 2U;
+    #else
+        uint64_t f_hrtim = (uint64_t)hrtim_get_apb2_clock();
+    #endif
+    return (f_hrtim * 32U) >> timerMaster.pwm_conf.ckpsc;
+}
+
+uint32_t hrtim_master_period_for_frequency(uint32_t frequency)
+{
+    if (frequency == 0U)
     {
+        return 0U;
+    }
+    /* Rounded to the nearest count: the remainder used to be dropped, up to
+     * 31 counts (300 kHz ran at 300.35 kHz, Core-staging#178). */
+    return (uint32_t)((hrtim_master_clock_hz() + frequency / 2U) / frequency);
+}
 
-        #if defined(CONFIG_SOC_SERIES_STM32F3X)
-            uint32_t f_hrtim = hrtim_get_apb2_clock() * 2;
-        #elif defined(CONFIG_SOC_SERIES_STM32G4X)
-            uint32_t f_hrtim = hrtim_get_apb2_clock();
-        #else
-        #warning "unsupported stm32XX family"
-        #endif
-        
+int8_t hrtim_change_frequency(uint32_t new_frequency)
+{
+    if ( (new_frequency == 0U) ||
+         (new_frequency < timerMaster.pwm_conf.min_frequency) )
+    {
+        if (!k_is_in_isr())
+        {
+            printk("setFrequency(%u Hz): below the minimum frequency, %u Hz\n",
+                   (unsigned)new_frequency,
+                   (unsigned)timerMaster.pwm_conf.min_frequency);
+        }
+        return HRTIM_FREQUENCY_BELOW_MIN;
+    }
 
+    /* Current mode keeps its sawtooth, slope compensation and CMP1 at the
+     * old period: refused until Core-staging#177. */
+    for (uint8_t channel = PWMA; channel <= PWMF; channel++)
+    {
+        if ( (tu_channel[channel]->pwm_conf.unit_on == UNIT_ON) &&
+             (tu_channel[channel]->pwm_conf.pwm_mode == CURRENT_MODE) )
+        {
+            if (!k_is_in_isr())
+            {
+                printk("setFrequency(%u Hz): refused in current mode (Core-staging#177)\n",
+                       (unsigned)new_frequency);
+            }
+            return HRTIM_FREQUENCY_CURRENT_MODE;
+        }
+    }
+
+    uint32_t new_master_period = hrtim_master_period_for_frequency(new_frequency);
+
+    /* The critical task's check comes before any write: a refused change
+     * changes nothing (ADR 0019). */
+    uint32_t repetition = 0U;
+    if (frequency_hook != NULL)
+    {
+        int8_t rc = frequency_hook(new_master_period, &repetition);
+        if (rc != HRTIM_FREQUENCY_OK)
+        {
+            return rc;
+        }
+    }
+
+    /* With the critical task on the master's repetition event, the master
+     * takes its new period, repetition and compares only at that event, and
+     * the timing units at their next period. For this one change, the units
+     * take their update from the master's, so that everything switches at the
+     * task's next period. Updates are suspended while the registers are
+     * written, so that an event in the middle transfers nothing. */
+    bool at_task_period = (repetition != 0U) &&
+                          LL_HRTIM_IsEnabledIT_REP(HRTIM1, LL_HRTIM_TIMER_MASTER);
+    if (at_task_period)
+    {
+        LL_HRTIM_SuspendUpdate(HRTIM1, LL_HRTIM_TIMER_ALL);
+        if (!frequency_switch_pending)
+        {
+            for (uint8_t channel = PWMA; channel <= PWMF; channel++)
+            {
+                hrtim_tu_t tu = tu_channel[channel]->pwm_conf.pwm_tu;
+                unit_update_trig[channel] = LL_HRTIM_TIM_GetUpdateTrig(HRTIM1, tu);
+                LL_HRTIM_TIM_SetUpdateTrig(HRTIM1, tu, LL_HRTIM_UPDATETRIG_MASTER);
+            }
+        }
+    }
+
+    {
         float32_t duty_cycle_ratio;
         float32_t phase_shift_ratio;
 
         int16_t  new_shift;
         uint16_t new_duty;
         uint16_t new_tu_period;
-        uint32_t new_master_period;
 
         int16_t  old_shift;
         uint16_t old_duty;
@@ -1798,12 +1914,12 @@ void hrtim_change_frequency(uint32_t new_frequency)
 
         hrtim_tu_t timing_unit;
 
-        new_master_period =
-            ((f_hrtim / new_frequency) * 32 +
-            (f_hrtim % new_frequency) * (32 / new_frequency)) /
-            (1 << timerMaster.pwm_conf.ckpsc);
-
             timerMaster.pwm_conf.frequency = new_frequency;
+
+            if (repetition != 0U)
+            {
+                LL_HRTIM_TIM_SetRepetition(HRTIM1, MSTR, repetition - 1U);
+            }
 
     
             LL_HRTIM_TIM_SetPeriod(HRTIM1, MSTR, new_master_period);
@@ -1828,6 +1944,25 @@ void hrtim_change_frequency(uint32_t new_frequency)
 
                 LL_HRTIM_TIM_SetPeriod(HRTIM1,timing_unit,new_tu_period);
 
+                /* The ADC trigger point (CMP3) keeps its place in the
+                 * period, within the compare limits (ADR 0019). */
+                uint32_t old_trigger = HRTIM1->sTimerxRegs[channel].CMP3xR;
+                if ( (old_trigger != 0U) && (old_period != 0U) )
+                {
+                    uint32_t new_trigger = (uint32_t)(((uint64_t)old_trigger * new_tu_period
+                                                       + old_period / 2U) / old_period);
+                    uint32_t low = tu_channel[channel]->pwm_conf.duty_min;
+                    if (new_trigger < low)
+                    {
+                        new_trigger = low;
+                    }
+                    if (new_trigger >= new_tu_period)
+                    {
+                        new_trigger = new_tu_period - 1U;
+                    }
+                    HRTIM1->sTimerxRegs[channel].CMP3xR = new_trigger;
+                }
+
                 phase_shift_ratio = (float32_t)old_shift/(float32_t)old_period;
                 new_shift = phase_shift_ratio*new_tu_period;
                 
@@ -1838,14 +1973,24 @@ void hrtim_change_frequency(uint32_t new_frequency)
                 tu_channel[channel]->pwm_conf.period = new_tu_period;
                 /* Rescaling can move a valid pulse below the hardware limit.
                  * Keep endpoints and hardware bounds on the common path. */
+                /* The duty limits follow the period, for spin.pwm as for
+                 * shield.power (ADR 0019). */
+                tu_channel[channel]->pwm_conf.duty_min_user =
+                    tu_channel[channel]->pwm_conf.duty_min_user_float * new_tu_period;
+                tu_channel[channel]->pwm_conf.duty_max_user =
+                    tu_channel[channel]->pwm_conf.duty_max_user_float * new_tu_period;
                 hrtim_duty_cycle_set(channel,
                     tu_channel[channel]->pwm_conf.duty_swap ? new_tu_period : new_duty);
             }
-
-
-    }else{
-        printk("Minimum frequency = %d \n", timerMaster.pwm_conf.min_frequency);
     }
+
+    if (at_task_period)
+    {
+        frequency_switch_pending = true;
+        LL_HRTIM_ResumeUpdate(HRTIM1, LL_HRTIM_TIMER_ALL);
+    }
+
+    return HRTIM_FREQUENCY_OK;
 }
 
 void hrtim_output_hot_swap(hrtim_tu_number_t tu_number){

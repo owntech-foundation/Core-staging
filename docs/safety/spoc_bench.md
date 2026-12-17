@@ -225,7 +225,7 @@ C8: photographs of the board and the bench in `tests/l0/spoc_cal/README.md` (two
 
 ### 2026-11-19, C9: generic safety test firmware
 
-`tests/firmware/safety_l0`, env `SAFETY_L0_TWIST` (Twist 1.4.2, production thresholds), flashed through the ST-Link on the CUT. ThingSet on a second USB CDC ACM port (`cdc_acm_uart1`, as Core-CUT; Core2's board has only the console otherwise): `/Safety` (armed, fault, tripped FLTs, outputs, text, clear), `/Pwm` (frequency, duty, units, run), `/Inj` (DAC2_CH1 on PA6), `/Cal` (1 kHz on PA8 from TIM1). Safety API: new `safety-config` property `reserved-dacs`, read into the allocation model (L0-ALC 34/34 PASS after the change).
+`tests/firmware/safety_l0`, env `SAFETY_L0_TWIST` (Twist 1.4.2, production thresholds), flashed through the ST-Link on the CUT. ThingSet on a second USB CDC ACM port (`cdc_acm_uart1`, as Core-CUT; Core2's board has only the console otherwise): `/SafetyTest` (armed, fault, tripped FLTs, outputs, text, clear; Core itself publishes `/Safety`, Core-staging#173), `/Pwm` (frequency, duty, units, run), `/Inj` (DAC2_CH1 on PA6), `/Cal` (1 kHz on PA8 from TIM1). Safety API: new `safety-config` property `reserved-dacs`, read into the allocation model (L0-ALC 34/34 PASS after the change).
 
 | Check | Result |
 |---|---|
@@ -432,7 +432,7 @@ Bench note: the MHO984 came back with its channels at ×1 after a replug (readin
 
 ### 2026-11-20, repeat-clear rule decided
 
-Reading B (Luiz Villa): the time runs from a clear to the next fault; `SafetyAPI::rebootRequired()`, the fault text and `/Safety rRebootRequired` tell the operator why a clear is refused. Details in ADR 0009; checked by L0-EDG-03, now judged.
+Reading B (Luiz Villa): the time runs from a clear to the next fault; `SafetyAPI::rebootRequired()`, the fault text and `/SafetyTest rRebootRequired` tell the operator why a clear is refused. Details in ADR 0009; checked by L0-EDG-03, now judged.
 
 ### 2026-11-23, C13 and C14 dead time: L0-LAT, direct probes
 

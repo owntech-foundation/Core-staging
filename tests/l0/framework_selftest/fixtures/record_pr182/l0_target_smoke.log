@@ -1,0 +1,5 @@
+@@	L0-TGT-01	PASS	env SMOKE builds and flashes over the ST-Link	pio upload exit 0	exit 0, see target_smoke_flash.log
+@@	L0-TGT-02	PASS	report struct read over SWD	magic 0x534d4b31, layout 1, within 30 s	magic 0x534d4b31, layout 1 at 0x200023e8, 11.0 s after the upload
+@@	L0-TGT-03	PASS	firmware runs: background task advances	>= 50 ticks in 2 s	212 ticks, uptime +2141 ms
+@@	L0-TGT-04	INFO	MCU DBGMCU_IDCODE	-	0x20036469
+@@	L0-TGT-05	PASS	env STLink (upload_protocol = stlink) builds and uploads over the ST-Link	pio upload exit 0	exit 0, see target_smoke_stlink_upload.log

@@ -447,21 +447,33 @@ static void recent_clear_end(struct k_work *work)
 
 static K_WORK_DELAYABLE_DEFINE(recent_clear_work, recent_clear_end);
 
+/* Why the last clear was refused (Core-staging#173): the ThingSet answer says it. */
+static safety_clear_reason_t last_clear = SAFETY_CLEAR_DONE;
+
+safety_clear_reason_t safety_supervision_clear_reason(void)
+{
+	return last_clear;
+}
+
 int safety_supervision_clear_fault(void)
 {
+	last_clear = SAFETY_CLEAR_REBOOT_REQUIRED;
 	if (safety_supervision_reboot_required()) {
 		/* A self-test failure is cleared by a reboot, which runs the tests
 		 * again. A fault within REPEAT_CLEAR_MS of a clear means something
 		 * is wrong with the converter, not a one-off event (ADR 0009). */
 		return -2;
 	}
+	last_clear = SAFETY_CLEAR_OUTPUTS_ON;
 	if ((HRTIM1->sCommonRegs.OENR & HRTIM_ALL_OUTPUTS) != 0U) {
 		return -1;
 	}
+	last_clear = SAFETY_CLEAR_LIMIT_EXCEEDED;
 	safety_trips_restore_thresholds();   /* after an emergency stop forced a comparator */
 	if (safety_trips_settle_and_check()) {
 		return -1;   /* a limit is still exceeded */
 	}
+	last_clear = SAFETY_CLEAR_DONE;
 	bool had_fault = (latched != SAFETY_FAULT_NONE);
 	safety_trips_clear();
 	backup_access_enable();

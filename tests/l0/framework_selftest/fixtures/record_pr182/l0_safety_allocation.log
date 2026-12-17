@@ -1,0 +1,39 @@
+@@	L0-ALC-01.a	PASS	Current on PA1: comparator high, watchdog low	('adc_watchdog', 'comparator')	('adc_watchdog', 'comparator')
+@@	L0-ALC-01.b	PASS	PA1: COMP1 -> FLT4, ADC1 AWD1 -> FLT1	COMP1/FLT4, AWD FLT1	COMP1/FLT4, AWD FLT1
+@@	L0-ALC-01.c	PASS	Comparator DAC code from the sensor gain and offset; the backup watchdog 41 counts beyond it	DAC 3400, AWD 3441	DAC 3400, AWD 3441
+@@	L0-ALC-02	PASS	COMP3 shared by PC1 and PA0: only the first (current) gets it	['I2']	['I2']
+@@	L0-ALC-03	PASS	COMP1 uses FLT4: ADC2 AWD1 (FLT4) is skipped	no ADC2 AWD1	watchdogs [('adc2', 3)]
+@@	L0-ALC-04.a	PASS	Fifth limit with no free watchdog: one error naming it and the fix	1 error on V4 with the fix	1 error(s): V4: no hardware path for the high bound (no free comparator,
+@@	L0-ALC-04.b	PASS	With an exception, the limit falls back to the software path	no error, software/software	0 errors, ('software', 'software')
+@@	L0-ALC-05	PASS	protection = software takes no comparator or fault input	no FLT used	{}
+@@	L0-ALC-06	PASS	priority 1 on the last-declared limit gives it a hardware window first	V4 watchdog, V3 software	V4 ('software', 'adc_watchdog'), V3 ('software', 'software')
+@@	L0-ALC-07	PASS	comparator-bound low: comparator on the low bound, output inverted	comparator, inverted	comparator, inverted
+@@	L0-ALC-08	PASS	Non-linear (LOG) sensor: no comparator or watchdog threshold; error unless exception	1 error, not linear	T: no hardware path for the high bound (not a linear sensor). Route th
+@@	L0-ALC-09	PASS	short-low leg: error without a hardware trip on its own current; OK with one, or with a stated risk	error, ok, ok	1, 0, 0
+@@	L0-ALC-10	PASS	Safe output not declared safe at reset: warning explains why and how to fix	why + fix	safe output relay (Spin pin 22, PC13) is not declared safe at reset. Why it matt
+@@	L0-ALC-13	PASS	A sensor converted on ADC2 by default gets an ADC2 watchdog, never ADC1	ADC2	adc2
+@@	L0-ALC-14	PASS	A voltage limit needs hardware on its high bound only; the window low side is 0	software low, watchdog high, low 0	('software', 'adc_watchdog'), low counts 0
+@@	L0-ALC-15	PASS	ADC2 AWD1 and AWD2 are never assigned (EEV4/EEV5 belong to peak-current mode)	not used	['ADC2 AWD3']
+@@	L0-ALC-16.a	PASS	Negative gain on PA1: comparator on the high bound, inverted, DAC code of +7 A	comparator, inverted, 1357	comparator, inverted, 1357
+@@	L0-ALC-16.b	PASS	Negative gain: the watchdog on the low bound has -7 A at the top of its window; at the bottom it backs up the comparator bound (+7 A, 1357) 41 counts looser	window 1316..2850	adc_watchdog, window 1316..2850
+@@	L0-ALC-16.c	PASS	Negative gain on PC3: one watchdog window for both bounds, low count from +7 A, high count from -7 A	window 84..178	('adc_watchdog', 'adc_watchdog'), window 84..178
+@@	L0-ALC-16.d	PASS	Negative gain with protection = software: still accepted	('software', 'software')	('software', 'software')
+@@	L0-ALC-16.e	PASS	Protection table: an inverted sensor says so in its note	note "counts fall as the value rises"	| IH | -7 | 7 | ADC1 AWD1->FLT1 | COMP1->FLT4 | counts fall as the value rises |
+@@	L0-ALC-11.o2_v1_1_2	PASS	o2_v1_1_2: devicetree and protection allocation build	builds, every limit covered or excepted	builds
+@@	L0-ALC-12.o2_v1_1_2	PASS	o2_v1_1_2: committed protection table matches the build	docs/safety/boards/o2_v1_1_2.md identical	identical
+@@	L0-ALC-11.ownverter_v0_9_0	PASS	ownverter_v0_9_0: devicetree and protection allocation build	builds, every limit covered or excepted	builds
+@@	L0-ALC-12.ownverter_v0_9_0	PASS	ownverter_v0_9_0: committed protection table matches the build	docs/safety/boards/ownverter_v0_9_0.md identical	identical
+@@	L0-ALC-11.ownverter_v1_0_0	PASS	ownverter_v1_0_0: devicetree and protection allocation build	builds, every limit covered or excepted	builds
+@@	L0-ALC-12.ownverter_v1_0_0	PASS	ownverter_v1_0_0: committed protection table matches the build	docs/safety/boards/ownverter_v1_0_0.md identical	identical
+@@	L0-ALC-11.ownverter_v1_1_0	PASS	ownverter_v1_1_0: devicetree and protection allocation build	builds, every limit covered or excepted	builds
+@@	L0-ALC-12.ownverter_v1_1_0	PASS	ownverter_v1_1_0: committed protection table matches the build	docs/safety/boards/ownverter_v1_1_0.md identical	identical
+@@	L0-ALC-11.twist_v1_2_0	PASS	twist_v1_2_0: devicetree and protection allocation build	builds, every limit covered or excepted	builds
+@@	L0-ALC-12.twist_v1_2_0	PASS	twist_v1_2_0: committed protection table matches the build	docs/safety/boards/twist_v1_2_0.md identical	identical
+@@	L0-ALC-11.twist_v1_3_0	PASS	twist_v1_3_0: devicetree and protection allocation build	builds, every limit covered or excepted	builds
+@@	L0-ALC-12.twist_v1_3_0	PASS	twist_v1_3_0: committed protection table matches the build	docs/safety/boards/twist_v1_3_0.md identical	identical
+@@	L0-ALC-11.twist_v1_4_0	PASS	twist_v1_4_0: devicetree and protection allocation build	builds, every limit covered or excepted	builds
+@@	L0-ALC-12.twist_v1_4_0	PASS	twist_v1_4_0: committed protection table matches the build	docs/safety/boards/twist_v1_4_0.md identical	identical
+@@	L0-ALC-11.twist_v1_4_1	PASS	twist_v1_4_1: devicetree and protection allocation build	builds, every limit covered or excepted	builds
+@@	L0-ALC-12.twist_v1_4_1	PASS	twist_v1_4_1: committed protection table matches the build	docs/safety/boards/twist_v1_4_1.md identical	identical
+@@	L0-ALC-11.twist_v1_4_2	PASS	twist_v1_4_2: devicetree and protection allocation build	builds, every limit covered or excepted	builds
+@@	L0-ALC-12.twist_v1_4_2	PASS	twist_v1_4_2: committed protection table matches the build	docs/safety/boards/twist_v1_4_2.md identical	identical

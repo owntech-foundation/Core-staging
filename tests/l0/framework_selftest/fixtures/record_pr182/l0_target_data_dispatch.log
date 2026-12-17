@@ -1,0 +1,11 @@
+@@	L0-ADD-01	PASS	env ADD builds and flashes over the ST-Link	pio upload exit 0	exit 0, see target_data_dispatch_flash.log
+@@	L0-ADD-01.a	PASS	mode 1: 100 us HRTIM task with scheduler-managed dispatch starts	createCritical returns 0	returns 0
+@@	L0-ADD-02.a	PASS	pin 35: no sample lost, dispatch on time	fetched = periods / 2 ±1%	414170 of 414500 (0.999); 41416 runs, 0 late, most per fetch 10, empty fetches 0
+@@	L0-ADD-07	INFO	background spins per second (CPU left by the task and the dispatch)	recorded	16241032 /s
+@@	L0-ADD-03	PASS	peek(34) follows the sawtooth, its buffer full and never fetched	>= 4 distinct values in 8 reads, each within 150 LSB of the DAC level	8 distinct; 7/8 near the DAC level; e.g. peek 3659 for DAC 300
+@@	L0-ADD-04.a	PASS	nothing written past the end of pin 34 buffer 0	halfword past the end unchanged over the test	0x20007a00: 0x0009 -> 0x0009
+@@	L0-ADD-04.b	PASS	nothing written past the end of pin 34 buffer 1	halfword past the end unchanged over the test	0x20007a48: 0x0009 -> 0x0009
+@@	L0-ADD-02.b	PASS	pin 35: no sample lost, a 200 us late dispatch every 50 runs	fetched = periods / 2 ±1%	413860 of 413600 (1.001); 40575 runs, 811 late, most per fetch 22, empty fetches 0
+@@	L0-ADD-01.b	PASS	mode 2: 5 ms TIM6 task with scheduler-managed dispatch starts	createCritical returns 0	returns 0
+@@	L0-ADD-05	PASS	mode 2: 5 ms TIM6 task with DMA buffers larger than the heap keeps running	5000 us ±5 %, background alive	4993 us (828 runs in 4 s), background alive, total runs 1082
+@@	L0-ADD-06	INFO	mode 2: which ADCs give values	recorded	ADC1 pin 24: NO_VALUE (left out); ADC2 pin 34: NO_VALUE (left out)

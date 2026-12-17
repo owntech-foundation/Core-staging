@@ -1,0 +1,7 @@
+@@	L0-ADC-00	BLOCKED	Offset of the CUT ADC	on the SPOC bench	nightly tier: run tests/run_all.sh --l0 --target --nightly or /var/lib/spoc-runner/actions-runner/_work/Core-staging/Core-staging/tests/l0/spoc_adc/run.sh --run
+@@	L0-ADC-01	BLOCKED	Offset of the CUT ADC	on the SPOC bench	nightly tier: run tests/run_all.sh --l0 --target --nightly or /var/lib/spoc-runner/actions-runner/_work/Core-staging/Core-staging/tests/l0/spoc_adc/run.sh --run
+@@	L0-ADC-02	BLOCKED	Offset of the CUT ADC	on the SPOC bench	nightly tier: run tests/run_all.sh --l0 --target --nightly or /var/lib/spoc-runner/actions-runner/_work/Core-staging/Core-staging/tests/l0/spoc_adc/run.sh --run
+@@	L0-ADC-03	BLOCKED	Offset of the CUT ADC	on the SPOC bench	nightly tier: run tests/run_all.sh --l0 --target --nightly or /var/lib/spoc-runner/actions-runner/_work/Core-staging/Core-staging/tests/l0/spoc_adc/run.sh --run
+@@	L0-ADC-04	BLOCKED	Offset of the CUT ADC	on the SPOC bench	nightly tier: run tests/run_all.sh --l0 --target --nightly or /var/lib/spoc-runner/actions-runner/_work/Core-staging/Core-staging/tests/l0/spoc_adc/run.sh --run
+@@	L0-ADC-05	BLOCKED	Offset of the CUT ADC	on the SPOC bench	nightly tier: run tests/run_all.sh --l0 --target --nightly or /var/lib/spoc-runner/actions-runner/_work/Core-staging/Core-staging/tests/l0/spoc_adc/run.sh --run
+@@	L0-ADC-06	BLOCKED	Offset of the CUT ADC	on the SPOC bench	nightly tier: run tests/run_all.sh --l0 --target --nightly or /var/lib/spoc-runner/actions-runner/_work/Core-staging/Core-staging/tests/l0/spoc_adc/run.sh --run

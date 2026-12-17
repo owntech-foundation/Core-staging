@@ -37,6 +37,9 @@ On the figure above, the switching period is 5µs (200Khz) and we call the contr
         - You can only have control period which are multiple of the switching period
         - You can not have a control period inferior to the switching period
 
+!!! note
+    If the period you give is not a whole number of switching periods, the task takes the nearest one, within 5 %. `task.getCriticalPeriodUs()` returns the real period. When `spin.pwm.setFrequency()` changes the switching frequency, the task keeps its period the same way, or the change is refused (see the PWM page, "Changing the frequency while the PWM runs").
+
 !!! tip
     Synchronizing the control task period with PWM period can be usefull when you try to synchronize PWM between several SPIN or TWIST, in that case the control task is also synchronized between the board.
 

@@ -600,30 +600,18 @@ void PowerAPI::setDeadTime(leg_t leg,
     }
 }
 
-void PowerAPI::setFrequency(uint32_t frequency)
+int8_t PowerAPI::setFrequency(uint32_t frequency)
 {
-    spin.pwm.setFrequency(frequency);
-
-    /* spin.pwm.setFrequency() clamps below timer_min_frequency, so mirror
-     * that clamping here to keep timer_frequency consistent with the
-     * frequency actually applied to the PWM. */
-    if (frequency < timer_min_frequency)
+    /* The driver keeps the duty limits as ratios of the new period. A
+     * refused change changes nothing, timer_frequency included. */
+    int8_t rc = spin.pwm.setFrequency(frequency);
+    if (rc != 0)
     {
-        frequency = timer_min_frequency;
+        return rc;
     }
 
     timer_frequency = frequency;
-
-    for (int8_t i = 0; i < dt_leg_count; i++)
-    {
-        hrtim_tu_number_t leg_tu = spinNumberToTu(dt_pwm_pin[i]);
-        uint16_t period = tu_channel[leg_tu]->pwm_conf.period;
-
-        tu_channel[leg_tu]->pwm_conf.duty_min_user =
-            tu_channel[leg_tu]->pwm_conf.duty_min_user_float * period;
-        tu_channel[leg_tu]->pwm_conf.duty_max_user =
-            tu_channel[leg_tu]->pwm_conf.duty_max_user_float * period;
-    }
+    return 0;
 }
 
 uint32_t PowerAPI::getFrequency()

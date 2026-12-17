@@ -472,13 +472,36 @@ public:
 
      /**
       * @brief Change the frequency/period after it has been initialized.
+      *
+      *        Duty cycles, phase shifts and duty limits keep their ratio
+      *        of the period. With a critical task defined, its period is
+      *        a contract (ADR 0019): the task keeps the nearest whole
+      *        number of new PWM periods, so its real period moves by at
+      *        most half a PWM period (task.getCriticalPeriodUs() gives
+      *        it), and every new value takes effect together at the
+      *        task's next period. When the change cannot keep that
+      *        contract, it is refused and nothing changes.
+      *
+      *        Use it AFTER the initialization of the timing unit. It may
+      *        be called from a background task or from the critical task.
+      *
       * @param[in] frequency_update The new frequency in Hz
-      * @warning The new frequency can't be inferior to the the one set
-      *          in the initialization step.
-      * 
-      *          Use it AFTER the initialization of the timing unit.
+      * @return `0` when done, or a negative code when refused (a message
+      *         gives the reason and the limit, except from an interrupt):
+      *         - `-1` below the minimum frequency (getFrequencyMin());
+      *         - `-2` the nearest whole number of PWM periods puts the
+      *           critical task period more than 5 % from its request;
+      *         - `-3` the critical task (source_hrtim) would need more
+      *           than 256 PWM periods;
+      *         - `-4` one task period's ADC conversions would not fit the
+      *           data buffer sized at task.startCritical(): start the task
+      *           at the highest frequency you will use;
+      *         - `-5` a timing unit runs in current mode (not supported
+      *           yet, Core-staging#177).
+      *
+      *        The ADC trigger points keep their place in the period.
       */
-     void setFrequency(uint32_t frequency_update);
+     int8_t setFrequency(uint32_t frequency_update);
 
      /**
       * @brief     	          This function returns the minimum frequency

@@ -145,6 +145,34 @@ Varying the duty cycle is how to vary the output of the PWM.
 
     ```
 
+#### Changing the frequency while the PWM runs
+
+`spin.pwm.setFrequency()` changes the frequency after the initialization. Duty cycles, phase shifts, duty limits and ADC trigger points keep their place in the period.
+
+When a critical task is defined, its period is kept (ADR 0019):
+
+- With the PWM carrier as source, the task runs every whole number of switching periods: the nearest to the period given to `task.createCritical()`. The real period is at most half a switching period away, and `task.getCriticalPeriodUs()` gives it.
+- Every new value takes effect together, at the next control period.
+- When the period cannot be kept, the change is refused and nothing changes.
+
+`setFrequency()` returns `0` when done, or a code when it refuses. A message gives the reason and the limit.
+
+| Code | Reason |
+|---|---|
+| `-1` | below the minimum frequency (`spin.pwm.getFrequencyMin()`) |
+| `-2` | the control period would move more than 5 % |
+| `-3` | the control period would be more than 256 switching periods |
+| `-4` | one control period's ADC conversions would not fit the data buffer: start the task at the highest frequency you will use |
+| `-5` | a PWM unit runs in current mode (not supported yet) |
+
+```c++
+    /* Sweep from 100 kHz to 200 kHz with a 100 µs control task */
+    if (spin.pwm.setFrequency(frequency) == 0)
+    {
+        Ts = task.getCriticalPeriodUs() * 1e-6f; /* sampling time of the control loop */
+    }
+```
+
 ### Single/Dual Output
 
 === "Single Output"

@@ -76,7 +76,11 @@
 		.default_r0={.raw_value = SENSOR_DEFAULT_PARAM(node_id, r0)},         \
 		.default_b={.raw_value = SENSOR_DEFAULT_PARAM(node_id, b)},           \
 		.default_rdiv={.raw_value = SENSOR_DEFAULT_PARAM(node_id, rdiv)},     \
-		.default_t0={.raw_value = SENSOR_DEFAULT_PARAM(node_id, t0)}          \
+		.default_t0={.raw_value = SENSOR_DEFAULT_PARAM(node_id, t0)},         \
+		.name_string=DT_PROP(DT_PARENT(node_id), sensor_name),                \
+		.calibration_status=CALIBRATION_DEVICETREE,                           \
+		.calibration_origin=CALIBRATION_ORIGIN_UNKNOWN,                       \
+		.calibration_date=0                                                   \
 	},
 
 #define SUBSENSOR_WRITE_PROP(node_id) \
@@ -315,11 +319,164 @@ int8_t SensorsAPI::retrieveParametersFromMemory(sensor_t sensor_name)
 
 int8_t SensorsAPI::storeParametersInMemory(sensor_t sensor_name)
 {
+	return storeParametersInMemory(sensor_name, CALIBRATION_ORIGIN_UNKNOWN, 0);
+}
+
+int8_t SensorsAPI::storeParametersInMemory(sensor_t sensor_name,
+										   calibration_origin_t origin,
+										   uint32_t date)
+{
 	sensor_info_t sensor_info = getEnabledSensorInfo(sensor_name);
-	return data_conversion_store_channel_parameters_in_nvs(
+	sensor_dt_data_t* props = getSensorProps(sensor_name);
+	if (props == nullptr || sensor_info.channel_num == 0)
+	{
+		return -1;
+	}
+
+	calibration_metadata_t metadata = {};
+	metadata.origin = origin;
+	metadata.date   = date;
+	strncpy(metadata.sensor, props->name_string, CALIBRATION_SENSOR_NAME_SIZE - 1);
+
+	/* The metadata first: parameters without it would be read as a
+	 * calibration from before metadata existed. */
+	if (data_conversion_store_channel_metadata_in_nvs(sensor_info.adc_num,
+													  sensor_info.channel_num,
+													  &metadata) != 0)
+	{
+		return -1;
+	}
+	if (data_conversion_store_channel_parameters_in_nvs(sensor_info.adc_num,
+														sensor_info.channel_num) != 0)
+	{
+		return -1;
+	}
+
+	props->calibration_status = CALIBRATION_STORED;
+	props->calibration_origin = origin;
+	props->calibration_date   = date;
+	return 0;
+}
+
+int8_t SensorsAPI::forgetParametersInMemory(sensor_t sensor_name)
+{
+	sensor_info_t sensor_info = getEnabledSensorInfo(sensor_name);
+	if (sensor_info.channel_num == 0)
+	{
+		return -1;
+	}
+	return data_conversion_delete_channel_parameters_from_nvs(
 				sensor_info.adc_num,
 				sensor_info.channel_num
 			);
+}
+
+calibration_status_t SensorsAPI::getCalibrationStatus(sensor_t sensor_name)
+{
+	sensor_dt_data_t* props = getSensorProps(sensor_name);
+	return (props != nullptr) ? props->calibration_status
+							  : CALIBRATION_DEVICETREE;
+}
+
+calibration_origin_t SensorsAPI::getCalibrationOrigin(sensor_t sensor_name)
+{
+	sensor_dt_data_t* props = getSensorProps(sensor_name);
+	return (props != nullptr) ? props->calibration_origin
+							  : CALIBRATION_ORIGIN_UNKNOWN;
+}
+
+uint32_t SensorsAPI::getCalibrationDate(sensor_t sensor_name)
+{
+	sensor_dt_data_t* props = getSensorProps(sensor_name);
+	return (props != nullptr) ? props->calibration_date : 0;
+}
+
+float32_t SensorsAPI::getDefaultParameterValue(sensor_t sensor_name,
+											   parameter_t parameter_name)
+{
+	sensor_dt_data_t* props = getSensorProps(sensor_name);
+	if (props == nullptr)
+	{
+		return 0;
+	}
+
+	if (props->conversion_type == LINEAR)
+	{
+		if (parameter_name == gain)   return props->default_gain.float_value;
+		if (parameter_name == offset) return props->default_offset.float_value;
+	}
+	else if (props->conversion_type == THERMISTANCE)
+	{
+		if (parameter_name == r0)   return props->default_r0.float_value;
+		if (parameter_name == b)    return props->default_b.float_value;
+		if (parameter_name == rdiv) return props->default_rdiv.float_value;
+		if (parameter_name == t0)   return props->default_t0.float_value;
+	}
+	return 0;
+}
+
+SensorsAPI::sensor_dt_data_t* SensorsAPI::getSensorProps(sensor_t sensor_name)
+{
+	if (initialized == false)
+	{
+		buildSensorListFromDeviceTree();
+	}
+	if (sensor_name == UNDEFINED_SENSOR)
+	{
+		return nullptr;
+	}
+
+	/* The enabled one; else the first the devicetree gives for this name */
+	sensor_dt_data_t* props = enabled_sensors[((int)sensor_name) - 1];
+	if (props != nullptr)
+	{
+		return props;
+	}
+	for (uint8_t i = 0 ; i < DT_SUBSENSORS_COUNT ; i++)
+	{
+		if (dt_sensors_props[i].name == sensor_name)
+		{
+			return &dt_sensors_props[i];
+		}
+	}
+	return nullptr;
+}
+
+calibration_status_t SensorsAPI::decideStoredCalibration(uint8_t dt_sensor_index)
+{
+	sensor_dt_data_t& props = dt_sensors_props[dt_sensor_index];
+
+	calibration_stored_t stored = {};
+	stored.parameters = data_conversion_check_channel_parameters_in_nvs(
+							props.adc_number, props.channel_number);
+	stored.metadata_read = data_conversion_retrieve_channel_metadata_from_nvs(
+							props.adc_number, props.channel_number,
+							&stored.metadata);
+
+	/* The devicetree's sensors on the same ADC channel (the ADC numbers of
+	 * later entries are not set yet: compare register addresses). */
+	const char* channel_sensors[DT_SUBSENSORS_COUNT];
+	int channel_sensor_count = 0;
+	for (uint8_t i = 0 ; i < DT_SUBSENSORS_COUNT ; i++)
+	{
+		if (dt_sensors_props[i].adc_reg_addr == props.adc_reg_addr &&
+			dt_sensors_props[i].channel_number == props.channel_number)
+		{
+			channel_sensors[channel_sensor_count++] =
+								dt_sensors_props[i].name_string;
+		}
+	}
+
+	calibration_status_t status =
+		calibration_decide(&stored, channel_sensors, channel_sensor_count);
+
+	props.calibration_status = status;
+	if (stored.metadata_read == 0 && calibration_status_applied(status))
+	{
+		props.calibration_origin = stored.metadata.origin;
+		props.calibration_date   = stored.metadata.date;
+	}
+	return status;
 }
 
 void SensorsAPI::enableDefaultSensors()
@@ -522,53 +679,16 @@ void SensorsAPI::setTwistSensorsUserCalibrationFactors()
 	char received_char = console_getchar();
 	if (received_char == 'y')
 	{
-		sensor_info = getEnabledSensorInfo(V_HIGH);
-		int8_t err = data_conversion_store_channel_parameters_in_nvs(
-						sensor_info.adc_num,
-						sensor_info.channel_num
-					 );
-
-		sensor_info = getEnabledSensorInfo(V1_LOW);
-		err |= data_conversion_store_channel_parameters_in_nvs(
-					sensor_info.adc_num,
-					sensor_info.channel_num
-				);
-
-		sensor_info = getEnabledSensorInfo(V2_LOW);
-		err |= data_conversion_store_channel_parameters_in_nvs(
-					sensor_info.adc_num,
-					sensor_info.channel_num
-				);
-
-		sensor_info = getEnabledSensorInfo(I_HIGH);
-		err |= data_conversion_store_channel_parameters_in_nvs(
-					sensor_info.adc_num,
-					sensor_info.channel_num
-				);
-
-		sensor_info = getEnabledSensorInfo(I1_LOW);
-		err |= data_conversion_store_channel_parameters_in_nvs(
-					sensor_info.adc_num,
-					sensor_info.channel_num
-				);
-
-		sensor_info = getEnabledSensorInfo(I2_LOW);
-		err |= data_conversion_store_channel_parameters_in_nvs(
-					sensor_info.adc_num,
-					sensor_info.channel_num
-				);
-
-		sensor_info = getEnabledSensorInfo(TEMP_SENSOR_1);
-		err |= data_conversion_store_channel_parameters_in_nvs(
-					sensor_info.adc_num,
-					sensor_info.channel_num
-				);
-
-		sensor_info = getEnabledSensorInfo(TEMP_SENSOR_2);
-		err |= data_conversion_store_channel_parameters_in_nvs(
-					sensor_info.adc_num,
-					sensor_info.channel_num
-				);
+		/* With their metadata (origin user, date unknown: the board has
+		 * no clock), so the boot check knows which sensor they are for. */
+		const sensor_t twist_sensors[] = {V_HIGH, V1_LOW, V2_LOW, I_HIGH,
+										  I1_LOW, I2_LOW,
+										  TEMP_SENSOR_1, TEMP_SENSOR_2};
+		int8_t err = 0;
+		for (sensor_t sensor : twist_sensors)
+		{
+			err |= storeParametersInMemory(sensor, CALIBRATION_ORIGIN_USER, 0);
+		}
 
 		if (err == 0)
 		{
@@ -614,6 +734,8 @@ sensor_info_t SensorsAPI::getEnabledSensorInfo(sensor_t sensor_name)
 void SensorsAPI::buildSensorListFromDeviceTree()
 {
 	bool checkNvs = true;
+	/* What the sensors not checked get once NVS is known empty or old */
+	calibration_status_t notChecked = CALIBRATION_DEVICETREE;
 
 	/* Retrieve calibration coefficients for each sensor listed in device tree */
 	for (uint8_t dt_sensor_index = 0 ;
@@ -644,9 +766,32 @@ void SensorsAPI::buildSensorListFromDeviceTree()
 				break;
 		}
 
-		/* Get parameters from NVS if they exist */
+		/* Get parameters from NVS if they exist and may be used */
 		bool nvsRetrieved = false;
-		if (checkNvs == true)
+		calibration_status_t calibration = (checkNvs == true)
+				? decideStoredCalibration(dt_sensor_index)
+				: notChecked;
+		dt_sensors_props[dt_sensor_index].calibration_status = calibration;
+		if (calibration == CALIBRATION_SENSOR_MISMATCH)
+		{
+			printk("Calibration values for ADC %u channel %u were made for "
+				   "another sensor than %s: not used. "
+				   "Default values will be used.\n",
+				   dt_sensors_props[dt_sensor_index].adc_number,
+				   dt_sensors_props[dt_sensor_index].channel_number,
+				   dt_sensors_props[dt_sensor_index].name_string);
+		}
+		else if (calibration == CALIBRATION_UNREADABLE &&
+				 data_conversion_check_channel_parameters_in_nvs(
+					dt_sensors_props[dt_sensor_index].adc_number,
+					dt_sensors_props[dt_sensor_index].channel_number) == 0)
+		{
+			printk("Calibration metadata for ADC %u channel %u cannot be "
+				   "read: values not used. Default values will be used.\n",
+				   dt_sensors_props[dt_sensor_index].adc_number,
+				   dt_sensors_props[dt_sensor_index].channel_number);
+		}
+		else if (checkNvs == true)
 		{
 			int8_t res = data_conversion_retrieve_channel_parameters_from_nvs(
 							dt_sensors_props[dt_sensor_index].adc_number,
@@ -748,6 +893,7 @@ void SensorsAPI::buildSensorListFromDeviceTree()
 					   "and can't be recovered."
 					   "Default values will be used for data conversion.\n");
 				checkNvs = false;
+				notChecked = CALIBRATION_OTHER_VERSION;
 			}
 			else if (res == -3)
 			{

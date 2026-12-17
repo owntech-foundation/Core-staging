@@ -10,6 +10,7 @@ if(CONFIG_OWNTECH_SPIN_API)
   # Main API
   zephyr_library_sources(
     public_api/SpinAPI.cpp
+    src/data/calibration_metadata.c
     src/data/data_conversion.cpp
     src/data/data_dispatch.cpp
     src/data/dma.cpp

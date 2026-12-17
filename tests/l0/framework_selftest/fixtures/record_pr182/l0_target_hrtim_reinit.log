@@ -1,0 +1,23 @@
+@@	L0-HRI-01	PASS	env HRI builds and flashes over the ST-Link	pio upload exit 0	exit 0, see target_hrtim_reinit_flash.log
+@@	L0-HRI-02	PASS	boot init: PERxR(A) is half the master period (up-down)	MPER / 2 ±1	PERxR(A) 13600, MPER 27200, driver period 13600
+@@	L0-HRI-03	PASS	boot init: PA8 switching frequency	200 kHz ±1%	200.00 kHz (median of 5 FREQuency readings)
+@@	L0-HRI-04.01	PASS	re-init 1: initUnit(PWMA) returns, PERxR(A) unchanged	boot PERxR 13600	PERxR(A) 13600, MPER 27200, driver period 13600
+@@	L0-HRI-05.01	PASS	re-init 1: PA8 switching frequency	200 kHz ±1%	200.00 kHz (median of 5 FREQuency readings)
+@@	L0-HRI-04.02	PASS	re-init 2: initUnit(PWMA) returns, PERxR(A) unchanged	boot PERxR 13600	PERxR(A) 13600, MPER 27200, driver period 13600
+@@	L0-HRI-05.02	PASS	re-init 2: PA8 switching frequency	200 kHz ±1%	200.00 kHz (median of 5 FREQuency readings)
+@@	L0-HRI-04.03	PASS	re-init 3: initUnit(PWMA) returns, PERxR(A) unchanged	boot PERxR 13600	PERxR(A) 13600, MPER 27200, driver period 13600
+@@	L0-HRI-05.03	PASS	re-init 3: PA8 switching frequency	200 kHz ±1%	199.92 kHz (median of 5 FREQuency readings)
+@@	L0-HRI-04.04	PASS	re-init 4: initUnit(PWMA) returns, PERxR(A) unchanged	boot PERxR 13600	PERxR(A) 13600, MPER 27200, driver period 13600
+@@	L0-HRI-05.04	PASS	re-init 4: PA8 switching frequency	200 kHz ±1%	200.00 kHz (median of 5 FREQuency readings)
+@@	L0-HRI-04.05	PASS	re-init 5: initUnit(PWMA) returns, PERxR(A) unchanged	boot PERxR 13600	PERxR(A) 13600, MPER 27200, driver period 13600
+@@	L0-HRI-05.05	PASS	re-init 5: PA8 switching frequency	200 kHz ±1%	200.00 kHz (median of 5 FREQuency readings)
+@@	L0-HRI-04.06	PASS	re-init 6: initUnit(PWMA) returns, PERxR(A) unchanged	boot PERxR 13600	PERxR(A) 13600, MPER 27200, driver period 13600
+@@	L0-HRI-05.06	PASS	re-init 6: PA8 switching frequency	200 kHz ±1%	200.00 kHz (median of 5 FREQuency readings)
+@@	L0-HRI-04.07	PASS	re-init 7: initUnit(PWMA) returns, PERxR(A) unchanged	boot PERxR 13600	PERxR(A) 13600, MPER 27200, driver period 13600
+@@	L0-HRI-05.07	PASS	re-init 7: PA8 switching frequency	200 kHz ±1%	200.00 kHz (median of 5 FREQuency readings)
+@@	L0-HRI-04.08	PASS	re-init 8: initUnit(PWMA) returns, PERxR(A) unchanged	boot PERxR 13600	PERxR(A) 13600, MPER 27200, driver period 13600
+@@	L0-HRI-05.08	PASS	re-init 8: PA8 switching frequency	200 kHz ±1%	200.00 kHz (median of 5 FREQuency readings)
+@@	L0-HRI-04.09	PASS	re-init 9: initUnit(PWMA) returns, PERxR(A) unchanged	boot PERxR 13600	PERxR(A) 13600, MPER 27200, driver period 13600
+@@	L0-HRI-05.09	PASS	re-init 9: PA8 switching frequency	200 kHz ±1%	200.00 kHz (median of 5 FREQuency readings)
+@@	L0-HRI-04.10	PASS	re-init 10: initUnit(PWMA) returns, PERxR(A) unchanged	boot PERxR 13600	PERxR(A) 13600, MPER 27200, driver period 13600
+@@	L0-HRI-05.10	PASS	re-init 10: PA8 switching frequency	200 kHz ±1%	200.00 kHz (median of 5 FREQuency readings)

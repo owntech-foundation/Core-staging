@@ -47,6 +47,8 @@
 #include <stdint.h>
 #include <stddef.h>
 
+#include "safety_clear_text.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -145,6 +147,10 @@ void safety_supervision_get_record(safety_fault_record_t *record);
  *         (repeat-clear rule, ADR 0009).
  */
 int safety_supervision_clear_fault(void);
+
+/** @brief @return why the last safety_supervision_clear_fault() was refused, SAFETY_CLEAR_DONE when it was not
+ *         (Core-staging#173). */
+safety_clear_reason_t safety_supervision_clear_reason(void);
 
 /**
  * @brief @return true while clearFault() is refused until a reboot: a

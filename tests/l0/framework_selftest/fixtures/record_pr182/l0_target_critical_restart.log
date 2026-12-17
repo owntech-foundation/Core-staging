@@ -1,0 +1,13 @@
+@@	L0-CTR-01	PASS	env CTR builds and flashes over the ST-Link	pio upload exit 0	exit 0, see target_critical_restart_flash.log
+@@	L0-CTR-02.a	PASS	createCritical(1000 us, source_tim6) is accepted	returns 0	returns 0
+@@	L0-CTR-03.a	PASS	source_tim6 task period on-chip, first definition (1000 us)	1000 us ±1%	1000.5 us (2131 runs in 2132 ms)
+@@	L0-CTR-04.a	PASS	source_tim6 task does not run after stopCritical()	0 runs in 1 s	0 runs
+@@	L0-CTR-05.a	PASS	createCritical(500 us, source_tim6) after stopCritical() is accepted	acknowledged, returns 0	returns 0
+@@	L0-CTR-06.a	PASS	source_tim6 task period on-chip after the restart (500 us)	500 us ±1%	500.1 us (4263 runs in 2132 ms)
+@@	L0-CTR-07.a	PASS	board still running after the source_tim6 restart	uptime stamp advances	+1636 ms in 1.5 s
+@@	L0-CTR-02.b	PASS	createCritical(100 us, source_hrtim) is accepted	returns 0	returns 0
+@@	L0-CTR-03.b	PASS	source_hrtim task period on-chip, first definition (100 us)	100 us ±1%	100.0 us (21312 runs in 2132 ms)
+@@	L0-CTR-04.b	PASS	source_hrtim task does not run after stopCritical()	0 runs in 1 s	0 runs
+@@	L0-CTR-05.b	PASS	createCritical(200 us, source_hrtim) after stopCritical() is accepted	acknowledged, returns 0	returns 0
+@@	L0-CTR-06.b	PASS	source_hrtim task period on-chip after the restart (200 us)	200 us ±1%	200.0 us (10710 runs in 2142 ms)
+@@	L0-CTR-07.b	PASS	board still running after the source_hrtim restart	uptime stamp advances	+1647 ms in 1.5 s

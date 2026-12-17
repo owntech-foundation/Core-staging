@@ -1,0 +1,124 @@
+@@	L0-PWM-01	PASS	env PWM builds, flashes and answers over SWD	pio upload exit 0, magic 0x50574d31	magic 0x50574d31, boot 1
+@@	L0-PWM-02.a	PASS	master and timer A period at 200 kHz	MPER = PERAR = 27200	MPER 27200, PERAR 27200
+@@	L0-PWM-02.b	PASS	timer A: CKPSC 0, continuous, preload on	CKPSC 0, CONT 1, PREEN 1	TIMACR 0x08020008: CKPSC 0, CONT 1, PREEN 1, TREPU 1
+@@	L0-PWM-02.c	PASS	dead time 100 ns on both edges, enabled	100 ns ±0.74 (one step), DTEN 1	rise 100.0 ns, fall 100.0 ns (DTPRSC 0), DTEN 1
+@@	L0-PWM-02.d	PASS	output 1 set at the period, reset on CMP1 (left-aligned, PWMx1)	SETA1R PER, RSTA1R CMP1	SETA1R 0x4, RSTA1R 0x8
+@@	L0-PWM-02.e	PASS	timer A resets on the master period	RSTAR.MSTPER 1	RSTAR 0x10
+@@	L0-PWM-02.f	PASS	outputs not enabled by initUnit, pins low	TA1OEN = TA2OEN = 0, PA8/PA9 low	OEN (False, False), PA8 0.000, PA9 0.000
+@@	L0-PWM-03.a	PASS	getPeriod	27200 (PERAR)	27200
+@@	L0-PWM-03.b	PASS	getPeriodUs	5 (27200 x 184 ps)	5
+@@	L0-PWM-03.c	PASS	getModulation, getSwitchConvention, getMode agree with the registers	left-aligned (UDM 0), PWMx1 (SWPA 0), voltage mode	modulation 0 (UDM 0), convention PWMx1 (SWPA 0), mode 0
+@@	L0-PWM-03.d	PASS	getResolutionPs at CKPSC 0	184 (PwmHAL.h table)	184
+@@	L0-PWM-03.e	PASS	getPeriodMax, getPeriodMin at CKPSC 0	0xffdf, 0x60 (RM0440)	0xffdf, 0x60
+@@	L0-PWM-03.f	PASS	getFrequencyMin <= 200 kHz <= getFrequencyMax	both non-zero, bracketing the running frequency	min 83050 Hz, max 56666666 Hz
+@@	L0-PWM-03.g	PASS	getAdcTrigger before setAdcTrigger: the driver default	ADC_2 (PWMA default routing, PwmHAL.h)	2
+@@	L0-PWM-03.h	INFO	defaults of getEev, getAdcEdgeTrigger, getPeriodEvntRep	recorded	EEV4, edge 0 (0 up, 1 down, 2 both), repetition 1
+@@	L0-PWM-04.a	PASS	setDutyCycle(PWMA, 0.3)	CMP1AR 8160 (0.3 x 27200)	8160
+@@	L0-PWM-04.b	PASS	setDutyCycleRaw(PWMA, 13600)	CMP1AR 13600	13600
+@@	L0-PWM-04.c	PASS	setDutyCycle(PWMA, 0.3) again	CMP1AR 8160	8160
+@@	L0-PWM-05.a	PASS	startDualOutput(PWMA) enables both outputs	TA1OEN = TA2OEN = 1	OENR 0x3
+@@	L0-PWM-05.b	PASS	PA8/PA9 high time on the chip (complementary, dead time between)	PA8 0.28, PA9 0.68 ±0.03, sum < 1	PA8 0.270, PA9 0.693
+@@	L0-PWM-05.c	PASS	PA8 on the scope (MUX CH1)	200 kHz ±0.5%, duty 0.280 ±0.02	199.98 kHz, duty 0.280
+@@	L0-PWM-05.d	PASS	PA9 on the scope (MUX CH4)	200 kHz ±0.5%, duty 0.680 ±0.02	200.00 kHz, duty 0.680
+@@	L0-PWM-05.e	PASS	PA8 and PA9 never high together	overlap <= 1 % of samples	0.00%
+@@	L0-PWM-05.f	INFO	dead times through the MUX (edges ~20-35 ns: indicative only, L0-PWM-20 is the measure)	recorded	rise 98 ns, fall 102 ns
+@@	L0-PWM-06.a	PASS	setDutyCycle 0.3 -> 0.6: new width from a period start within one period of the call, no partial pulse	old 1.40 us, new 2.90 us ±0.25 us, first new pulse <= 6 us after the marker	widths [1.4, 2.88, 2.88] us at [0.37, 5.37, 10.37] us; latency 5.37 us; call 134 cycles
+@@	L0-PWM-06.b	PASS	setDutyCycle 0.6 -> 0.3: new width from a period start within one period of the call, no partial pulse	old 2.90 us, new 1.40 us ±0.25 us, first new pulse <= 6 us after the marker	widths [2.89, 1.4, 1.4, 1.4] us at [-2.2, 2.8, 7.8, 12.8] us; latency 2.80 us; call 134 cycles
+@@	L0-PWM-06.c	PASS	setDutyCycle 0.3 -> 0.6: new width from a period start within one period of the call, no partial pulse	old 1.40 us, new 2.90 us ±0.25 us, first new pulse <= 6 us after the marker	widths [1.4, 2.92, 2.92] us at [0.25, 5.25, 10.25] us; latency 5.25 us; call 134 cycles
+@@	L0-PWM-06.d	PASS	setDutyCycle 0.6 -> 0.3: new width from a period start within one period of the call, no partial pulse	old 2.90 us, new 1.40 us ±0.25 us, first new pulse <= 6 us after the marker	widths [2.89, 1.4, 1.4, 1.4] us at [-2.11, 2.89, 7.89, 12.89] us; latency 2.89 us; call 134 cycles
+@@	L0-PWM-06.e	PASS	stopDualOutput: PA8 low within 1 us of the call	PA8 < 0.5 V from +1 us	max after +1 us 0.03 V; last edge 407 ns after the marker; call 97 cycles
+@@	L0-PWM-06.f	PASS	startDualOutput: PA8 switches within one period of the call	first rising edge <= 6 us after the marker	first edge 1.92 us after the marker; call 365 cycles
+@@	L0-PWM-07.a	PASS	stopDualOutput(PWMA): outputs disabled, pins low	OEN (0, 0), PA8/PA9 0	OEN (False, False), PA8 0.000, PA9 0.000
+@@	L0-PWM-07.b	PASS	PA8 on the scope after stopDualOutput	flat low (max < 0.5 V)	flat, max 0.07 V
+@@	L0-PWM-07.c	PASS	PA9 on the scope after stopDualOutput	flat low (max < 0.5 V)	flat, max 0.05 V
+@@	L0-PWM-07.d	PASS	startSingleOutput(PWMA, TIMING_OUTPUT1): only PA8 switches	OEN (1, 0), PA8 0.28, PA9 0	OEN (True, False), PA8 0.274, PA9 0.000
+@@	L0-PWM-07.e	PASS	PA8 on the scope, output 1 alone	200 kHz ±0.5%, duty 0.280 ±0.02	200.00 kHz, duty 0.280
+@@	L0-PWM-07.f	PASS	PA9 on the scope, output 1 alone	flat low (max < 0.5 V)	flat, max 0.16 V
+@@	L0-PWM-07.g	PASS	stopSingleOutput(PWMA, TIMING_OUTPUT1)	OEN (0, 0), PA8 0	OEN (False, False), PA8 0.000
+@@	L0-PWM-07.h	PASS	startSingleOutput(PWMA, TIMING_OUTPUT2): only PA9 switches	OEN (0, 1), PA9 0.68, PA8 0	OEN (False, True), PA8 0.000, PA9 0.680
+@@	L0-PWM-07.i	PASS	PA9 on the scope, output 2 alone	200 kHz ±0.5%, duty 0.680 ±0.02	200.00 kHz, duty 0.680
+@@	L0-PWM-07.j	PASS	PA8 on the scope, output 2 alone	flat low (max < 0.5 V)	flat, max 0.09 V
+@@	L0-PWM-07.k	PASS	stopSingleOutput(PWMA, TIMING_OUTPUT2)	OEN (0, 0), PA9 0	OEN (False, False), PA9 0.000
+@@	L0-PWM-08.a	PASS	setFrequency(400 kHz) after initUnit: periods	MPER = PERAR = 13600	MPER 13600, PERAR 13600
+@@	L0-PWM-08.b	PASS	duty 0.3 kept at the new period	CMP1AR 4080 ±1	4080
+@@	L0-PWM-08.c	PASS	PA8 at 400 kHz on the scope	400 kHz ±0.5%, duty 0.260 ±0.02	400.20 kHz, duty 0.261
+@@	L0-PWM-08.d	PASS	setFrequency(200 kHz) back: period and duty	PERAR 27200, CMP1AR 8160 ±1	PERAR 27200, CMP1AR 8160
+@@	L0-PWM-08.e	PASS	PA8 back at 200 kHz on the scope	200 kHz ±0.5%, duty 0.280 ±0.02	199.97 kHz, duty 0.279
+@@	L0-PWM-09.a	PASS	PWMC after initUnit: in phase with PWMA	0° ±2.0° (PB12 vs PA8)	0.1°
+@@	L0-PWM-09.b	PASS	setPhaseShift(PWMC, 90): master CMP2 and the reset source	MCMP2R 6800, RSTCR MSTCMP2 not MSTPER	MCMP2R 6800, RSTCR 0x40
+@@	L0-PWM-09.c	PASS	PWMC 90° on the scope	90° ±2.0°	89.9°
+@@	L0-PWM-09.d	PASS	setPhaseShift(PWMB, 180): timer A CMP2 and timer B reset source	CMP2AR 13600, RSTBR TIMACMP2	CMP2AR 13600, RSTBR 0x100000
+@@	L0-PWM-09.e	PASS	PWMB 180° on the scope (PA10 vs PA8)	180° ±2.0°	179.2°
+@@	L0-PWM-09.f	PASS	setPhaseShift(PWMC, -90) is 270°	MCMP2R 20400, 270° ±2.0°	MCMP2R 20400, 268.7°
+@@	L0-PWM-09.g	PASS	setPhaseShift(PWMC, 0): back on the master period	RSTCR MSTPER, 0° ±2.0°	RSTCR 0x10, 0.3°
+@@	L0-PWM-11.a	PASS	setAdcTrigger(PWMA, ADC_2) then getAdcTrigger	ADC_2 (2)	2
+@@	L0-PWM-11.b	PASS	setAdcDecimation(PWMA, 4): ADC trigger 3 postscaler	ADCPS1.AD3PSC 3 (one trigger in 4)	3
+@@	L0-PWM-11.c	PASS	enableAdcTrigger(PWMA): timer A CMP3 drives ADC trigger 3	ADC3R.AD3TAC3 1	ADC3R 0x800, CMP3AR 100, ADCUR 0x0
+@@	L0-PWM-11.d	PASS	setAdcTriggerInstant(PWMA, 0.25)	CMP3AR 6800 (0.25 x 27200)	6800
+@@	L0-PWM-11.e	PASS	setAdcTriggerPostScaler(PWMA, 2)	ADCPS1.AD3PSC 2	2
+@@	L0-PWM-11.f	PASS	disableAdcTrigger(PWMA)	ADC3R.AD3TAC3 0	ADC3R 0x0
+@@	L0-PWM-13.a	PASS	initBurstMode	BMCR.BME 1	BMCR 0x3
+@@	L0-PWM-13.b	PASS	setBurstMode(2, 4)	BMCMPR 1, BMPER 3	BMCMPR 1, BMPER 3
+@@	L0-PWM-13.c	PASS	startBurstMode: 2 of 4 periods idle	BMSTAT 1, PA8 high 0.14 ±0.04	BMCR 0x80000003, PA8 0.140
+@@	L0-PWM-13.d	PASS	stopBurstMode	BMSTAT 0, PA8 high 0.28 ±0.03	BMCR 0x3, PA8 0.278
+@@	L0-PWM-13.e	PASS	deInitBurstMode	BMCR.BME 0, PA8 still switching	BMCR 0x2, PA8 0.284
+@@	L0-PWM-12.a	PASS	configurePeriodEvnt(MSTR, 10) and getPeriodEvntRep	MREP 9, returns 10	MREP 9, returns 10
+@@	L0-PWM-12.b	PASS	enablePeriodEvnt(MSTR): callback every 10 periods	20 kHz ±1 %	20089 Hz
+@@	L0-PWM-12.c	PASS	setPeriodEvntRep(MSTR, 20)	MREP 19, returns 20, 10 kHz ±1 %	MREP 19, returns 20, 10002 Hz
+@@	L0-PWM-12.d	PASS	disablePeriodEvnt(MSTR): no more callbacks	0 Hz	0 Hz
+@@	L0-PWM-10.a	PASS	setPhaseShift(PWMA, 90) leaves timer A untouched: still reset on the master period, PA8 in phase with PB12 (PWMC, 0°)	RSTAR unchanged, MSTPER 1; 0° ±2.0°	RSTAR 0x10 -> 0x10; MCMP1-4 [0, 20400, 0, 0]; CMP2AR 13600; phase 0.0° before -> 0.1° after
+@@	L0-PWM-10.b	PASS	setPhaseShift(PWMA, 288) leaves timer A untouched: still reset on the master period, PA8 in phase with PB12 (PWMC, 0°)	RSTAR unchanged, MSTPER 1; 0° ±2.0°	RSTAR 0x10 -> 0x10; MCMP1-4 [0, 20400, 0, 0]; CMP2AR 13600; phase 0.0° before -> 0.1° after
+@@	L0-PWM-10.c	PASS	then setFrequency(200 kHz): timer A still reset on the master period, PA8 in phase with PB12	RSTAR.MSTPER 1; 0° ±2.0°	RSTAR 0x10; phase 0.2°
+@@	L0-PWM-12.e	PASS	configurePeriodEvnt(TIMA, 10) + enablePeriodEvnt(TIMA): callback every 10 periods, firmware alive	REPAR 9, 20 kHz ±1 %, background running	REPAR 9, returns 10; 19958 Hz
+@@	L0-PWM-14.a	PASS	setModulation(PWMA, UpDwn): up-down counter at half the period	getModulation UpDwn, UDM 1, PERAR 13600	returns 1, TIMACR2 0x410, PERAR 13600
+@@	L0-PWM-14.b	PASS	setSwitchConvention(PWMA, PWMx2)	getSwitchConvention PWMx2, CR2.SWPA 1	returns PWMx2, CR2 0x10000
+@@	L0-PWM-14.c	PASS	setDeadTime(PWMA, 200, 50) before initUnit	rise 200 ns, fall 50 ns ±0.74	rise 200.0 ns, fall 50.0 ns (DTPRSC 0)
+@@	L0-PWM-14.d	PASS	setAdcEdgeTrigger(PWMA, EdgeTrigger_down) then getAdcEdgeTrigger	EdgeTrigger_down	returns 1, TIMACR2.ADROM 1
+@@	L0-PWM-14.e	PASS	PWMx2: the duty is on the low-side pin PA9	PA9 0.25-0.31, PA8 0.62-0.69 (dead times taken)	PA8 0.646, PA9 0.302
+@@	L0-PWM-14.f	PASS	PA9 on the scope: 200 kHz switching, duty 0.3 less the dead time	200 kHz ±0.5 %, duty 0.25-0.31	200.00 kHz, duty 0.291
+@@	L0-PWM-14.g	INFO	PA8 on the scope (complement)	recorded	200.00 kHz, duty 0.659
+@@	L0-PWM-17.a	PASS	setMode(PWMD, CURRENT_MODE), setEev(PWMD, EEV5)	getMode CURRENT_MODE, getEev EEV5	mode 1, EEV5
+@@	L0-PWM-17.b	PASS	current mode: output 1 set on CMP4, reset on CMP1 or external event 5	SETD1R CMP4, RSTD1R CMP1 | EEV5	SETD1R 0x40, RSTD1R 0x2000008, CMP1DR 24480, CMP4DR 1088
+@@	L0-PWM-15.a0	PASS	PWMA (up-down, PWMx2) at duty 0.0	PA9 high <= 0.02, PA8 >= 0.9, CMP1 0 or >= 0x60	PA9 0.000, PA8 1.000, CMP1 0, swap 1
+@@	L0-PWM-15.c0	PASS	PWMC (up-down, PWMx1) at duty 0.0	PB12 high <= 0.02, PB13 >= 0.9, CMP1 0 or >= 0x60	PB12 0.000, PB13 1.000, CMP1 0, swap 0
+@@	L0-PWM-15.a1	PASS	PWMA (up-down, PWMx2) at duty 0.0001	PA9 high <= 0.02, PA8 >= 0.9, CMP1 0 or >= 0x60	PA9 0.000, PA8 1.000, CMP1 0, swap 1
+@@	L0-PWM-15.c1	PASS	PWMC (up-down, PWMx1) at duty 0.0001	PB12 high <= 0.02, PB13 >= 0.9, CMP1 0 or >= 0x60	PB12 0.000, PB13 1.000, CMP1 0, swap 0
+@@	L0-PWM-15.s1	PASS	duty 0.0001: duty pins PA9 and PB12 on the scope (MUX, DC level)	mean < 0.3 V (inverted: ~3.3 V)	PA9 0.00 V, PB12 -0.01 V
+@@	L0-PWM-15.a2	PASS	PWMA (up-down, PWMx2) at duty 0.0005	PA9 high <= 0.02, PA8 >= 0.9, CMP1 0 or >= 0x60	PA9 0.000, PA8 1.000, CMP1 0, swap 1
+@@	L0-PWM-15.c2	PASS	PWMC (up-down, PWMx1) at duty 0.0005	PB12 high <= 0.02, PB13 >= 0.9, CMP1 0 or >= 0x60	PB12 0.000, PB13 1.000, CMP1 0, swap 0
+@@	L0-PWM-15.a3	PASS	PWMA (up-down, PWMx2) at duty 0.001	PA9 high <= 0.02, PA8 >= 0.9, CMP1 0 or >= 0x60	PA9 0.000, PA8 1.000, CMP1 0, swap 1
+@@	L0-PWM-15.c3	PASS	PWMC (up-down, PWMx1) at duty 0.001	PB12 high <= 0.02, PB13 >= 0.9, CMP1 0 or >= 0x60	PB12 0.000, PB13 1.000, CMP1 0, swap 0
+@@	L0-PWM-15.s3	PASS	duty 0.001: duty pins PA9 and PB12 on the scope (MUX, DC level)	mean < 0.3 V (inverted: ~3.3 V)	PA9 0.00 V, PB12 -0.02 V
+@@	L0-PWM-15.a4	PASS	PWMA (up-down, PWMx2) at duty 0.0015	PA9 high <= 0.02, PA8 >= 0.9, CMP1 0 or >= 0x60	PA9 0.000, PA8 1.000, CMP1 0, swap 1
+@@	L0-PWM-15.c4	PASS	PWMC (up-down, PWMx1) at duty 0.0015	PB12 high <= 0.02, PB13 >= 0.9, CMP1 0 or >= 0x60	PB12 0.000, PB13 1.000, CMP1 0, swap 0
+@@	L0-PWM-15.a5	PASS	PWMA (up-down, PWMx2) at duty 0.002	PA9 high <= 0.02, PA8 >= 0.9, CMP1 0 or >= 0x60	PA9 0.000, PA8 1.000, CMP1 0, swap 1
+@@	L0-PWM-15.c5	PASS	PWMC (up-down, PWMx1) at duty 0.002	PB12 high <= 0.02, PB13 >= 0.9, CMP1 0 or >= 0x60	PB12 0.000, PB13 1.000, CMP1 0, swap 0
+@@	L0-PWM-15.a6	PASS	PWMA (up-down, PWMx2) at duty 0.0024	PA9 high <= 0.02, PA8 >= 0.9, CMP1 0 or >= 0x60	PA9 0.000, PA8 1.000, CMP1 0, swap 1
+@@	L0-PWM-15.c6	PASS	PWMC (up-down, PWMx1) at duty 0.0024	PB12 high <= 0.02, PB13 >= 0.9, CMP1 0 or >= 0x60	PB12 0.000, PB13 1.000, CMP1 0, swap 0
+@@	L0-PWM-15.s6	PASS	duty 0.0024: duty pins PA9 and PB12 on the scope (MUX, DC level)	mean < 0.3 V (inverted: ~3.3 V)	PA9 0.00 V, PB12 -0.01 V
+@@	L0-PWM-15.a7	PASS	PWMA (up-down, PWMx2) at duty 0.0025	PA9 high <= 0.02, PA8 >= 0.9, CMP1 0 or >= 0x60	PA9 0.000, PA8 1.000, CMP1 0, swap 1
+@@	L0-PWM-15.c7	PASS	PWMC (up-down, PWMx1) at duty 0.0025	PB12 high <= 0.02, PB13 >= 0.9, CMP1 0 or >= 0x60	PB12 0.000, PB13 1.000, CMP1 0, swap 0
+@@	L0-PWM-15.a8	PASS	PWMA (up-down, PWMx2) at duty 0.005	PA9 high <= 0.02, PA8 >= 0.9, CMP1 0 or >= 0x60	PA9 0.000, PA8 1.000, CMP1 0, swap 1
+@@	L0-PWM-15.c8	PASS	PWMC (up-down, PWMx1) at duty 0.005	PB12 high <= 0.02, PB13 >= 0.9, CMP1 0 or >= 0x60	PB12 0.000, PB13 1.000, CMP1 0, swap 0
+@@	L0-PWM-16.a0	PASS	PWMA (up-down, PWMx2) at duty 0.9976	PA9 high >= 0.9, PA8 <= 0.02	PA9 1.000, PA8 0.000, CMP1 0, swap 0
+@@	L0-PWM-16.c0	PASS	PWMC (up-down, PWMx1) at duty 0.9976	PB12 high >= 0.9, PB13 <= 0.02	PB12 0.999, PB13 0.001, CMP1 0, swap 1
+@@	L0-PWM-16.a1	PASS	PWMA (up-down, PWMx2) at duty 0.999	PA9 high >= 0.9, PA8 <= 0.02	PA9 1.000, PA8 0.000, CMP1 0, swap 0
+@@	L0-PWM-16.c1	PASS	PWMC (up-down, PWMx1) at duty 0.999	PB12 high >= 0.9, PB13 <= 0.02	PB12 1.000, PB13 0.000, CMP1 0, swap 1
+@@	L0-PWM-16.a2	PASS	PWMA (up-down, PWMx2) at duty 0.9999	PA9 high >= 0.9, PA8 <= 0.02	PA9 1.000, PA8 0.000, CMP1 0, swap 0
+@@	L0-PWM-16.c2	PASS	PWMC (up-down, PWMx1) at duty 0.9999	PB12 high >= 0.9, PB13 <= 0.02	PB12 1.000, PB13 0.000, CMP1 0, swap 1
+@@	L0-PWM-16.a3	PASS	PWMA (up-down, PWMx2) at duty 1.0	PA9 high >= 0.9, PA8 <= 0.02	PA9 1.000, PA8 0.000, CMP1 0, swap 0
+@@	L0-PWM-16.c3	PASS	PWMC (up-down, PWMx1) at duty 1.0	PB12 high >= 0.9, PB13 <= 0.02	PB12 1.000, PB13 0.000, CMP1 0, swap 1
+@@	L0-PWM-18.a	PASS	initFixedFrequency(100 kHz): periods	MPER = PERAR = 54400, CKPSC 0	MPER 54400, PERAR 54400, CKPSC 0
+@@	L0-PWM-18.b	PASS	PA8 at 100 kHz on the scope	100 kHz ±0.5%, duty 0.490 ±0.02	100.00 kHz, duty 0.490
+@@	L0-PWM-18.c	INFO	getFrequencyMin / getFrequencyMax after initFixedFrequency	recorded	100000 / 56666666 Hz
+@@	L0-PWM-19.a	PASS	initVariableFrequency(200 kHz, 50 kHz): prescaler for 50 kHz	CKPSC 1, MPER = PERAR = 13600	CKPSC 1, MPER 13600, PERAR 13600
+@@	L0-PWM-19.b	PASS	getResolutionPs at CKPSC 1	368 (PwmHAL.h table)	368
+@@	L0-PWM-19.c	PASS	PA8 at 200 kHz	200 kHz ±0.5%, duty 0.480 ±0.02	200.00 kHz, duty 0.480
+@@	L0-PWM-19.d	PASS	setFrequency(100 kHz) within the range	PERAR 27200	27200
+@@	L0-PWM-19.e	PASS	PA8 at 100 kHz	100 kHz ±0.5%, duty 0.490 ±0.02	100.00 kHz, duty 0.490
+@@	L0-PWM-19.f	PASS	setFrequency(50 kHz) within the range	PERAR 54400	54400
+@@	L0-PWM-19.g	PASS	PA8 at 50 kHz	50 kHz ±0.5%, duty 0.495 ±0.02	50.00 kHz, duty 0.490
+@@	L0-PWM-19.h	PASS	setFrequency(40 kHz) below the minimal frequency is refused	PERAR stays 54400 (PwmHAL.h: cannot go below the initial minimum)	54400
+@@	L0-PWM-20	BLOCKED	dead time across PWMA and PWMC on the direct probes	-	nightly tier: tests/run_all.sh --l0 --target --nightly (or run.sh --run)
+@@	L0-PWM-21	BLOCKED	ns low-duty sweep on the direct probes	-	nightly tier: tests/run_all.sh --l0 --target --nightly (or run.sh --run)
+@@	L0-PWM-22	INFO	module duration (flash, profiles, scope)	recorded	216 s, 109 steps

@@ -37,6 +37,30 @@ The function is named ``shield.sensors.enableDefaultSensors()``. Just call this 
     ``shield.sensors.enableDefaultTwistSensors()`` and ``shield.sensors.enableDefaultOwnverterSensors()``. 
     Both rewire to the new ``shield.sensors.enableDefaultSensors()``. 
 
+## Stored calibration: date, origin and sensor
+
+A calibration stored with ``storeParametersInMemory()`` keeps, beside its parameters, who made it, when, and the name of the sensor it was made for:
+```
+shield.sensors.setConversionParametersLinear(V1_LOW, gain, offset);
+shield.sensors.storeParametersInMemory(V1_LOW, CALIBRATION_ORIGIN_USER, date);   // date: seconds since 1970-01-01 UTC
+```
+The board has no clock: the date comes from the caller (``0`` when unknown). The one-argument ``storeParametersInMemory(V1_LOW)`` stores the origin ``CALIBRATION_ORIGIN_UNKNOWN`` and the date ``0``.
+
+When the sensor list is built, each stored calibration is checked against the devicetree before it is used:
+
+| ``getCalibrationStatus()`` | Meaning | Used |
+|---|---|---|
+| ``CALIBRATION_DEVICETREE`` | nothing stored for the sensor's channel | the devicetree's values |
+| ``CALIBRATION_STORED`` | stored for this sensor | yes |
+| ``CALIBRATION_STORED_NO_METADATA`` | stored before the metadata existed, such as a factory calibration | yes, as before |
+| ``CALIBRATION_SENSOR_MISMATCH`` | stored for another sensor: the sensor moved to another channel | no: the devicetree's values |
+| ``CALIBRATION_OTHER_VERSION`` | stored by another storage version | no: the devicetree's values |
+| ``CALIBRATION_UNREADABLE`` | stored, but cannot be read | no: the devicetree's values |
+
+``getCalibrationOrigin()`` and ``getCalibrationDate()`` describe the calibration in use (unknown and ``0`` without metadata). ``getDefaultParameterValue()`` gives a parameter as the devicetree defines it, whatever is in use. ``forgetParametersInMemory()`` deletes the stored calibration: the sensor keeps the values in use until the next boot, then uses the devicetree's.
+
+The metadata has its own storage entry (``CALIBRATION_METADATA``), so the storage version does not change and calibrations stored before it stay valid.
+
 ## API Reference
 ::: doxy.powerAPI.class
 name: SensorsAPI

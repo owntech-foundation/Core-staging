@@ -12,8 +12,9 @@ properties :
 
   min-frequency :
     type : int
-    required : false
-    description : Minimum switching frequency in Hz (this frequency will be be same for all the timers !)
+    required : true
+    description : Minimum switching frequency in Hz (this frequency will be be same for all the timers !).
+                  Required, because the Shield API reads it with no default (Core-staging#114).
 
 
 child-binding:

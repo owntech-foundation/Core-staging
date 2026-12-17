@@ -66,6 +66,11 @@ void TaskAPI::stopCritical()
 	scheduling_stop_uninterruptible_synchronous_task();
 }
 
+float TaskAPI::getCriticalPeriodUs()
+{
+	return scheduling_get_uninterruptible_synchronous_task_period_us();
+}
+
 
 /* Asynchronous tasks */
 

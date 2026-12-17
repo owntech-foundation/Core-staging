@@ -39,6 +39,7 @@
 /* STM32 LL */
 #include <stm32_ll_bus.h>
 #include <stm32_ll_system.h>
+#include <stm32_ll_gpio.h>
 
 /* Owntech driver */
 #include "dac.h"
@@ -186,6 +187,47 @@ static int _register_cdc_rate_callback()
 		* CONFIG_USB_CDC_ACM */
 
 
+/**
+ * @brief Release what the bootloader leaves on USART1.
+ *
+ * The OwnTech bootloader (v1.1.0) is built for a board that puts USART1 on
+ * PC4 (TX) and PC5 (RX). It starts USART1 and jumps to the application
+ * without stopping it, so PC4/PC5 stay on USART1's alternate function (AF7).
+ * PC5 floats: while it is high, USART1 receives nothing on the RX pin that
+ * the application chose (PB7 on the O2 shield), see Core-staging#79.
+ *
+ * This runs before any driver: PC4/PC5 go back to analog (their reset
+ * state) when they are still on AF7, and USART1 is reset. The usart1 driver,
+ * when the devicetree enables it, then starts from a clean peripheral and
+ * applies its own pins. When the devicetree does not enable it, its clock is
+ * turned off.
+ *
+ * @return Always returns 0 (success).
+ */
+static int _release_bootloader_usart1()
+{
+	LL_AHB2_GRP1_EnableClock(LL_AHB2_GRP1_PERIPH_GPIOC);
+
+	static const uint32_t pins[] = {LL_GPIO_PIN_4, LL_GPIO_PIN_5};
+	for (uint32_t pin : pins)
+	{
+		if (LL_GPIO_GetPinMode(GPIOC, pin) == LL_GPIO_MODE_ALTERNATE &&
+		    LL_GPIO_GetAFPin_0_7(GPIOC, pin) == LL_GPIO_AF_7)
+		{
+			LL_GPIO_SetPinPull(GPIOC, pin, LL_GPIO_PULL_NO);
+			LL_GPIO_SetPinMode(GPIOC, pin, LL_GPIO_MODE_ANALOG);
+		}
+	}
+
+	LL_APB2_GRP1_ForceReset(LL_APB2_GRP1_PERIPH_USART1);
+	LL_APB2_GRP1_ReleaseReset(LL_APB2_GRP1_PERIPH_USART1);
+#if !DT_NODE_HAS_STATUS(DT_NODELABEL(usart1), okay)
+	LL_APB2_GRP1_DisableClock(LL_APB2_GRP1_PERIPH_USART1);
+#endif
+
+	return 0;
+}
+
 #ifdef CONFIG_SHIELD_O2
 #include <stm32_ll_lpuart.h>
 /**
@@ -210,6 +252,12 @@ static int _swap_usart1_tx_rx()
 /**
  *  Zephyr macros to automatically run above functions
  */
+
+/* First of all, before the GPIO and UART drivers start */
+SYS_INIT(_release_bootloader_usart1,
+         PRE_KERNEL_1,
+         0
+        );
 
 /* To be run in the first init phase */
 SYS_INIT(_vrefbuf_init,

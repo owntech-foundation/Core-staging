@@ -161,9 +161,12 @@ void timer_stm32_config(const struct device* dev,
 									 LL_GPIO_PIN_3,
 									 LL_GPIO_OUTPUT_PUSHPULL);
 
+			/* The index input is active high: pulled down, an unconnected
+			 * index stays inactive and does not reset the count every
+			 * cycle (Core-staging#78). */
 			LL_GPIO_SetPinPull(GPIOB,
 							   LL_GPIO_PIN_3,
-							   pull);
+							   LL_GPIO_PULL_DOWN);
 
 			LL_GPIO_SetAFPin_0_7(GPIOB,
 								 LL_GPIO_PIN_3,
@@ -228,9 +231,12 @@ void timer_stm32_config(const struct device* dev,
 										LL_GPIO_PIN_2,
 										LL_GPIO_OUTPUT_PUSHPULL);
 
+			/* The index input is active high: pulled down, an unconnected
+			 * index stays inactive and does not reset the count every
+			 * cycle (Core-staging#78). */
 			LL_GPIO_SetPinPull(GPIOD,
 								LL_GPIO_PIN_2,
-								pull);
+								LL_GPIO_PULL_DOWN);
 
 			LL_GPIO_SetAFPin_0_7(GPIOD,
 									LL_GPIO_PIN_2,

@@ -1,0 +1,16 @@
+@@	L0-NVS-01	BLOCKED	env NVS builds, flashes and answers; the CUT's NVS partition backed up	-	nightly tier (two firmwares, three flashes): tests/run_all.sh --l0 --target --nightly
+@@	L0-NVS-02	BLOCKED	nvs_storage versions and free space	-	nightly tier (two firmwares, three flashes): tests/run_all.sh --l0 --target --nightly
+@@	L0-NVS-03	BLOCKED	metaData argument errors: -2 (size) and -3 (slot), nothing written	-	nightly tier (two firmwares, three flashes): tests/run_all.sh --l0 --target --nightly
+@@	L0-NVS-04	BLOCKED	clearAllMetaData: every field reads "nothing stored" (-1)	-	nightly tier (two firmwares, three flashes): tests/run_all.sh --l0 --target --nightly
+@@	L0-NVS-05	BLOCKED	every metaData setter, then its getter: return codes and bytes read back	-	nightly tier (two firmwares, three flashes): tests/run_all.sh --l0 --target --nightly
+@@	L0-NVS-06	BLOCKED	conversion parameters: store, change, retrieve (spin.data and shield.sensors)	-	nightly tier (two firmwares, three flashes): tests/run_all.sh --l0 --target --nightly
+@@	L0-NVS-07	BLOCKED	NVS free space falls when a new entry is written	-	nightly tier (two firmwares, three flashes): tests/run_all.sh --l0 --target --nightly
+@@	L0-NVS-08	BLOCKED	after an ST-Link reset: metaData and conversion parameters survive	-	nightly tier (two firmwares, three flashes): tests/run_all.sh --l0 --target --nightly
+@@	L0-NVS-09	BLOCKED	after a reflash (another firmware, then this one): metaData and parameters survive	-	nightly tier (two firmwares, three flashes): tests/run_all.sh --l0 --target --nightly
+@@	L0-NVS-10	BLOCKED	clearAllMetaData leaves other modules' NVS data (conversion parameters)	-	nightly tier (two firmwares, three flashes): tests/run_all.sh --l0 --target --nightly
+@@	L0-NVS-11	BLOCKED	nvs_storage_clear_all_stored_data: everything gone, NVS usable again	-	nightly tier (two firmwares, three flashes): tests/run_all.sh --l0 --target --nightly
+@@	L0-NVS-12	BLOCKED	store/retrieve on a pin with no ADC channel: the documented error	-	nightly tier (two firmwares, three flashes): tests/run_all.sh --l0 --target --nightly
+@@	L0-NVS-13	BLOCKED	the CUT's NVS partition written back byte for byte	-	nightly tier (two firmwares, three flashes): tests/run_all.sh --l0 --target --nightly
+@@	L0-NVS-14	BLOCKED	module duration	-	nightly tier (two firmwares, three flashes): tests/run_all.sh --l0 --target --nightly
+@@	L0-NVS-15	BLOCKED	a store on the CUT's NVS as found (before the module clears it)	-	nightly tier (two firmwares, three flashes): tests/run_all.sh --l0 --target --nightly
+@@	L0-NVS-16	BLOCKED	nvs_storage_store_data / retrieve_data called directly	-	nightly tier (two firmwares, three flashes): tests/run_all.sh --l0 --target --nightly

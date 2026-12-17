@@ -44,6 +44,7 @@ PIO = trip.PIO
 PKG = os.path.expanduser(os.environ.get('PLATFORMIO_PACKAGES_DIR', '~/.platformio/packages'))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'common'))
 from openocd_dir import openocd_dir  # noqa: E402
+from cut_stlink import CFG as SPOC_CUT_CFG  # noqa: E402  (names the CUT's ST-Link, #189)
 OPENOCD = os.path.join(openocd_dir(PKG), 'bin', 'openocd')
 OPENOCD_SCRIPTS = os.path.join(openocd_dir(PKG), 'openocd', 'scripts')
 NM = os.path.join(PKG, 'toolchain-gccarmnoneeabi', 'bin', 'arm-none-eabi-nm')
@@ -72,7 +73,7 @@ def judge(ok):
 
 
 def openocd(*cmds, timeout=60):
-    args = [OPENOCD, '-d0', '-s', OPENOCD_SCRIPTS, '-f', 'interface/stlink.cfg', '-f', 'target/stm32g4x.cfg',
+    args = [OPENOCD, '-d0', '-s', OPENOCD_SCRIPTS, '-f', SPOC_CUT_CFG,
             '-c', 'init']
     for c in cmds:
         args += ['-c', c]

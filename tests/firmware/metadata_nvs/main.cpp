@@ -65,6 +65,9 @@ enum step_t : uint32_t {
 	S_SENS_STORE = 42,
 	S_SENS_RETRIEVE = 43,
 	S_SENS_GET = 44,          /* ret0 type, ret1 gain bits, ret2 offset bits */
+	S_SENS_STORE_META = 45,   /* a0 origin, a1 date: ret0 storeParametersInMemory(V_HIGH, origin, date) */
+	S_SENS_FORGET = 46,       /* ret0 forgetParametersInMemory(V_HIGH) */
+	S_SENS_CAL = 47,          /* ret0 status, ret1 origin, ret2 date, ret3 default gain bits, ret4 default offset bits */
 };
 
 struct nvs_report_t {
@@ -231,6 +234,19 @@ static bool run_step(uint32_t step, const uint32_t *a)
 		put_ret(0, shield.sensors.retrieveStoredConversionType(V_HIGH));
 		put_ret(1, f2i(shield.sensors.retrieveStoredParameterValue(V_HIGH, gain)));
 		put_ret(2, f2i(shield.sensors.retrieveStoredParameterValue(V_HIGH, offset)));
+		break;
+	case S_SENS_STORE_META:
+		put_ret(0, shield.sensors.storeParametersInMemory(V_HIGH, (calibration_origin_t)a[0], a[1]));
+		break;
+	case S_SENS_FORGET:
+		put_ret(0, shield.sensors.forgetParametersInMemory(V_HIGH));
+		break;
+	case S_SENS_CAL:
+		put_ret(0, shield.sensors.getCalibrationStatus(V_HIGH));
+		put_ret(1, shield.sensors.getCalibrationOrigin(V_HIGH));
+		put_ret(2, (int32_t)shield.sensors.getCalibrationDate(V_HIGH));
+		put_ret(3, f2i(shield.sensors.getDefaultParameterValue(V_HIGH, gain)));
+		put_ret(4, f2i(shield.sensors.getDefaultParameterValue(V_HIGH, offset)));
 		break;
 	default:
 		return false;

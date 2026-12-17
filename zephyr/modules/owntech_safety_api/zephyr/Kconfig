@@ -24,6 +24,18 @@ config OWNTECH_SAFETY_SUPERVISION
 		handler and HRTIM system fault. It has no prompt on purpose:
 		user configuration cannot turn it off. It does not need a shield.
 
+config OWNTECH_SAFETY_THINGSET
+	bool "Publish the latched fault over ThingSet (Safety group)"
+	default y
+	depends on THINGSET && OWNTECH_SAFETY_SUPERVISION
+	help
+		Core-staging#173: a ThingSet group "Safety" with the latched
+		fault's text (rFault), whether only a reboot clears it
+		(rClearRefusedUntilReboot) and the function xClearFault, which
+		calls clearFault() and says why it was refused (rClearResult).
+		A computer-side tool can then show a student why the PWM stays
+		off and clear the fault without a power cycle.
+
 config OWNTECH_SAFETY_REPEAT_CLEAR_MS
 	int "Time after a clear during which a new fault requires a reboot (ms)"
 	default 10000
