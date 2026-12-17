@@ -42,13 +42,15 @@ board_shield = twist
 board_shield_version = 1_4_1
 board_build.zephyr.cmake_extra_args = -DBUILD_ENV_NAME=TOV_BEFORE
 upload_protocol = custom
-upload_command = ${platformio.packages_dir}/tool-openocd/bin/openocd -d1 -s ${platformio.packages_dir}/tool-openocd/openocd/scripts -f interface/stlink.cfg -f target/stm32g4x.cfg -c "program $SOURCE 0x8047800 verify reset exit"
+upload_command = ${platformio.packages_dir}/tool-openocd/bin/openocd -d1 -s ${platformio.packages_dir}/tool-openocd/openocd/scripts -f @SPOC_CUT_CFG@ -c "program $SOURCE 0x8047800 verify reset exit"
 # MCUboot image header and confirmation (without it the bootloader refuses the image), console on USB
 extra_scripts =
     pre:owntech/scripts/pre_bootloader_common.py
     pre:owntech/scripts/pre_usb.py
     pre:owntech/scripts/pre_version.py
 INI
+# The before commit has no spoc_cut.cfg: name this tree's, which picks the CUT's ST-Link (Core-staging#189).
+sed -i "s#@SPOC_CUT_CFG@#$repo/tests/common/spoc_cut.cfg#" "$wt/platformio.ini"
 # Clean build: PlatformIO does not reconfigure on app.overlay edits.
 rm -rf "$wt/.pio/build/TOV_BEFORE"
 echo "== B0: Core main at $BEFORE_COMMIT, worktree $wt"

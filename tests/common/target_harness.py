@@ -23,6 +23,8 @@ OCD_DIR = openocd_dir(PKG)
 OPENOCD = os.path.join(OCD_DIR, 'bin', 'openocd')
 OPENOCD_SCRIPTS = os.path.join(OCD_DIR, 'openocd', 'scripts')
 NM = os.path.join(PKG, 'toolchain-gccarmnoneeabi', 'bin', 'arm-none-eabi-nm')
+# ST-Link interface, the probe named by $SPOC_CUT_STLINK, STM32G4: two ST-Links on the bench (Core-staging#189).
+SPOC_CUT_CFG = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'spoc_cut.cfg')
 
 
 def elf(env):
@@ -130,7 +132,7 @@ def symbol_at(env, addr):
 
 
 def openocd(*cmds, check=True):
-    args = [OPENOCD, '-d0', '-s', OPENOCD_SCRIPTS, '-f', 'interface/stlink.cfg', '-f', 'target/stm32g4x.cfg',
+    args = [OPENOCD, '-d0', '-s', OPENOCD_SCRIPTS, '-f', SPOC_CUT_CFG,
             '-c', 'init']
     for c in cmds:
         args += ['-c', c]

@@ -35,6 +35,9 @@ RUNNER_DIR=$HOME_DIR/actions-runner
 CUT_DIR=$HOME_DIR/Core-CUT
 VENV=$HOME_DIR/venv
 SPOC_SOFTWARE_SRC=${SPOC_SOFTWARE_SRC:-}
+# The CUT's ST-Link (same serial as /dev/spoc-stlink in 99-spoc-bench.rules): every flash and SWD access names it,
+# because the partner Spin's ST-Link is plugged too (tests/common/spoc_cut.cfg, Core-staging#189).
+CUT_STLINK=${SPOC_CUT_STLINK:-001E00234D4B500D20373831}
 step() { echo; echo "== $*"; }
 as_runner() { sudo -u "$USER_NAME" -H bash -c "cd $HOME_DIR && $1"; }
 
@@ -144,6 +147,7 @@ fi
 cat > "$RUNNER_DIR/.env" <<EOF
 ACTIONS_RUNNER_HOOK_JOB_STARTED=$HOOK_DIR/job_started.sh
 SPOC_CUT_DIR=$CUT_DIR
+SPOC_CUT_STLINK=$CUT_STLINK
 SPOC_VENV=$VENV
 RIGOL_USBTMC=/dev/spoc-scope
 LANG=C.UTF-8
