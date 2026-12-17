@@ -38,6 +38,7 @@ from spoc.injector import Injector  # noqa: E402
 from mux_controller import MuxController, PIN_TO_ROUTE  # noqa: E402
 from thingset import ThingSetShell  # noqa: E402
 from openocd_dir import openocd_dir  # noqa: E402
+from cut_stlink import CFG as SPOC_CUT_CFG  # noqa: E402  (names the CUT's ST-Link, #189)
 
 PIO = os.path.expanduser(os.environ.get('PIO', '~/.platformio/penv/bin/pio'))
 MUX_FW = 'owntech-foundation/SPOC_Software mux-injector fe04fe3'
@@ -120,7 +121,7 @@ def check_running_image(path, wait_s=40):
     while time.time() < deadline:
         time.sleep(5)
         r = subprocess.run([os.path.join(ocd, 'bin', 'openocd'), '-d1', '-s', os.path.join(ocd, 'openocd', 'scripts'),
-                            '-f', 'interface/stlink.cfg', '-f', 'target/stm32g4x.cfg',
+                            '-f', SPOC_CUT_CFG,
                             '-c', 'init', '-c', f'mdw {addr} 8', '-c', 'exit'],   # one -c per command: a
                            capture_output=True, text=True, timeout=30)       # single 'init; mdw' prints nothing
         words = [w for ln in (r.stdout + r.stderr).splitlines() if ln.startswith(addr + ':')
@@ -135,7 +136,7 @@ def check_running_image(path, wait_s=40):
 def reset_cut():
     ocd = openocd_dir()
     subprocess.run([os.path.join(ocd, 'bin', 'openocd'), '-d0', '-s', os.path.join(ocd, 'openocd', 'scripts'),
-                    '-f', 'interface/stlink.cfg', '-f', 'target/stm32g4x.cfg', '-c', 'init; reset run; exit'],
+                    '-f', SPOC_CUT_CFG, '-c', 'init; reset run; exit'],
                    capture_output=True, timeout=30)
 
 

@@ -80,6 +80,14 @@ def main():
     # The users' ST-Link upload (env STLink, upload_protocol = stlink): the platform picks OpenOCD's transport,
     # unlike env SMOKE's own upload_command, so it breaks on its own when the OpenOCD package changes.
     stlink_log = os.path.join(out, 'target_smoke_stlink_upload.log')
+    # That upload cannot name a probe: with the partner Spin's ST-Link plugged too, it runs only when OpenOCD's
+    # default probe is the CUT's, else it could flash the partner (Core-staging#189).
+    import cut_stlink
+    if len(cut_stlink.stlink_serials()) > 1 and \
+            cut_stlink.chip_usb_serial(None) != cut_stlink.chip_usb_serial(os.environ.get('SPOC_CUT_STLINK')):
+        th.line('L0-TGT-05', 'BLOCKED', 'env STLink (upload_protocol = stlink) builds and uploads over the ST-Link',
+                'pio upload exit 0', "OpenOCD's default ST-Link is not the CUT's (two plugged): not uploaded")
+        return 0 if ok else 1
     rc = th.flash('STLink', stlink_log)
     with open(stlink_log, errors='replace') as f:
         hla = "doesn't support 'hla_swd'" in f.read()

@@ -26,7 +26,8 @@ PKG=${PLATFORMIO_PACKAGES_DIR:-$HOME/.platformio/packages}
 # The harness's OpenOCD: version 3.1200.0, by its package.json (tests/common/openocd_dir.py).
 OCD_DIR=$(python3 "$repo/tests/common/openocd_dir.py" || echo "$PKG/tool-openocd")
 OPENOCD="$OCD_DIR/bin/openocd"
-OCD_ARGS=(-d0 -s "$OCD_DIR/openocd/scripts" -f interface/stlink.cfg -f target/stm32g4x.cfg)
+# spoc_cut.cfg: ST-Link interface, the probe named by $SPOC_CUT_STLINK (two on the bench, Core-staging#189), STM32G4.
+OCD_ARGS=(-d0 -s "$OCD_DIR/openocd/scripts" -f "$repo/tests/common/spoc_cut.cfg")
 NM="$PKG/toolchain-gccarmnoneeabi/bin/arm-none-eabi-nm"
 missing=0
 ok() { echo "OK $1"; }
@@ -62,8 +63,18 @@ if command -v lsusb >/dev/null; then
     else miss "ST-Link on USB" "no ST-Link probe (vendor 0483) seen by lsusb" "plug the ST-Link into this computer and its SWD cable into the Spin's SWD header"; fi
 else echo "SKIP ST-Link on USB: lsusb not installed (usbutils); OpenOCD check below decides"; fi
 
-# 5. OpenOCD reaches the target: USB permissions (udev), probe firmware, Spin powered and wired.
+# 5. The CUT's ST-Link: with more than one plugged, SPOC_CUT_STLINK names it and its chip is the CUT's
+#    (tests/common/cut_stlink.py). Otherwise nothing below runs: it could flash the partner Spin.
+py=python3; [ -x "$repo/.venv/bin/python" ] && py="$repo/.venv/bin/python"
+probe_ok=1
 if [ -x "$OPENOCD" ]; then
+    line=$("$py" "$repo/tests/common/cut_stlink.py" 2>&1 | tail -1)
+    echo "$line"
+    case "$line" in OK*) ;; *) missing=$((missing + 1)); probe_ok=0 ;; esac
+fi
+
+# 6. OpenOCD reaches the target: USB permissions (udev), probe firmware, Spin powered and wired.
+if [ -x "$OPENOCD" ] && [ $probe_ok -eq 1 ]; then
     out=$("$OPENOCD" "${OCD_ARGS[@]}" -c init -c "mdw 0x08000000" -c shutdown 2>&1)
     if echo "$out" | grep -q 'LIBUSB_ERROR_ACCESS'; then
         miss "USB access to the ST-Link" "permission denied (udev rules missing)" \
