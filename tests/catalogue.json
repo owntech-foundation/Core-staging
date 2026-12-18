@@ -271,6 +271,18 @@
    "harness": "tests/run_all.sh --l0"
   },
   {
+   "id": "L0-FWK-15",
+   "tab": "framework",
+   "level": "L0",
+   "title": "The harness names the partner's ST-Link and never reaches the CUT through it",
+   "criterion": "partner_stlink.check on stand-in probes: no partner and unset -> no partner (not an error); partner plugged and SPOC_PARTNER_STLINK unset -> MISSING; set to the CUT's probe, to a probe whose chip is the CUT, or not plugged -> MISSING; set to the partner's -> OK (pairing checked when the partner answers)",
+   "conditions": "host only, stand-in probes; on the bench the same check runs in spoc_preflight.sh (L0-CAL) and partner_restore.sh",
+   "source": "`tests/l0/framework_selftest/run.sh`, `tests/common/partner_stlink.py`; Core-staging#170",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0",
+   "status_note": "Implemented 2026-12-18 (Core-staging#170)"
+  },
+  {
    "id": "L0-TGT-00",
    "tab": "target",
    "level": "L0",
@@ -466,6 +478,18 @@
    "source": "`tests/l0/spoc_cal/run.py`, `tests/common/spoc/probes.py`; Core-staging#16, #74",
    "status": "implemented",
    "status_note": "Implemented 2026-12-01 (Core-staging#74)",
+   "harness": "tests/l0/spoc_cal/run.sh --run"
+  },
+  {
+   "id": "L0-CAL-12",
+   "tab": "bench",
+   "level": "L0",
+   "title": "Bench state: the partner Spin is the partner and stays quiet",
+   "criterion": ".a SPOC_PARTNER_STLINK names a plugged probe, not the CUT's, whose chip is the partner (partner_stlink.py); .b the partner answers as Core-Partner, rNonAnalog 0; .c the partner drives PB6 high then low: CH1 through MUX ch2 mean >= 2.8 V, then <= 0.5 V, rNonAnalog 0 after release; .d reset-halt through the partner ST-Link: halted, off USB, still halted 3 s after OpenOCD exits; after reset run: Core-Partner, rNonAnalog 0. No partner on the bench: INFO. Anything else is BLOCKED (the campaign stops)",
+   "conditions": "SPOC bench: CUT Spin (Core-CUT) drives PA8, PA9 and PB12 at 1 kHz, 0.5; MUX Spin (Core-MUX mux-injector fe04fe3); MHO984, ×10, 1 V/div: CH1 = BNC1 and CH4 = BNC4 (30 cm cables, PA8 through the MUX), CH2 = direct probe on PA9, CH3 = direct probe on PB12 (#16); TP1-TP3 and TP5-TP7 wired; partner Spin (Core-Partner, env PARTNER) under the CUT with its own ST-Link (ADR 0018); Core-CUT does not drive PB6",
+   "source": "`tests/l0/spoc_cal/run.py`, `tests/common/partner_stlink.py`, `tests/common/spoc_partner.cfg`; Core-staging#170",
+   "status": "implemented",
+   "status_note": "Implemented 2026-12-18 (Core-staging#170)",
    "harness": "tests/l0/spoc_cal/run.sh --run"
   },
   {

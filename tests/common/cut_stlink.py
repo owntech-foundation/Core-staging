@@ -50,22 +50,30 @@ def stlink_serials(sysfs=SYSFS_USB):
     return sorted(set(found))
 
 
-def chip_usb_serial(probe):
-    """@brief The USB serial of the chip behind ST-Link `probe` (None: OpenOCD's default probe), or None."""
+def openocd(cfg, var, probe, *commands, timeout=30):
+    """@brief Runs OpenOCD with configuration `cfg`, its probe named by environment variable `var` = `probe` (None:
+    unset), then `commands` and shutdown. @return OpenOCD's output (stdout and stderr), '' when it could not run."""
     sys.path.insert(0, HERE)
     from openocd_dir import openocd_dir
     ocd = openocd_dir()
     env = dict(os.environ)
-    env.pop('SPOC_CUT_STLINK', None)
+    env.pop(var, None)
     if probe:
-        env['SPOC_CUT_STLINK'] = probe
+        env[var] = probe
+    args = [os.path.join(ocd, 'bin', 'openocd'), '-d0', '-s', os.path.join(ocd, 'openocd', 'scripts'), '-f', cfg]
+    for c in commands + ('shutdown',):
+        args += ['-c', c]
     try:
-        r = subprocess.run([os.path.join(ocd, 'bin', 'openocd'), '-d0', '-s', os.path.join(ocd, 'openocd', 'scripts'),
-                            '-f', CFG, '-c', 'init', '-c', f'mdw {UID_ADDR:#x} 2', '-c', 'shutdown'],
-                           capture_output=True, text=True, timeout=30, env=env)
+        r = subprocess.run(args, capture_output=True, text=True, timeout=timeout, env=env)
     except (OSError, subprocess.TimeoutExpired):
-        return None
-    for line in (r.stdout + r.stderr).splitlines():
+        return ''
+    return r.stdout + r.stderr
+
+
+def chip_usb_serial(probe, cfg=CFG, var='SPOC_CUT_STLINK'):
+    """@brief The USB serial of the chip behind ST-Link `probe` (None: OpenOCD's default probe), or None."""
+    out = openocd(cfg, var, probe, 'init', f'mdw {UID_ADDR:#x} 2')
+    for line in out.splitlines():
         if line.lower().startswith(f'{UID_ADDR:#x}:'):
             p = line.split()
             if len(p) >= 3:

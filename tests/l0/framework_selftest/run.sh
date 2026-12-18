@@ -324,4 +324,38 @@ else
     rc=1
 fi
 
+# L0-FWK-15: the partner Spin's ST-Link (#170). Nothing may flash or halt the partner through the CUT's probe, or
+# the CUT through the partner's: partner_stlink.check on stand-in probes. No partner on the bench and the setting
+# unset -> no partner (ok, None); partner Spin plugged and SPOC_PARTNER_STLINK unset -> MISSING; set to the CUT's
+# probe or to a probe that reaches the CUT -> MISSING; set to the partner's -> OK; not plugged -> MISSING.
+fwk15=$(cd "$repo/tests/common" && python3 - <<'PY'
+import partner_stlink as p
+CUT, PARTNER = '001E00234D4B500D20373831', '002100323331510D34333834'
+chips = {CUT: '5843500300470041', PARTNER: '3435510500220030'}
+cut_usb, partner_usb = '5843500300470041', '3435510500220030'
+cases = [((CUT,), None, None, None, 'no partner'),
+         ((CUT, PARTNER), None, partner_usb, False, 'SPOC_PARTNER_STLINK unset'),
+         ((CUT, PARTNER), CUT, partner_usb, False, 'CUT'),
+         ((CUT, PARTNER), PARTNER, partner_usb, True, PARTNER),
+         ((CUT, PARTNER), PARTNER, None, True, 'pairing not checked'),
+         ((CUT,), PARTNER, None, False, 'not plugged')]
+bad = []
+for serials, setting, pusb, want_ok, want_text in cases:
+    ok, text = p.check(list(serials), setting, chips.get, pusb, cut_usb, CUT)
+    if ok != want_ok or want_text not in text:
+        bad.append(f'{len(serials)} probe(s), setting {setting}, partner USB {pusb}: {ok} {text}')
+# a probe that is not the CUT's serial but reaches the CUT's chip (CUT's probe moved, setting stale)
+ok, text = p.check([CUT, PARTNER], PARTNER, {PARTNER: cut_usb}.get, None, cut_usb, None)
+if ok is not False or 'reaches the CUT' not in text:
+    bad.append(f'probe reaching the CUT: {ok} {text}')
+print('ok' if not bad else '; '.join(bad))
+PY
+)
+if [ "$fwk15" = ok ]; then
+    line L0-FWK-15 PASS "the harness names the partner's ST-Link and never reaches the CUT through it" "no partner -> none; unset, CUT's or CUT-reaching probe, not plugged -> MISSING; partner's -> OK" "as expected"
+else
+    line L0-FWK-15 FAIL "the harness names the partner's ST-Link and never reaches the CUT through it" "no partner -> none; unset, CUT's or CUT-reaching probe, not plugged -> MISSING; partner's -> OK" "$fwk15"
+    rc=1
+fi
+
 exit $rc
