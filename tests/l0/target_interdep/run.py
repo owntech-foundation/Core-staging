@@ -29,7 +29,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 COMMON = os.path.join(HERE, '..', '..', 'common')
-sys.path[:0] = [COMMON]
+sys.path[:0] = [COMMON, os.path.join(COMMON, 'spoc')]
 import target_harness as th  # noqa: E402
 
 ENV = 'IDP'
@@ -89,7 +89,8 @@ BOOT_TIMEOUT_S = 30.0
 SCOPE_CASES = [('a', HRTIM, 100, 100000), ('b', TIM6, 100, 100000)]
 SCOPE_PIN, SCOPE_WIDTH_S, SCOPE_DIV_S = 'PA6', 3.75e-6, 20e-6
 TOL_SCOPE = 0.05             # a period is old or new within 5 %; anything else is mixed
-BOUNDARY_OLD_PERIODS = 1.5   # the first new period starts within 1.5 old periods of a marker edge
+BOUNDARY_LATENCY_S = 20e-6   # the first new period starts at most this long before a marker edge, and not after it:
+                             # the task's first instruction toggles PA6 after the scheduler's dispatch (Core-staging#195)
 
 
 def crossings(t, v, level=1.65, rising=True):
@@ -103,9 +104,12 @@ def crossings(t, v, level=1.65, rising=True):
     return out
 
 
-def scope_verdict(t2, v2, t1, v1, f_old, f_new):
-    """L0-IDP-12/13 from the two screen waveforms. @return (no_mix_ok, boundary_ok, text)."""
-    edges = crossings(t2, v2)
+def scope_verdict(t2, v2, t1, v1, f_old, f_new, start_rising=False):
+    """L0-IDP-12/13 from the two screen waveforms. Periods are measured between the edges that start a period: PA9 is
+    PWMA's low-side output, so it falls when a period starts (start_rising=False). Between two mid-period edges, the
+    interval across a clean change would be half an old period plus half a new one. @return (no_mix_ok,
+    boundary_ok, text)."""
+    edges = crossings(t2, v2, rising=start_rising)
     T0, T1 = 1.0 / f_old, 1.0 / f_new
     kinds, periods = [], []
     for a, b in zip(edges, edges[1:]):
@@ -122,8 +126,8 @@ def scope_verdict(t2, v2, t1, v1, f_old, f_new):
     if first_new is None or not marks:
         return no_mix, False, text + ('; no marker edge on CH1' if not marks else '')
     d = min(marks, key=lambda m: abs(m - first_new)) - first_new
-    boundary = abs(d) <= BOUNDARY_OLD_PERIODS * T0
-    return no_mix, boundary, text + f'; first new period {d * 1e6:+.2f} us from the nearest task marker edge'
+    boundary = 0.0 <= d <= BOUNDARY_LATENCY_S
+    return no_mix, boundary, text + f'; first new period starts {d * 1e6:.2f} us before the nearest task marker edge'
 
 
 def run_scope_case(addr, scope, sub, src, p, f):
@@ -131,7 +135,7 @@ def run_scope_case(addr, scope, sub, src, p, f):
     w12 = f'{name} task {p} us: every PWM period at the old or the new setting across setFrequency({f // 1000} kHz)'
     e12 = f'periods {pwm_us(F0):.1f} us then {pwm_us(f):.1f} us (±{TOL_SCOPE:.0%}), none between, none old after new'
     w13 = f'{name} task {p} us: the first new PWM period starts at a critical task boundary'
-    e13 = f'within {BOUNDARY_OLD_PERIODS:g} old periods ({BOUNDARY_OLD_PERIODS * pwm_us(F0):.2f} us) of a PA6 marker edge'
+    e13 = f'0 to {BOUNDARY_LATENCY_S * 1e6:g} us before a PA6 marker edge (the task\'s first instruction; runs every {p} us)'
 
     def both(verdict, got):
         th.line(f'L0-IDP-12.{sub}', verdict, w12, e12, got)

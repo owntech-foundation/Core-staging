@@ -26,6 +26,7 @@
  * Only on a bare Spin such as the SPOC CUT: it starts PWMA's outputs.
  */
 #include <stdint.h>
+#include <soc.h>
 #include <zephyr/kernel.h>
 
 #include "SpinAPI.h"
@@ -63,6 +64,9 @@ __attribute__((used)) volatile idp_report_t g_idp_report;
 /* A TIM6 critical task is a zero-latency interrupt: no kernel call here; the background task stamps uptime. */
 void critical_task()
 {
+	/* PA6 marker first, so it is as close to the task boundary as the scheduler allows: one register write
+	 * (spin.gpio.togglePin() is too slow for the 10 us task of case h) */
+	GPIOA->ODR ^= GPIO_ODR_OD6;
 	uint32_t n = 0;
 	spin.data.getRawValues(ADC_PIN, n);
 	g_idp_report.fetched = g_idp_report.fetched + n;
@@ -70,7 +74,6 @@ void critical_task()
 		g_idp_report.empty_runs = g_idp_report.empty_runs + 1U;
 	}
 	g_idp_report.runs = g_idp_report.runs + 1U;
-	spin.gpio.togglePin(PA6);
 }
 
 /* setFrequency() returns void before ADR 0019 and int8_t after: the first overload exists only when it returns a

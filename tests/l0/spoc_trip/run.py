@@ -486,7 +486,9 @@ def run_core_safety(b, c):
     b.pwm(False)
 
 
-FREQ_STEPS = (('a', 100000), ('b', 200000))   # L0-TRP-09: down to 100 kHz, then back to the 200 kHz of b.pwm()
+# L0-TRP-09: up to 250 kHz, then back to the 200 kHz of b.pwm(). Not lower: initFixedFrequency(200 kHz) makes 200 kHz
+# the minimum. 25 PWM periods per 100 us task, within the 64 of the Safety API's unattended acquisition buffers.
+FREQ_STEPS = (('a', 250000), ('b', 200000))
 FREQ_SETTLE_S = 1.0
 
 
@@ -498,6 +500,10 @@ def run_set_frequency(b):
     what = 'setFrequency({} kHz) with the Safety API armed and the control task running'
     expected = 'rc 0; period follows; armed, outputs on, no fault, no trip 1 s later'
     st = b.safety()
+    if st.get('rArmed') and not st.get('rFault') and not st.get('rOutputs'):
+        b.pwm(True)   # L0-TRP-08 ends with the PWM off: on again at 200 kHz, as an application does after a clear
+        time.sleep(0.5)
+        st = b.safety()
     if not (st.get('rArmed') and st.get('rOutputs') and not st.get('rFault')):
         for sub, f in FREQ_STEPS:
             line(f'L0-TRP-09.{BOARD}.{sub}', 'BLOCKED', what.format(f // 1000), expected,
