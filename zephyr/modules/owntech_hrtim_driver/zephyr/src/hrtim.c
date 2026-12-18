@@ -425,6 +425,80 @@ static inline void hrtim_cycle_wait_us(uint32_t us)
 static volatile bool frequency_switch_pending = false;
 static uint32_t unit_update_trig[PWMF + 1];
 
+/* With a critical task on TIM6 (not synchronised with the HRTIM), a frequency
+ * change waits for the task's next period (ADR 0019): the new values are
+ * written with the updates suspended, the TIM6 interrupt releases them, and
+ * every unit, on the master's update, switches at the first master period
+ * that follows. NONE: nothing waits. WRITTEN: written, updates suspended.
+ * RELEASED: updates resumed, the units wait for the master's update. */
+enum { DEFERRED_NONE, DEFERRED_WRITTEN, DEFERRED_RELEASED };
+static volatile bool    deferred_mode  = false;
+static volatile uint8_t deferred_state = DEFERRED_NONE;
+
+static void _hrtim_units_on_master_update(void)
+{
+    for (uint8_t channel = PWMA; channel <= PWMF; channel++)
+    {
+        hrtim_tu_t tu = tu_channel[channel]->pwm_conf.pwm_tu;
+        unit_update_trig[channel] = LL_HRTIM_TIM_GetUpdateTrig(HRTIM1, tu);
+        LL_HRTIM_TIM_SetUpdateTrig(HRTIM1, tu, LL_HRTIM_UPDATETRIG_MASTER);
+    }
+}
+
+static void _hrtim_units_own_update(void)
+{
+    for (uint8_t channel = PWMA; channel <= PWMF; channel++)
+    {
+        LL_HRTIM_TIM_SetUpdateTrig(HRTIM1,
+                                   tu_channel[channel]->pwm_conf.pwm_tu,
+                                   unit_update_trig[channel]);
+    }
+}
+
+void hrtim_frequency_deferred_tick(void)
+{
+    if (deferred_state == DEFERRED_RELEASED)
+    {
+        /* The master's update transferred the change: give the units their
+         * own updates back. Else wait for the next tick. */
+        if (LL_HRTIM_IsActiveFlag_UPDATE(HRTIM1, LL_HRTIM_TIMER_MASTER))
+        {
+            _hrtim_units_own_update();
+            deferred_state = DEFERRED_NONE;
+        }
+    }
+    else if (deferred_state == DEFERRED_WRITTEN)
+    {
+        LL_HRTIM_ClearFlag_UPDATE(HRTIM1, LL_HRTIM_TIMER_MASTER);
+        LL_HRTIM_ResumeUpdate(HRTIM1, LL_HRTIM_TIMER_ALL);
+        deferred_state = DEFERRED_RELEASED;
+    }
+}
+
+void hrtim_frequency_deferred_set(bool on)
+{
+    if (on)
+    {
+        deferred_mode = true;
+        return;
+    }
+    /* The task stops: no tick will release a waiting change. Release it now
+     * and wait for the master's update (at most one master period, about
+     * 12 us at the lowest frequency). */
+    deferred_mode = false;
+    hrtim_frequency_deferred_tick();
+    for (uint32_t us = 0U; (deferred_state != DEFERRED_NONE) && (us < 100U); us++)
+    {
+        k_busy_wait(1U);
+        hrtim_frequency_deferred_tick();
+    }
+    if (deferred_state != DEFERRED_NONE)
+    {
+        _hrtim_units_own_update();
+        deferred_state = DEFERRED_NONE;
+    }
+}
+
 void _hrtim_callback()
 {
     /* The master's update event that ran this interrupt also transferred a
@@ -433,12 +507,7 @@ void _hrtim_callback()
     if (frequency_switch_pending &&
         (HRTIM1->sCommonRegs.CR1 & HRTIM_CR1_MUDIS) == 0U)
     {
-        for (uint8_t channel = PWMA; channel <= PWMF; channel++)
-        {
-            LL_HRTIM_TIM_SetUpdateTrig(HRTIM1,
-                                       tu_channel[channel]->pwm_conf.pwm_tu,
-                                       unit_update_trig[channel]);
-        }
+        _hrtim_units_own_update();
         frequency_switch_pending = false;
     }
 
@@ -1886,17 +1955,24 @@ int8_t hrtim_change_frequency(uint32_t new_frequency)
      * written, so that an event in the middle transfers nothing. */
     bool at_task_period = (repetition != 0U) &&
                           LL_HRTIM_IsEnabledIT_REP(HRTIM1, LL_HRTIM_TIMER_MASTER);
+    bool deferred = (at_task_period == false) && deferred_mode;
     if (at_task_period)
     {
         LL_HRTIM_SuspendUpdate(HRTIM1, LL_HRTIM_TIMER_ALL);
         if (!frequency_switch_pending)
         {
-            for (uint8_t channel = PWMA; channel <= PWMF; channel++)
-            {
-                hrtim_tu_t tu = tu_channel[channel]->pwm_conf.pwm_tu;
-                unit_update_trig[channel] = LL_HRTIM_TIM_GetUpdateTrig(HRTIM1, tu);
-                LL_HRTIM_TIM_SetUpdateTrig(HRTIM1, tu, LL_HRTIM_UPDATETRIG_MASTER);
-            }
+            _hrtim_units_on_master_update();
+        }
+    }
+    else if (deferred)
+    {
+        /* Stays suspended until the TIM6 interrupt releases it. A change
+         * released but not yet transferred is suspended again: the units are
+         * still on the master's update. */
+        LL_HRTIM_SuspendUpdate(HRTIM1, LL_HRTIM_TIMER_ALL);
+        if (deferred_state == DEFERRED_NONE)
+        {
+            _hrtim_units_on_master_update();
         }
     }
 
@@ -1988,6 +2064,10 @@ int8_t hrtim_change_frequency(uint32_t new_frequency)
     {
         frequency_switch_pending = true;
         LL_HRTIM_ResumeUpdate(HRTIM1, LL_HRTIM_TIMER_ALL);
+    }
+    else if (deferred)
+    {
+        deferred_state = DEFERRED_WRITTEN;
     }
 
     return HRTIM_FREQUENCY_OK;

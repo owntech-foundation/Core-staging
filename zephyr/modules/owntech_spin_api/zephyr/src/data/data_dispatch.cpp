@@ -30,6 +30,7 @@
 
 /* Zephyr */
 #include <zephyr/kernel.h>
+#include <stm32_ll_adc.h>
 
 /* OwnTech API */
 #include "adc.h"
@@ -256,7 +257,23 @@ static void _data_dispatch_release_all()
 	enabled_channels_count = nullptr;
 }
 
-bool data_dispatch_fits(uint32_t conversions)
+/**
+ * Conversions one ADC trigger starts: every enabled channel with the regular
+ * sequence continuous, the discontinuous count otherwise. enableDefaultSensors()
+ * sets ADC1 and ADC2 to one rank per trigger, so there one PWM period gives one
+ * sample and the sequence cycles through the channels.
+ */
+static uint32_t _data_dispatch_samples_per_trigger(uint8_t adc_index, uint32_t channels)
+{
+	static ADC_TypeDef* const adcs[ADC_COUNT] = {ADC1, ADC2, ADC3, ADC4, ADC5};
+	uint32_t discont = LL_ADC_REG_GetSequencerDiscont(adcs[adc_index]);
+	if (discont == LL_ADC_REG_SEQ_DISCONT_DISABLE)
+		return channels;
+	uint32_t ranks = ((discont & ADC_CFGR_DISCNUM) >> ADC_CFGR_DISCNUM_Pos) + 1U;
+	return (ranks < channels) ? ranks : channels;
+}
+
+bool data_dispatch_fits(uint32_t pwm_periods)
 {
 	if ( (dispatch_ready == false) || (dispatch_type != task) || (enabled_channels_count == nullptr) )
 		return true;
@@ -264,8 +281,14 @@ bool data_dispatch_fits(uint32_t conversions)
 	for (uint8_t adc_index = 0 ; adc_index < ADC_COUNT ; adc_index++)
 	{
 		uint32_t channels = enabled_channels_count[adc_index];
-		if ( (channels > 0) &&
-		     ((uint64_t)conversions * channels * 2U > dma_buffer_sizes[adc_index]) )
+		if (channels == 0)
+			continue;
+		/* One task period's samples must stay below the buffer size: the
+		 * count is read from the DMA position modulo the buffer, so a full
+		 * turn reads as none (ADR 0019). */
+		uint64_t samples = (uint64_t)pwm_periods *
+		                   _data_dispatch_samples_per_trigger(adc_index, channels);
+		if (samples >= dma_buffer_sizes[adc_index])
 			return false;
 	}
 	return true;

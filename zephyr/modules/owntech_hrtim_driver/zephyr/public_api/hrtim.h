@@ -656,9 +656,10 @@ uint32_t hrtim_master_period_for_frequency(uint32_t frequency);
  * @brief Change the frequency/period after it has been initialized.
  *
  * Keeps the duty cycles and phase shifts as ratios of the period, and the
- * duty limits. With a critical task on the master's repetition event, every
- * new value takes effect together at the task's next period: no PWM period
- * mixes the old and the new settings (ADR 0019).
+ * duty limits. With a critical task, every new value takes effect together
+ * at the task's next period: on source_hrtim at the master's repetition
+ * event; on source_tim6 at the first master period after the TIM6 interrupt
+ * releases it. No PWM period mixes the old and the new settings (ADR 0019).
  *
  * @param[in] new_frequency The new frequency in Hz
  * @return HRTIM_FREQUENCY_OK, or a negative HRTIM_FREQUENCY_* code: then

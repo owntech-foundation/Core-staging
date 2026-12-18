@@ -64,12 +64,14 @@ typedef enum {task, interrupt} dispatch_t;
 void data_dispatch_init(dispatch_t dispatch_method, uint32_t repetitions);
 
 /**
- * @brief Whether a dispatch period of `conversions` conversions per channel
- *        still leaves room for two of them in every DMA buffer sized at
- *        start (task dispatch only; true otherwise). setFrequency() refuses a
- *        frequency that does not fit (ADR 0019).
+ * @brief Whether one task period of `pwm_periods` PWM periods fits every DMA
+ *        buffer sized at start: its samples (periods x conversions per
+ *        trigger, read from the ADC's sequencer) stay below the buffer size
+ *        (task dispatch only; true otherwise). setFrequency() refuses a
+ *        frequency that does not fit; the critical task's start warns
+ *        (ADR 0019).
  */
-bool data_dispatch_fits(uint32_t conversions);
+bool data_dispatch_fits(uint32_t pwm_periods);
 
 /**
  * @brief Stops the dispatch and the DMA channels. The ADCs must be stopped
