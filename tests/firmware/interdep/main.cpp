@@ -20,6 +20,8 @@
  * The critical task fetches pin 35 every run: the values it gets are the conversions dispatched since its last
  * run. The host compares runs and values with uptime: the task period, and the values per run against the
  * conversions one task period holds at the PWM frequency.
+ * The critical task toggles PA6 every run: the marker of the task boundaries, routed by the MUX to scope CH1, against
+ * PWMA on PA9 (direct probe, CH2) when the host captures a frequency change (L0-IDP-10/11, Core-staging#195).
  * One critical task per boot: the host resets the CUT between cases.
  * Only on a bare Spin such as the SPOC CUT: it starts PWMA's outputs.
  */
@@ -68,6 +70,7 @@ void critical_task()
 		g_idp_report.empty_runs = g_idp_report.empty_runs + 1U;
 	}
 	g_idp_report.runs = g_idp_report.runs + 1U;
+	spin.gpio.togglePin(PA6);
 }
 
 /* setFrequency() returns void before ADR 0019 and int8_t after: the first overload exists only when it returns a
@@ -139,6 +142,7 @@ int main(void)
 	g_idp_report.empty_runs = 0U;
 	g_idp_report.freq_rc = 0;
 	g_idp_report.period_ns = 0U;
+	spin.gpio.configurePin(PA6, OUTPUT);
 	spin.pwm.setFrequency(PWM_FREQUENCY_HZ);
 	spin.pwm.initUnit(PWMA);
 	spin.pwm.setDutyCycle(PWMA, 0.5);

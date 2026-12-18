@@ -7,7 +7,8 @@
 ##        interdependency scope): the task's period and the conversions it receives, before and after.
 ##
 ## On target only with tests/run_all.sh --l0 --target (CORE_TARGET=1), or `run.sh --run`: REFLASHES the CUT on the
-## ST-Link with env IDP. Judged on-chip over SWD (no scope, no MUX). Otherwise every criterion reports BLOCKED.
+## ST-Link with env IDP. Judged on-chip over SWD; L0-IDP-12/13 on the scope (PA9 direct probe, PA6 through the
+## MUX, Core-staging#195). Otherwise every criterion reports BLOCKED.
 ## @flashes-cut
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
