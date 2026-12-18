@@ -31,6 +31,9 @@ sys.path.insert(0, HERE)
 import trim  # noqa: E402
 from trim import rigol_mho, boards, probes, waveform, MuxController  # noqa: E402
 from spoc import CUT_FW, MUX_FW  # noqa: E402
+sys.path.insert(0, os.path.join(REPO, 'tests', 'common'))
+import cut_stlink  # noqa: E402
+import partner_stlink  # noqa: E402
 CHANNELS = trim.CHANNELS
 F_NOM, D_NOM, V_HIGH = 1000.0, 0.5, 3.3
 F_TOL, D_TOL = 0.001, 0.005          # frequency ±0.1 %, duty ±0.005 (median and spread)
@@ -142,7 +145,7 @@ def bench_state(scope, mux, cut):
 
 def blocked_rest(reason):
     """BLOCKED for every criterion the bench state check kept from being judged."""
-    for n in range(2, 12):
+    for n in range(2, 13):
         cid = f'L0-CAL-{n:02d}'
         if cid not in REPORTED:
             line(cid, 'BLOCKED', 'SPOC bench calibration', 'bench wired as L0-CAL needs it', f'bench state: {reason}')
@@ -204,6 +207,94 @@ def skew_case(scope, mux, ch, n=N):
     return out
 
 
+PARTNER_PIN, PARTNER_ROUTE = 'PB6', 'ch2'   # not driven by Core-CUT; MUX ch2 shows on CH1 (TP1-TP3 wire)
+HIGH_MIN, LOW_MAX = 2.8, 0.5               # V, mean level on CH1
+HALT_HOLD_S = 3.0
+
+
+def partner_case(scope, mux, cut_usb):
+    """L0-CAL-12 (Core-staging#170): the partner Spin is the partner and stays quiet. @return rows: (sub, verdict,
+    what, expected, measured). A bench with no partner gives INFO rows; anything wrong is BLOCKED."""
+    from spoc.partner import Partner, PartnerError
+    what = {'a': 'Partner ST-Link named (SPOC_PARTNER_STLINK) and its chip is the partner, not the CUT',
+            'b': 'Partner answers as Core-Partner, every header pin high-Z (analog)',
+            'c': f'Partner drives {PARTNER_PIN} high then low: CH1 through MUX {PARTNER_ROUTE}; then released',
+            'd': f'Reset-halt through the partner ST-Link holds {HALT_HOLD_S:g} s after OpenOCD exits; then it runs again'}
+    expect = {'a': 'OK (partner_stlink.py)', 'b': f'version {partner_stlink_version()}, rNonAnalog 0',
+              'c': f'mean >= {HIGH_MIN} V, then <= {LOW_MAX} V; rNonAnalog 0 after release',
+              'd': 'halted, partner off USB; after run: Core-Partner, rNonAnalog 0'}
+    ok, text = partner_stlink.check(cut_stlink.stlink_serials(), os.environ.get(partner_stlink.VAR) or None,
+                                    partner_stlink.chip_usb_serial,
+                                    partner_stlink.usb_serial_of('partner', 'SPOC_PARTNER_USB'), cut_usb,
+                                    os.environ.get('SPOC_CUT_STLINK') or None)
+    if ok is None:
+        return [(k, 'INFO', what[k], expect[k], f'not judged: {text}') for k in 'abcd']
+    rows = [('a', 'PASS' if ok else 'BLOCKED', what['a'], expect['a'], text)]
+    if not ok:
+        return rows + [(k, 'BLOCKED', what[k], expect[k], 'partner ST-Link not right (L0-CAL-12.a)') for k in 'bcd']
+
+    def answers():
+        port = boards.find('partner', tries=4)
+        if not port:
+            return None, 'no Spin answers as the partner'
+        try:
+            with Partner(port) as p:
+                return p, (p.get('Partner/rVersion'), int(p.get('Partner/rNonAnalog')))
+        except (PartnerError, OSError) as e:
+            return None, str(e)
+
+    p, got = answers()
+    if p is None or got[1] != 0:
+        m = got if p is None else f'version {got[0]}, rNonAnalog {got[1]}'
+        return rows + [('b', 'BLOCKED', what['b'], expect['b'], m)] + \
+            [(k, 'BLOCKED', what[k], expect[k], 'partner not quiet (L0-CAL-12.b)') for k in 'cd']
+    rows.append(('b', 'PASS', what['b'], expect['b'], f'version {got[0]}, rNonAnalog 0'))
+
+    scope.display_only(1)
+    scope.set_timebase(200e-6)
+    scope.set_edge_trigger(1, 1.65, sweep='AUTO')
+    scope.run()
+    mux.route(PARTNER_ROUTE, PARTNER_PIN)
+    levels, left = {}, None
+    try:
+        with Partner(boards.find('partner')) as pp:
+            for name, level in (('high', 1), ('low', 0)):
+                pp.set_pin(PARTNER_PIN, 'output', level)
+                time.sleep(0.5)
+                stats, _ = retried(lambda: scope.measure_series('VAVG', 1, n=3))
+                levels[name] = stats and stats['median']
+            left = pp.release()
+    except (PartnerError, OSError) as e:
+        levels.setdefault('error', str(e))
+    finally:
+        mux.disable_all()
+    hi, lo = levels.get('high'), levels.get('low')
+    ok_c = hi is not None and lo is not None and hi >= HIGH_MIN and lo <= LOW_MAX and left == 0
+    m = (f'high {hi if hi is None else f"{hi:.3f} V"}, low {lo if lo is None else f"{lo:.3f} V"}, '
+         f'rNonAnalog after release {left}' + (f'; {levels["error"]}' if 'error' in levels else ''))
+    rows.append(('c', 'PASS' if ok_c else 'BLOCKED', what['c'], expect['c'], m))
+
+    halted = partner_stlink.halt()
+    time.sleep(HALT_HOLD_S)
+    later = partner_stlink.state()
+    off_usb = boards.find('partner', tries=1) is None
+    partner_stlink.run()
+    time.sleep(3)
+    p, got = answers()
+    back = p is not None and got[1] == 0
+    ok_d = halted == 'halted' and later == 'halted' and off_usb and back
+    m = (f'after reset halt: {halted}; {HALT_HOLD_S:g} s after OpenOCD exited: {later}, '
+         f'{"off USB" if off_usb else "still on USB"}; after run: '
+         + (f'Core-Partner {got[0]}, rNonAnalog {got[1]}' if p is not None else got))
+    rows.append(('d', 'PASS' if ok_d else 'BLOCKED', what['d'], expect['d'], m))
+    return rows
+
+
+def partner_stlink_version():
+    from spoc.partner import VERSION
+    return VERSION
+
+
 def target_snapshot(idn):
     sha = subprocess.run(['git', 'rev-parse', '--short=7', 'HEAD'], cwd=REPO, capture_output=True, text=True).stdout.strip()
     dirty = subprocess.run(['git', 'status', '--porcelain', '--untracked-files=no'], cwd=REPO, capture_output=True,
@@ -257,6 +348,7 @@ def main():
         chans = [channel_case(scope, mux, ch) for ch in CHANNELS]
         scope.display_only(1, 4)
         skews = [skew_case(scope, mux, 4)]
+        partner = partner_case(scope, mux, cut_stlink.cut_usb_serial())
     finally:
         mux.disable_all()
         mux.close()
@@ -308,6 +400,9 @@ def main():
              f'captures, 20 ns/div)', 'recorded; 1 GSa/s, crossings interpolated', fmt(s['rising'], 'ns', 1e9, 3))
         line(f'L0-CAL-08.{L}', 'INFO', f'Skew CH1 → CH{ch}, falling (same method)', 'recorded',
              fmt(s['falling'], 'ns', 1e9, 3))
+
+    for sub, verdict_, what, expected, measured in partner:
+        line(f'L0-CAL-12.{sub}', verdict_, what, expected, measured)
 
     cal = {'channels': {f'ch{c["channel"]}': {'amplitude_V': c['amplitude_V'], 'gain_vs_ch1': c['gain_vs_ch1'],
                                               'compensation_pct': c['compensation_pct']} for c in chans},

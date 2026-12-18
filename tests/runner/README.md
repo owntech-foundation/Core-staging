@@ -86,7 +86,7 @@ replays every device on the computer and can restart the desktop session.
 | udev rules: group access and stable names `/dev/spoc-scope`, `/dev/spoc-stlink`, `/dev/spoc-cut`, `/dev/spoc-mux`, keyed on serial numbers | [`99-spoc-bench.rules`](99-spoc-bench.rules) → `/etc/udev/rules.d/` |
 | pre-job hook: fails every job that is not `spoc.yml@refs/heads/main` on `pull_request_target`, `workflow_dispatch` or `schedule` | [`job_started.sh`](job_started.sh) → `/usr/local/lib/spoc-runner/`, root-owned |
 | PlatformIO, the test venv, a copy of Core-CUT (branch `Core-CUT` of the private SPOC_Software repository, cloned from a local checkout, with no credentials) | `~spoc-runner/.platformio`, `venv`, `Core-CUT` |
-| the runner (label `spoc`), its `.env` (hook, `SPOC_CUT_DIR`, `SPOC_CUT_STLINK`, `SPOC_VENV`, `RIGOL_USBTMC`), the systemd service | `~spoc-runner/actions-runner` |
+| the runner (label `spoc`), its `.env` (hook, `SPOC_CUT_DIR`, `SPOC_CUT_STLINK`, `SPOC_PARTNER_STLINK`, `SPOC_VENV`, `RIGOL_USBTMC`), the systemd service | `~spoc-runner/actions-runner` |
 
 The serial numbers in `99-spoc-bench.rules` are those of the bench on 2026-11-25. Edit them when a board or probe is
 swapped. PlatformIO's own `99-platformio-udev.rules` still opens the Spins to everyone (`MODE:=0666`). Tightening
@@ -100,7 +100,7 @@ label `spoc-run`.
 **Working on the bench by hand**: take the lock (above), or stop the service
 (`sudo /var/lib/spoc-runner/actions-runner/svc.sh stop`) and start it again afterwards. Then run
 `SPOC_CUT_DIR=/var/lib/spoc-runner/Core-CUT bash tests/common/bench_restore.sh` if you reflashed the CUT.
-With the partner Spin's ST-Link plugged too, export `SPOC_CUT_STLINK=001E00234D4B500D20373831` (the CUT's) first: every flash and SWD access goes through `tests/common/spoc_cut.cfg`, and `tests/common/cut_stlink.py` refuses a missing or wrong setting (#189).
+With the partner Spin's ST-Link plugged too, export `SPOC_CUT_STLINK=001E00234D4B500D20373831` (the CUT's) first: every flash and SWD access goes through `tests/common/spoc_cut.cfg`, and `tests/common/cut_stlink.py` refuses a missing or wrong setting (#189). Export `SPOC_PARTNER_STLINK=002100323331510D34333834` too: the partner Spin's probe (`tests/common/spoc_partner.cfg`, no default), checked by `tests/common/partner_stlink.py` in L0-CAL; `bash tests/common/partner_restore.sh` puts Core-Partner back on it (#170).
 
 ## Limits
 

@@ -8,7 +8,10 @@ SUBSYSTEM=="usbmisc", KERNEL=="usbtmc[0-9]*", ATTRS{idVendor}=="1ab1", ATTRS{idP
 
 # ST-Link V3 on the CUT's SWD header (OpenOCD opens it through libusb).
 SUBSYSTEM=="usb", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="374f", ATTRS{serial}=="001E00234D4B500D20373831", MODE="0660", GROUP="plugdev", SYMLINK+="spoc-stlink"
+# The partner Spin's ST-Link (#2, ADR 0018, Core-staging#168/#170): SPOC_PARTNER_STLINK names the same serial.
+SUBSYSTEM=="usb", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="374f", ATTRS{serial}=="002100323331510D34333834", MODE="0660", GROUP="plugdev", SYMLINK+="spoc-partner-stlink"
 
 # Spins: ThingSet shell is CDC ACM interface 2. CUT and MUX by serial.
 SUBSYSTEM=="tty", ATTRS{idVendor}=="2fe3", ATTRS{idProduct}=="0100", ATTRS{serial}=="5843500300470041", ENV{ID_USB_INTERFACE_NUM}=="02", MODE="0660", GROUP="dialout", SYMLINK+="spoc-cut"
 SUBSYSTEM=="tty", ATTRS{idVendor}=="2fe3", ATTRS{idProduct}=="0100", ATTRS{serial}=="5843500300470031", ENV{ID_USB_INTERFACE_NUM}=="02", MODE="0660", GROUP="dialout", SYMLINK+="spoc-mux"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="2fe3", ATTRS{idProduct}=="0100", ATTRS{serial}=="3435510500220030", ENV{ID_USB_INTERFACE_NUM}=="02", MODE="0660", GROUP="dialout", SYMLINK+="spoc-partner"

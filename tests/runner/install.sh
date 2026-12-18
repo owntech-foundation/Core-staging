@@ -7,7 +7,8 @@
 ##
 ## Run as root from a Core-staging checkout. Safe to run again: each step checks what is already there.
 ##   1. user spoc-runner (no sudo, no docker; groups plugdev and dialout), home /var/lib/spoc-runner
-##   2. udev rules 99-spoc-bench.rules (/dev/spoc-scope, /dev/spoc-stlink, /dev/spoc-cut, /dev/spoc-mux)
+##   2. udev rules 99-spoc-bench.rules (/dev/spoc-scope, /dev/spoc-stlink, /dev/spoc-cut, /dev/spoc-mux,
+##      /dev/spoc-partner, /dev/spoc-partner-stlink)
 ##   3. pre-job hook in /usr/local/lib/spoc-runner/, root-owned
 ##   4. as spoc-runner: PlatformIO, the test venv, a copy of Core-CUT (from a local SPOC_Software checkout:
 ##      the repository is private and the runner user holds no credentials)
@@ -38,6 +39,8 @@ SPOC_SOFTWARE_SRC=${SPOC_SOFTWARE_SRC:-}
 # The CUT's ST-Link (same serial as /dev/spoc-stlink in 99-spoc-bench.rules): every flash and SWD access names it,
 # because the partner Spin's ST-Link is plugged too (tests/common/spoc_cut.cfg, Core-staging#189).
 CUT_STLINK=${SPOC_CUT_STLINK:-001E00234D4B500D20373831}
+# The partner Spin's ST-Link (#2, /dev/spoc-partner-stlink): spoc_partner.cfg has no default probe (Core-staging#170).
+PARTNER_STLINK=${SPOC_PARTNER_STLINK:-002100323331510D34333834}
 step() { echo; echo "== $*"; }
 as_runner() { sudo -u "$USER_NAME" -H bash -c "cd $HOME_DIR && $1"; }
 
@@ -148,6 +151,7 @@ cat > "$RUNNER_DIR/.env" <<EOF
 ACTIONS_RUNNER_HOOK_JOB_STARTED=$HOOK_DIR/job_started.sh
 SPOC_CUT_DIR=$CUT_DIR
 SPOC_CUT_STLINK=$CUT_STLINK
+SPOC_PARTNER_STLINK=$PARTNER_STLINK
 SPOC_VENV=$VENV
 RIGOL_USBTMC=/dev/spoc-scope
 LANG=C.UTF-8
