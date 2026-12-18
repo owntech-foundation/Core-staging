@@ -4174,6 +4174,34 @@
    "depth": "effect"
   },
   {
+   "tab": "task_data",
+   "level": "L0",
+   "conditions": "SPOC bench: CUT flashed with env IDP (HRTIM 200 kHz, PWMA running, PA6 toggled by the critical task); MHO984: CH2 = direct probe on PA9, CH1 = BNC1 with MUX ch1 routing PA6; ×10, 1 V/div",
+   "source": "Core-staging#195, #180 (ADR 0019); `tests/l0/target_interdep/run.py` (scope_cases, scope_verdict), `tests/firmware/interdep/main.cpp` (PA6 marker), `tests/common/rigol_mho.py` (pulse trigger)",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-IDP-12",
+   "title": "setFrequency mixes no PWM period: every period at the old or the new setting (scope)",
+   "criterion": ".a HRTIM task 100 us, .b TIM6 task 100 us: setFrequency(200 -> 100 kHz) while the task runs; PA9 (PWMA) on the direct probe CH2, single capture on the first high pulse wider than 3.75 us, 20 us/div: every period between falling edges of PA9 (period starts) is 5.0 us or 10.0 us (±5 %), at least two of each, none old after new; setFrequency returns 0",
+   "tier": "per-PR",
+   "target_tier": "per-PR",
+   "depth": "effect"
+  },
+  {
+   "tab": "task_data",
+   "level": "L0",
+   "conditions": "SPOC bench: CUT flashed with env IDP (HRTIM 200 kHz, PWMA running, PA6 toggled by the critical task); MHO984: CH2 = direct probe on PA9, CH1 = BNC1 with MUX ch1 routing PA6; ×10, 1 V/div",
+   "source": "Core-staging#195, #180 (ADR 0019); `tests/l0/target_interdep/run.py` (scope_cases, scope_verdict), `tests/firmware/interdep/main.cpp` (PA6 marker), `tests/common/rigol_mho.py` (pulse trigger)",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-IDP-13",
+   "title": "setFrequency starts the new PWM period at a critical task boundary (scope)",
+   "criterion": ".a HRTIM task, .b TIM6 task, same capture as L0-IDP-12: the first new period (falling edge of PA9: a period start) starts 0 to 20 us before an edge of PA6, which the critical task toggles as its first instruction every run (MUX ch1 -> CH1): the change takes effect at a task boundary (ADR 0019: one task period fully on the old setting, the next fully on the new one)",
+   "tier": "per-PR",
+   "target_tier": "per-PR",
+   "depth": "effect"
+  },
+  {
    "id": "L0-ALC-00",
    "tab": "safety",
    "level": "L0",
@@ -5302,6 +5330,28 @@
     "safety.getFaultDescription",
     "safety.clearFault",
     "safety.rebootRequired"
+   ]
+  },
+  {
+   "tab": "safety",
+   "level": "L0",
+   "status": "implemented",
+   "status_note": "Implemented 2026-12-15 (Core-staging#173)",
+   "harness": "tests/run_all.sh --l0 --target",
+   "source": "Core-staging#195, #180 (ADR 0019); `tests/l0/spoc_trip/run.py` (run_set_frequency), `tests/firmware/safety_l0/main.cpp` (/Pwm/wNewFreq_Hz, xSetFreq, rFreqRc)",
+   "id": "L0-TRP-09",
+   "title": "An accepted setFrequency() does not trip an armed Safety API (ADR 0019)",
+   "criterion": "after L0-TRP-08, Safety API armed on the manifest thresholds, outputs on, control task (TIM6, 100 us) running: setFrequency(250 kHz) (.<board>.a), then back to 200 kHz (.b) (not lower: initFixedFrequency(200 kHz) makes 200 kHz the minimum; 25 PWM periods per task, within the 64 of the unattended acquisition buffers): each returns 0, the first unit's PERxR follows 1/f (within 1 % or 2 counts), and 1 s later the Safety API is still armed, outputs on, no fault, no trip",
+   "conditions": "SPOC bench: CUT Spin with SAFETY_L0_TWIST (production Twist 1.4.2 allocation + reserved DAC2_CH1), SAFETY_L0_OWNVERTER or SAFETY_L0_INVERTED (Twist 1.4.2 with I1_LOW at gain -0.005, offset +10: its high-bound comparator trips on a falling pin, issue luizvilla/Core#43), MUX Spin Core-MUX mux-injector fe04fe3, MHO984; TP1-TP3 wired (stimulus), injector on TP5 (holds), TP5-TP7 wired for cases that hold two pins; PWM 200 kHz on the manifest legs, set up as shield.power does from the devicetree since 2026-11-20 (up-down, ADC trigger at 0.06 x period; left-aligned with the ADCs on the HRTIM master period before), control task 100 us",
+   "variants": [
+    "twist",
+    "ownverter",
+    "twist_inverted"
+   ],
+   "tier": "per-PR",
+   "target_tier": "per-PR",
+   "covers": [
+    "spin.pwm.setFrequency"
    ]
   },
   {

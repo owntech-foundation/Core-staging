@@ -234,6 +234,25 @@ class RigolScope:
         self.write(f":TRIGger:EDGE:LEVel {level_v}")
         self.write(f":TRIGger:SWEep {sweep}")
 
+    def set_pulse_trigger(self, channel, level_v, min_width_s, polarity="POSitive", sweep="NORMal"):
+        """Trigger on the first pulse of `channel` wider than `min_width_s` (e.g. the first period after a frequency
+        change, Core-staging#195)."""
+        self.write(":TRIGger:MODE PULSe")
+        self.write(f":TRIGger:PULSe:SOURce CHANnel{channel}")
+        self.write(f":TRIGger:PULSe:POLarity {polarity}")
+        self.write(":TRIGger:PULSe:WHEN GREater")
+        self.write(f":TRIGger:PULSe:LWIDth {min_width_s:.3e}")
+        self.write(f":TRIGger:PULSe:LEVel {level_v}")
+        self.write(f":TRIGger:SWEep {sweep}")
+
+    def arm_single(self):
+        """A true single-shot acquisition, for a one-time event with a NORMal trigger (not single(), which runs and
+        stops). Poll trigger_status() until it reads STOP, then read the waveforms."""
+        self.write(":SINGle")
+
+    def trigger_status(self):
+        return self.query(":TRIGger:STATus?").strip()
+
     # ---- acquisition -----------------------------------------------------
 
     def run(self):

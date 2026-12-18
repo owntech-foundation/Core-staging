@@ -486,6 +486,46 @@ def run_core_safety(b, c):
     b.pwm(False)
 
 
+# L0-TRP-09: up to 250 kHz, then back to the 200 kHz of b.pwm(). Not lower: initFixedFrequency(200 kHz) makes 200 kHz
+# the minimum. 25 PWM periods per 100 us task, within the 64 of the Safety API's unattended acquisition buffers.
+FREQ_STEPS = (('a', 250000), ('b', 200000))
+FREQ_SETTLE_S = 1.0
+
+
+def run_set_frequency(b):
+    """L0-TRP-09 (ADR 0019, Core-staging#195): with the Safety API armed on the manifest's thresholds and the 100 us
+    control task running, an accepted spin.pwm.setFrequency() does not trip it. Per step: setFrequency() returns 0,
+    the first unit's period follows (PERxR in proportion to 1/f), and 1 s later the Safety API is still armed, its
+    outputs on, no fault and no trip."""
+    what = 'setFrequency({} kHz) with the Safety API armed and the control task running'
+    expected = 'rc 0; period follows; armed, outputs on, no fault, no trip 1 s later'
+    st = b.safety()
+    if st.get('rArmed') and not st.get('rFault') and not st.get('rOutputs'):
+        b.pwm(True)   # L0-TRP-08 ends with the PWM off: on again at 200 kHz, as an application does after a clear
+        time.sleep(0.5)
+        st = b.safety()
+    if not (st.get('rArmed') and st.get('rOutputs') and not st.get('rFault')):
+        for sub, f in FREQ_STEPS:
+            line(f'L0-TRP-09.{BOARD}.{sub}', 'BLOCKED', what.format(f // 1000), expected,
+                 f'not armed before the change: {st}')
+        return
+    per0 = int(b.group('Pwm')['rPer'])
+    f0 = 200000
+    for sub, f in FREQ_STEPS:
+        ok_w, resp = b.cut.set_value('Pwm/wNewFreq_Hz', str(f))
+        ok_x, resp2 = b.cut.set_value('Pwm/xSetFreq', 'true')
+        time.sleep(FREQ_SETTLE_S)
+        pwm, st = b.group('Pwm'), b.safety()
+        rc, per = int(pwm.get('rFreqRc', 127)), int(pwm.get('rPer', 0))
+        want = per0 * f0 / f
+        quiet = bool(st.get('rArmed')) and st.get('rOutputs', 0) != 0 and not st.get('rFault') and not st.get('rTripped')
+        ok = ok_w and ok_x and rc == 0 and abs(per - want) <= max(2, 0.01 * want) and quiet
+        line(f'L0-TRP-09.{BOARD}.{sub}', judge(ok), what.format(f // 1000), expected,
+             f'rc {rc}; PERxR {per0} -> {per} (expected {want:.0f}); armed {st.get("rArmed")}, outputs '
+             f'{st.get("rOutputs")}, fault {st.get("rFault")}, tripped {st.get("rTripped")}'
+             + ('' if ok_w and ok_x else f'; ThingSet write failed: {resp!r} {resp2!r}'))
+
+
 def verdict(c):
     """(PASS/FAIL, measured text) for one case."""
     if c.get('error'):
@@ -718,6 +758,7 @@ def main():
                  f"{c['threshold_mV']:.1f} mV", measured)
         run_core_safety(b, next((r for r in results if r.get('kind') == 'comparator' and r.get('verdict') == 'PASS'),
                                 None))
+        run_set_frequency(b)
         snapshot_idn = b.idn
     finally:
         b.close()

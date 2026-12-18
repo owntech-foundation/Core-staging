@@ -15,6 +15,8 @@
  * ThingSet:
  *   /Safety  rArmed rFault rTripped rFltMask rOutputs rText rRebootRequired, xClear   state of the Safety API, clearFault()
  *   /Pwm     wFreq_Hz wDuty wUnits wRun, xApply                           legs (HRTIM units, bit 0 = A ... 5 = F)
+ *            wNewFreq_Hz, xSetFreq; rFreqRc: spin.pwm.setFrequency() while the PWM and the control task run
+ *            (ADR 0019, L0-TRP-09, Core-staging#195); rPer follows the new period
  *            wShield (default true): each unit that is a power leg in the devicetree is set up as shield.power
  *            does (modulation, ADC edge trigger, dead time, ADC and decimation, CMP3 = 0.06 x period in UpDwn); false: as
  *            run until 2026-11-20, left-aligned with the ADCs on the HRTIM master period. Set once per boot.
@@ -116,6 +118,9 @@ static uint8_t pwm_units = 0;       /* requested units, bit 0 = A */
 static bool pwm_run_req;
 static bool pwm_apply;
 static int8_t pwm_rc;
+static uint32_t new_freq_hz;   /* L0-TRP-09: setFrequency() at run time (Core-staging#195) */
+static bool set_freq_req;
+static int8_t freq_rc = 127;   /* 127: not called yet */
 static bool pwm_init_done;
 static uint32_t pwm_init_freq;
 
@@ -869,6 +874,14 @@ static void pwm_cb(enum thingset_callback_reason reason)
 		pwm_apply = false;
 		pwm_rc = (int8_t)pwm_apply_now();
 	}
+	if (reason == THINGSET_CALLBACK_PRE_READ && pwm_units != 0U && pwm_init_done) {
+		/* the period in force now: setFrequency() applies it at the next task boundary (ADR 0019) */
+		pwm_per = (uint16_t)HRTIM1->sTimerxRegs[__builtin_ctz(pwm_units)].PERxR;
+	}
+	if (reason == THINGSET_CALLBACK_POST_WRITE && set_freq_req) {
+		set_freq_req = false;
+		freq_rc = spin.pwm.setFrequency(new_freq_hz);
+	}
 }
 
 static void inj_cb(enum thingset_callback_reason reason)
@@ -944,6 +957,9 @@ THINGSET_ADD_ITEM_BOOL(ID_PWM, 0x9104, "wRun", &pwm_run_req, THINGSET_ANY_RW, 0)
 THINGSET_ADD_ITEM_BOOL(ID_PWM, 0x9105, "xApply", &pwm_apply, THINGSET_ANY_RW, 0);
 THINGSET_ADD_ITEM_INT8(ID_PWM, 0x9106, "rRc", &pwm_rc, THINGSET_ANY_R, 0);
 THINGSET_ADD_ITEM_BOOL(ID_PWM, 0x9107, "rRunning", &pwm_running, THINGSET_ANY_R, 0);
+THINGSET_ADD_ITEM_UINT32(ID_PWM, 0x9110, "wNewFreq_Hz", &new_freq_hz, THINGSET_ANY_RW, 0);
+THINGSET_ADD_ITEM_BOOL(ID_PWM, 0x9111, "xSetFreq", &set_freq_req, THINGSET_ANY_RW, 0);
+THINGSET_ADD_ITEM_INT8(ID_PWM, 0x9112, "rFreqRc", &freq_rc, THINGSET_ANY_R, 0);
 THINGSET_ADD_ITEM_FLOAT(ID_PWM, 0x9108, "wTrig", &pwm_trig, 3, THINGSET_ANY_RW, 0);
 THINGSET_ADD_ITEM_UINT16(ID_PWM, 0x9109, "rCmp3", &pwm_cmp3, THINGSET_ANY_R, 0);
 THINGSET_ADD_ITEM_UINT16(ID_PWM, 0x910A, "rPer", &pwm_per, THINGSET_ANY_R, 0);

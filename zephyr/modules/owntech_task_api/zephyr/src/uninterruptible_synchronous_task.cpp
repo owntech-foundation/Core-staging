@@ -154,11 +154,22 @@ static void tb_record(const uint32_t *tb)
 #define TB_MARK(i) ((void)0)
 #endif
 
+/* In hrtim.c (HRTIM driver, not public): a frequency change made while a
+ * source_tim6 task runs waits for the task's next period (ADR 0019). */
+extern "C" void hrtim_frequency_deferred_set(bool on);
+extern "C" void hrtim_frequency_deferred_tick(void);
+
 void user_task_proxy()
 {
 #ifdef CONFIG_OWNTECH_SAFETY_TIMING_PROBES
 	uint32_t tb[SAFETY_TB_COUNT + 1];
 #endif
+	/* The task boundary: release a frequency change written since the last
+	 * period (TIM6 only; on source_hrtim the master's repetition does it). */
+	if (interrupt_source == source_tim6)
+	{
+		hrtim_frequency_deferred_tick();
+	}
 	TB_MARK(0);
 #ifdef CONFIG_OWNTECH_SAFETY_API
 
@@ -268,19 +279,19 @@ static void task_refusal_message(const char *call, int8_t rc, uint32_t n, uint32
 }
 
 /* In data_dispatch.cpp (spin API, not public). */
-bool data_dispatch_fits(uint32_t conversions);
+bool data_dispatch_fits(uint32_t pwm_periods);
 
-/* One task period's conversions must fit the dispatch buffer sized at
- * startCritical(), with room for two (ADR 0019). */
-static int8_t dispatch_check(uint32_t conversions)
+/* One task period's samples must fit the dispatch buffer sized at
+ * startCritical() (ADR 0019): the same rule as the start's warning. */
+static int8_t dispatch_check(uint32_t pwm_periods)
 {
-	if ( (do_data_dispatch == false) || data_dispatch_fits(conversions) )
+	if ( (do_data_dispatch == false) || data_dispatch_fits(pwm_periods) )
 		return HRTIM_FREQUENCY_OK;
 	if (!k_is_in_isr())
 	{
-		printk("setFrequency: %u conversions per task period would not fit the data "
-		       "buffer sized at startCritical(); start the critical task at the highest "
-		       "frequency you will use\n", (unsigned)conversions);
+		printk("setFrequency: %u PWM periods per task period: their samples would not fit "
+		       "the data buffer sized at startCritical(); start the critical task at the "
+		       "highest frequency you will use\n", (unsigned)pwm_periods);
 	}
 	return HRTIM_FREQUENCY_DISPATCH_BUFFER;
 }
@@ -431,18 +442,19 @@ void scheduling_start_uninterruptible_synchronous_task(
 		 * and nobody dispatches. The task takes the dispatch over whatever
 		 * manage_data_acquisition says, or every reading stays "no value"
 		 * and the sensor plausibility checks see nothing (ADR 0009).
-		 * Its DMA buffers were sized for UNATTENDED_DMA_DEPTH conversions:
-		 * a task period of that many PWM periods or more makes the
-		 * readings stale (the frozen-sensor check then trips).
+		 * Its DMA buffers were sized for UNATTENDED_DMA_DEPTH samples: a
+		 * task period whose samples do not fit makes the readings stale
+		 * (the frozen-sensor check then trips). Same rule as setFrequency().
 		 */
 		do_data_dispatch = true;
 		uint32_t per_dispatch = (interrupt_source == scheduling_interrupt_source_t::source_hrtim)
 		                        ? hrtim_PeriodicEvent_GetRep(MSTR)
 		                        : pwm_periods_per_task();
-		if (per_dispatch >= DataAPI::UNATTENDED_DMA_DEPTH)
+		if (data_dispatch_fits(per_dispatch) == false)
 		{
-			printk("data: %u conversions per task period, more than the %u the Safety API's "
-			       "acquisition buffers hold: start data acquisition before the first PWM output\n",
+			printk("data: %u PWM periods per task period, more samples than the %u the Safety "
+			       "API's acquisition buffers hold: start data acquisition before the first "
+			       "PWM output\n",
 			       (unsigned)per_dispatch, (unsigned)DataAPI::UNATTENDED_DMA_DEPTH);
 		}
 	}
@@ -496,6 +508,7 @@ void scheduling_start_uninterruptible_synchronous_task(
 		if (device_is_ready(timer6) == false)
 			return;
 
+		hrtim_frequency_deferred_set(true);
 		timer_start(timer6);
 
 		uninterruptibleTaskStatus = task_status_t::running;
@@ -528,6 +541,7 @@ void scheduling_stop_uninterruptible_synchronous_task()
 			return;
 
 		timer_stop(timer6);
+		hrtim_frequency_deferred_set(false);
 
 		uninterruptibleTaskStatus = task_status_t::suspended;
 #ifdef CONFIG_OWNTECH_SAFETY_SUPERVISION

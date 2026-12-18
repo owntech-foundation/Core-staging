@@ -29,7 +29,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 COMMON = os.path.join(HERE, '..', '..', 'common')
-sys.path[:0] = [COMMON]
+sys.path[:0] = [COMMON, os.path.join(COMMON, 'spoc')]
 import target_harness as th  # noqa: E402
 
 ENV = 'IDP'
@@ -81,6 +81,139 @@ TOL_VALUES = 0.05
 MEASURE_S = 3.0
 SETTLE_S = 0.5
 BOOT_TIMEOUT_S = 30.0
+
+
+# Scope rows (Core-staging#195): one boot each, task 100 us, setFrequency(200 -> 100 kHz) while the task runs. PWMA's
+# PA9 on the direct probe (CH2), the task's PA6 marker (toggled every run) through MUX ch1 to CH1. A pulse trigger
+# on CH2 fires on the first high pulse wider than the old ones (2.5 us at 200 kHz, 5 us at 100 kHz).
+SCOPE_CASES = [('a', HRTIM, 100, 100000), ('b', TIM6, 100, 100000)]
+SCOPE_PIN, SCOPE_WIDTH_S, SCOPE_DIV_S = 'PA6', 3.75e-6, 20e-6
+TOL_SCOPE = 0.05             # a period is old or new within 5 %; anything else is mixed
+BOUNDARY_LATENCY_S = 20e-6   # the first new period starts at most this long before a marker edge, and not after it:
+                             # the task's first instruction toggles PA6 after the scheduler's dispatch (Core-staging#195)
+
+
+def crossings(t, v, level=1.65, rising=True):
+    """Interpolated times where v crosses level (rising, falling or both when rising is None)."""
+    out = []
+    for i in range(1, len(v)):
+        a, b = v[i - 1], v[i]
+        up, down = a < level <= b, a >= level > b
+        if (rising is None and (up or down)) or (rising is True and up) or (rising is False and down):
+            out.append(t[i - 1] + (level - a) * (t[i] - t[i - 1]) / (b - a))
+    return out
+
+
+def scope_verdict(t2, v2, t1, v1, f_old, f_new, start_rising=False):
+    """L0-IDP-12/13 from the two screen waveforms. Periods are measured between the edges that start a period: PA9 is
+    PWMA's low-side output, so it falls when a period starts (start_rising=False). Between two mid-period edges, the
+    interval across a clean change would be half an old period plus half a new one. @return (no_mix_ok,
+    boundary_ok, text)."""
+    edges = crossings(t2, v2, rising=start_rising)
+    T0, T1 = 1.0 / f_old, 1.0 / f_new
+    kinds, periods = [], []
+    for a, b in zip(edges, edges[1:]):
+        p = b - a
+        periods.append(p)
+        kinds.append('o' if abs(p - T0) <= TOL_SCOPE * T0 else 'n' if abs(p - T1) <= TOL_SCOPE * T1 else 'x')
+    seq = ''.join(kinds)
+    no_mix = 'x' not in seq and seq.count('o') >= 2 and seq.count('n') >= 2 and 'no' not in seq
+    mixed = [f'{p * 1e6:.2f}' for p, k in zip(periods, kinds) if k == 'x']
+    text = (f'{seq.count("o")} periods of {T0 * 1e6:.2f} us, then {seq.count("n")} of {T1 * 1e6:.2f} us'
+            + (f'; mixed: {", ".join(mixed)} us' if mixed else '') + f' (sequence {seq or "none"})')
+    first_new = edges[seq.index('n')] if 'n' in seq else None
+    marks = crossings(t1, v1, rising=None)
+    if first_new is None or not marks:
+        return no_mix, False, text + ('; no marker edge on CH1' if not marks else '')
+    d = min(marks, key=lambda m: abs(m - first_new)) - first_new
+    boundary = 0.0 <= d <= BOUNDARY_LATENCY_S
+    return no_mix, boundary, text + f'; first new period starts {d * 1e6:.2f} us before the nearest task marker edge'
+
+
+def run_scope_case(addr, scope, sub, src, p, f):
+    name = 'HRTIM' if src == HRTIM else 'TIM6'
+    w12 = f'{name} task {p} us: every PWM period at the old or the new setting across setFrequency({f // 1000} kHz)'
+    e12 = f'periods {pwm_us(F0):.1f} us then {pwm_us(f):.1f} us (±{TOL_SCOPE:.0%}), none between, none old after new'
+    w13 = f'{name} task {p} us: the first new PWM period starts at a critical task boundary'
+    e13 = f'0 to {BOUNDARY_LATENCY_S * 1e6:g} us before a PA6 marker edge (the task\'s first instruction; runs every {p} us)'
+
+    def both(verdict, got):
+        th.line(f'L0-IDP-12.{sub}', verdict, w12, e12, got)
+        th.line(f'L0-IDP-13.{sub}', verdict, w13, e13, got)
+        return verdict != 'FAIL'
+
+    if wait_boot(addr) is None:
+        return both('FAIL', 'firmware did not boot')
+    r = request(addr, 1, req_kind=1, req_source=src, req_period_us=p)
+    if r is None or r['rc'] != 0:
+        return both('FAIL', 'no acknowledgement' if r is None else f"createCritical returned {r['rc']}")
+    time.sleep(SETTLE_S)
+    scope.set_timebase(SCOPE_DIV_S)
+    scope.set_pulse_trigger(2, 1.65, SCOPE_WIDTH_S)
+    scope.arm_single()
+    time.sleep(1.0)
+    early = scope.trigger_status()
+    r = request(addr, 2, req_kind=2, req_freq_hz=f)
+    status = early
+    for _ in range(30):
+        status = scope.trigger_status()
+        if status.upper().startswith('STOP'):
+            break
+        time.sleep(0.1)
+    if r is None or r['freq_rc'] != 0:
+        scope.run()
+        return both('FAIL', 'no acknowledgement' if r is None else f"setFrequency returned {r['freq_rc']}")
+    if not status.upper().startswith('STOP') or early.upper().startswith('STOP'):
+        scope.run()
+        return both('BLOCKED', f'scope did not catch the change: status {early!r} before, {status!r} after')
+    t2, v2 = scope.waveform(2)
+    t1, v1 = scope.waveform(1)
+    no_mix, boundary, text = scope_verdict(t2, v2, t1, v1, F0, f)
+    scope.run()
+    th.line(f'L0-IDP-12.{sub}', th.judge(no_mix), w12, e12, text)
+    th.line(f'L0-IDP-13.{sub}', th.judge(boundary), w13, e13, text)
+    return no_mix and boundary
+
+
+def scope_cases(addr):
+    """L0-IDP-12/13 on the SPOC scope; BLOCKED without the MUX or the scope. @return False on a FAIL."""
+    import rigol_mho
+    from spoc import boards
+    from mux_controller import MuxController
+
+    def blocked_scope(why):
+        for sub, *_ in SCOPE_CASES:
+            for n in (12, 13):
+                th.line(f'L0-IDP-{n}.{sub}', 'BLOCKED', 'setFrequency on the scope', 'SPOC MUX and scope', why)
+        return True
+
+    mux_port = boards.find('mux')
+    if not mux_port:
+        return blocked_scope('MUX Spin not found (bash tests/common/spoc_preflight.sh)')
+    try:
+        scope = rigol_mho.RigolScope(rigol_mho.open_transport())
+    except Exception as e:  # noqa: BLE001  (no scope on this bench)
+        return blocked_scope(f'scope not reachable: {e}')
+    for ch in (1, 2):
+        scope.setup_channel(ch, scale=1.0, offset=-1.65, probe=10)
+    scope.display_only(1, 2)
+    scope.set_acquire('NORMal')
+    mux = MuxController(mux_port)
+    mux.connect()
+    good = True
+    try:
+        mux.disable_all()
+        mux.route('ch1', SCOPE_PIN)
+        for sub, src, p, f in SCOPE_CASES:
+            th.openocd('reset run', check=False)  # one critical task per boot
+            good &= run_scope_case(addr, scope, sub, src, p, f)
+    finally:
+        mux.disable_all()
+        mux.close()
+        scope.set_edge_trigger(1, 1.65, sweep='AUTO')
+        scope.run()
+        scope.close()
+    return good
 
 
 def pwm_us(f):
@@ -139,6 +272,9 @@ def blocked(reason):
     th.line('L0-IDP-01', 'BLOCKED', 'env IDP builds and flashes over the ST-Link', 'pio upload exit 0', reason)
     for cid, what, expected in criteria():
         th.line(cid, 'BLOCKED', what, expected, reason)
+    for sub, *_ in SCOPE_CASES:
+        for n in (12, 13):
+            th.line(f'L0-IDP-{n}.{sub}', 'BLOCKED', 'setFrequency on the scope', 'SPOC MUX and scope', reason)
     return 0
 
 
@@ -361,6 +497,7 @@ def main():
     for sub, f, p, accept, _ in CREATE_CASES:
         th.openocd('reset run', check=False)
         good &= run_create_case(addr, sub, f, p, accept)
+    good &= scope_cases(addr)
     return 0 if good else 1
 
 

@@ -20,10 +20,13 @@
  * The critical task fetches pin 35 every run: the values it gets are the conversions dispatched since its last
  * run. The host compares runs and values with uptime: the task period, and the values per run against the
  * conversions one task period holds at the PWM frequency.
+ * The critical task toggles PA6 every run: the marker of the task boundaries, routed by the MUX to scope CH1, against
+ * PWMA on PA9 (direct probe, CH2) when the host captures a frequency change (L0-IDP-10/11, Core-staging#195).
  * One critical task per boot: the host resets the CUT between cases.
  * Only on a bare Spin such as the SPOC CUT: it starts PWMA's outputs.
  */
 #include <stdint.h>
+#include <soc.h>
 #include <zephyr/kernel.h>
 
 #include "SpinAPI.h"
@@ -61,6 +64,9 @@ __attribute__((used)) volatile idp_report_t g_idp_report;
 /* A TIM6 critical task is a zero-latency interrupt: no kernel call here; the background task stamps uptime. */
 void critical_task()
 {
+	/* PA6 marker first, so it is as close to the task boundary as the scheduler allows: one register write
+	 * (spin.gpio.togglePin() is too slow for the 10 us task of case h) */
+	GPIOA->ODR ^= GPIO_ODR_OD6;
 	uint32_t n = 0;
 	spin.data.getRawValues(ADC_PIN, n);
 	g_idp_report.fetched = g_idp_report.fetched + n;
@@ -139,6 +145,7 @@ int main(void)
 	g_idp_report.empty_runs = 0U;
 	g_idp_report.freq_rc = 0;
 	g_idp_report.period_ns = 0U;
+	spin.gpio.configurePin(PA6, OUTPUT);
 	spin.pwm.setFrequency(PWM_FREQUENCY_HZ);
 	spin.pwm.initUnit(PWMA);
 	spin.pwm.setDutyCycle(PWMA, 0.5);

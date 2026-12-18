@@ -30,13 +30,13 @@ A configuration constraint must be refused, documented or tested, never silent (
   - the frequency is below the minimum (today silent);
   - the real period would be further from the requested period than a tolerance (proposed: 5 %), for example a 20 µs task at 30 kHz;
   - with `source_hrtim`, the task would need more than 256 PWM periods (the repetition counter);
-  - one run's conversions would not fit the dispatch buffer sized at `startCritical()`;
+  - one run's samples would not fit the dispatch buffer sized at `startCritical()` (samples = PWM periods per run × conversions per ADC trigger, read from the ADC's sequencer: one with the default sensors, which set ADC1 and ADC2 to one rank per trigger);
   - the PWM is in current mode (until Core-staging#177).
 - The same rule applies to both sources. With `source_tim6` the task period stays exact (TIM6 does not depend on the PWM), the dispatch takes N = round(task period ÷ new PWM period) values per run, and when the period is not a whole number of PWM periods a run can carry one value more or less; the getter gives N.
 - `createCritical()` uses the same rule: N rounded to the nearest, computed in clock ticks, refused beyond the tolerance (the fix of Core-staging#175).
 - A refusal also prints its reason and the limit, as `createCritical()` does. A getter gives the limits that the running task accepts, so an automatic test can ask before a sweep.
 - When it accepts, it recomputes in the same call: the HRTIM repetition, the dispatch repetitions (both sources), the ADC trigger points (same ratio of the period), and the duty limits (both calls).
-- All the new settings take effect together at the next task boundary. One task period runs fully on the old setting, the next fully on the new one. No PWM period mixes them.
+- All the new settings take effect together at the next task boundary. One task period runs fully on the old setting, the next fully on the new one. No PWM period mixes them. With `source_hrtim` the boundary is the master's repetition event. With `source_tim6`, which is not synchronised with the HRTIM, the change is written with the HRTIM updates suspended, the TIM6 interrupt releases it at the task boundary, and every unit switches at the first master period that starts after it (at most one PWM period later).
 - It may be called from a background task or from the critical task itself.
 - Because the period moves by at most half a PWM period, the Safety API's watchdog (3 × the period) and IRQ-rate check (period ÷ 2) stay valid, and so does the TIM6 timing. Nothing else needs resizing. A user who wants an exact `Ts` reads the getter.
 
